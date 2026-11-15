@@ -12,7 +12,19 @@
     "blake3": "1.8.2",
     "chacha20poly1305": "0.10.1",
     "generator": "test/corpus/external-rust-generator.rs.txt",
-    "corpus": "test/corpus/external-rust.json"
+    "corpus": "test/corpus/external-rust.json",
+    "wnfs": "0.3.0",
+    "wnfs_hamt": "0.3.0",
+    "wnfs_nameaccumulator": "0.3.0",
+    "wnfs_source_revision": "80d542827f742274aed2d7103c3385a104b299f6",
+    "hamt_generator": "test/corpus/hamt-rust-generator.rs.txt",
+    "hamt_corpus": "test/corpus/hamt-rust.json",
+    "sha256": {
+      "test/corpus/external-rust-generator.rs.txt": "1de9cb7c365ed98ff151dff9d2b63c0827b93df6dea1b7217d54fc7b631c134a",
+      "test/corpus/external-rust.json": "ddf9213d7e1dd2b728a039fe5c632ce1bc6ac3cb624e4941cd0b2a0ab7a5a39e",
+      "test/corpus/hamt-rust-generator.rs.txt": "3121479ca0af5d6f8bf17cb5a2097d64187927ed608ab9ceafb7a4d34207c2de",
+      "test/corpus/hamt-rust.json": "13d79718b3c4562534e8ad98b08d403d2e5d00d9a1a59d9898214ba3168750e1"
+    }
   },
   "scope": "incomplete: see README.md"
 }

@@ -19,6 +19,9 @@ Implemented in this first unit:
 - CLJC degree-16 HAMT construction/lookup with three-entry buckets, binary
   CID ordering, unique multivalues and bounded full-hash collision refusal.
   Labels are supplied RSA accumulators; constructing/proving them is pending.
+  Serialized forest import/export verifies root version, shape, bitmap count,
+  bucket order, route prefixes, duplicate labels/children, and CID digests.
+  A dated upstream HAMT corpus with 79 labels matches every node byte and CID.
 - Otehon CIDv1 immutable loose-block I/O with digest verification, fsync and
   no-clobber publication. This bounded profile admits raw/DAG-CBOR blocks and
   BLAKE3-256/SHA-256; unknown codecs/hashes are refused. Physical Pack/CAR
@@ -31,7 +34,7 @@ Implemented in this first unit:
 This implementation uses the XChaCha20-Poly1305 24-byte nonce and refuses 12.
 This interpretation is explicit; the contradictory text remains an upstream gap.
 
-Not implemented/qualified: serialized forest import/export, PrivateNode header
+Not implemented/qualified: PrivateNode header
 and file/directory codec, RSA name accumulation/proofs, skip ratchet, AES-KWP,
 sharing/rotation, owner-key custody, Pack/CAR integration, trusted root publication,
 copy migration, multi-device recovery, Native/JVM provider, independent-node
@@ -54,5 +57,9 @@ on 2026-11-16 with Rust 1.99.1, blake3 and chacha20poly1305 0.10.1. It checks
 independent primitive bytes in both directions, not full WNFS interoperability.
 The generator and exact versions are recorded beside the fixture. Rust is not a
 build, test, packaging or runtime dependency of this CLJC implementation.
+A fresh nbb process reopens a ciphertext forest, decrypts two external blocks
+(including a maximum-sized block), and matches the full plaintext SHA-256;
+missing/corrupt blocks fail. This is local process recovery, not remote backend
+rehydration, OS reboot, power-loss or independent-node durability.
 Tests keep disposable block directories under this worktree's `.agent-output`.
 No live volume, real keys, remote backend or user files are accessed.

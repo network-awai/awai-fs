@@ -50,13 +50,15 @@
         mask (reduce (fn [bits [slot _]] (bit-set bits slot)) 0 groups)]
     [[(bit-and mask 255) (bit-and (bit-shift-right mask 8) 255)]
      (mapv (fn [[_ entries]]
-             (let [entries (vec (sort #(binary-compare (first %1) (first %2)) entries))]
+             (let [entries (vec (sort #(binary-compare (hash-label (first %1)) (hash-label (first %2))) entries))]
                (if (<= (count entries) 3)
                  entries
                  {:node (node hash-label entries (inc depth))}))) groups)]))
 
 (defn build [hash-label modulus records]
-  (when-not (vector? records) (m/reject :invalid-forest-records))
+  (m/sized modulus 256)
+  (when-not (and (vector? records) (<= (count records) 10000))
+    (m/reject :invalid-forest-records))
   (let [merged (reduce (fn [acc [name cids :as entry]]
                          (when-not (= 2 (count entry)) (m/reject :invalid-forest-entry))
                          (label modulus name)

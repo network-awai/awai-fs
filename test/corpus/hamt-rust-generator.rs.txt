@@ -1,0 +1,19 @@
+use awai_wnfs_store::DiskStore;
+use std::{collections::BTreeSet, sync::Arc};
+use wnfs::{common::{BlockStore, Storable}, hamt::Node, nameaccumulator::NameAccumulator, private::forest::hamt::Ciphertexts};
+#[async_std::main]
+async fn main() -> anyhow::Result<()> {
+ let root=std::env::args().nth(1).unwrap();
+ let store=DiskStore::open(&root)?;
+ let mut node=Arc::new(Node::<NameAccumulator,Ciphertexts>::default());
+ for n in 1..80_u16 {
+  let mut label=vec![0;256]; label[254]=(n/256) as u8;label[255]=(n%256) as u8;
+  let value=store.create_cid(&[(n%256) as u8],85)?;
+  node.set(NameAccumulator::parse_bytes(&label)?,Ciphertexts(BTreeSet::from([value])),&store).await?;
+ }
+ let cid=node.store(&store).await?;
+ let mut blocks=serde_json::Map::new();
+ for file in std::fs::read_dir(&root)? {let file=file?;let name=file.file_name().into_string().unwrap();if !name.starts_with('.') {blocks.insert(name,serde_json::json!(std::fs::read(file.path())?));}}
+ println!("{}",serde_json::json!({"root":cid.to_string(),"blocks":blocks}));
+ Ok(())
+}

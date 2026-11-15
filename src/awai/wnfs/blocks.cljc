@@ -17,9 +17,17 @@
      (.createV1 CID codec (digest/create 30 (blake/blake3 (u8 bytes))))))
 
 #?(:cljs
-   (defn verify-block [cid bytes]
-     (when-not (and (= 1 (.-version cid)) (#{85 113} (.-code cid)))
+   (defn admit-cid [cid]
+     (when-not (and (.asCID CID cid) (= 1 (.-version cid))
+                    (#{85 113} (.-code cid))
+                    (#{18 30} (.-code (.-multihash cid)))
+                    (= 32 (.-size (.-multihash cid))))
        (m/reject :unsupported-cid))
+     cid))
+
+#?(:cljs
+   (defn verify-block [cid bytes]
+     (admit-cid cid)
      (m/octets bytes)
      (when (> (count bytes) 262144) (m/reject :oversized-block))
      (let [mh (.-multihash cid)
@@ -46,6 +54,7 @@
      (when-not (.isDirectory (fs/lstatSync root)) (m/reject :invalid-store-root))
      (let [root (fs/realpathSync root)
            get-block (fn [cid]
+                       (admit-cid cid)
                        (let [file (path/join root (.toString cid))
                              fd (fs/openSync file (bit-or (.-O_RDONLY fs/constants)
                                                           (.-O_NOFOLLOW fs/constants)
@@ -65,10 +74,10 @@
                      temp (path/join root (str ".pending-" (crypto/randomUUID)))
                      fd (fs/openSync temp "wx" 384)]
                  (try
-                   (fs/writeFileSync fd (u8 bytes))
-                   (fs/fsyncSync fd)
-                   (finally (fs/closeSync fd)))
-                 (try
+                   (try
+                     (fs/writeFileSync fd (u8 bytes))
+                     (fs/fsyncSync fd)
+                     (finally (fs/closeSync fd)))
                    (try
                      ;; Atomic no-clobber publication; immutable existing bytes
                      ;; must verify rather than being overwritten on corruption.
