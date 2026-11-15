@@ -1,0 +1,18 @@
+{
+  "spec": {
+    "repository": "https://github.com/wnfs-wg/spec",
+    "revision": "5229f36dc023904bb5c71eea3cc56b4fd5fbbe13",
+    "file": "spec/private-wnfs.md",
+    "sha256": "3c9c408b98762eb3ef9a7b3fbc592dfc409b11b68e48fe0d1d95a93cb5d9a6da"
+  },
+  "oracle": {
+    "role": "local measurement only",
+    "date": "2026-11-16",
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "blake3": "1.8.2",
+    "chacha20poly1305": "0.10.1",
+    "generator": "test/corpus/external-rust-generator.rs.txt",
+    "corpus": "test/corpus/external-rust.json"
+  },
+  "scope": "incomplete: see README.md"
+}
