@@ -5,11 +5,12 @@ an interoperability oracle, not the product runtime. This supersedes the
 reference-only direction in `../owner-store/AWAI-173-private-sharing-design.md`.
 The live owner-store/AwaiVol format has **not** changed.
 
-The normative target is `wnfs-wg/spec` revision
+The design reference is `wnfs-wg/spec` revision
 `5229f36dc023904bb5c71eea3cc56b4fd5fbbe13` (latest main checked 2026-11-16).
-See `source-lock.json`. Upstream `wnfs 0.3.0` emits node version `1.0.0`,
-where this specification describes `0.2.0`. Never change the target version to
-match the oracle silently, or claim full interoperability from primitive tests.
+See `source-lock.json`. Owner decision (2026-11-16): target upstream
+`wnfs 0.3.0`, source `80d542827f742274aed2d7103c3385a104b299f6`,
+node version `1.0.0`, implemented in CLJC. Public spec `0.2.0` remains a
+reference with known divergences; no automatic version fallback is allowed.
 
 Implemented in this first unit:
 
@@ -63,3 +64,16 @@ missing/corrupt blocks fail. This is local process recovery, not remote backend
 rehydration, OS reboot, power-loss or independent-node durability.
 Tests keep disposable block directories under this worktree's `.agent-output`.
 No live volume, real keys, remote backend or user files are accessed.
+
+## Private-tree primitives (AWAI-2966, in progress)
+
+CLJC skip-ratchet and temporal-key derivation match upstream at small, medium
+and large epoch boundaries through 1048576 steps. RSA-2048 name accumulation
+uses the pinned arithmetic provider and OpenSSL probable-prime checks; hash-to-prime
+uses upstream LE counters and forced odd candidates. AES-256-KWP matches an
+independent Rust vector and rejects modified inputs. These functions are
+Otehon-qualified only; BigInt arithmetic is not a constant-time Native artifact
+or a production security qualification. Name membership proofs remain pending.
+
+Spec errata/compatibility proposal: https://github.com/wnfs-wg/spec/pull/81 .
+The upstream draft does not change this project's explicitly selected target.

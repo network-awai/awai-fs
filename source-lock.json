@@ -23,8 +23,22 @@
       "test/corpus/external-rust-generator.rs.txt": "1de9cb7c365ed98ff151dff9d2b63c0827b93df6dea1b7217d54fc7b631c134a",
       "test/corpus/external-rust.json": "ddf9213d7e1dd2b728a039fe5c632ce1bc6ac3cb624e4941cd0b2a0ab7a5a39e",
       "test/corpus/hamt-rust-generator.rs.txt": "3121479ca0af5d6f8bf17cb5a2097d64187927ed608ab9ceafb7a4d34207c2de",
-      "test/corpus/hamt-rust.json": "13d79718b3c4562534e8ad98b08d403d2e5d00d9a1a59d9898214ba3168750e1"
-    }
+      "test/corpus/hamt-rust.json": "13d79718b3c4562534e8ad98b08d403d2e5d00d9a1a59d9898214ba3168750e1",
+      "test/corpus/ratchets-rust.json": "72b3f8707cdf1e8bf366f10cfc61312b88e130faa0d296eaa336001f808cd589",
+      "test/corpus/ratchets-rust-generator.rs.txt": "ef47d3690c6b64d4f630399163d283389ca355a0836d2242963dc63d9b29d7ac"
+    },
+    "ratchets": "test/corpus/ratchets-rust.json",
+    "ratchet_generator": "test/corpus/ratchets-rust-generator.rs.txt",
+    "skip_ratchet": "0.3.0",
+    "aes_kw": "0.2.1"
   },
-  "scope": "incomplete: see README.md"
+  "scope": "incomplete: see README.md",
+  "interoperabilityTarget": {
+    "repository": "https://github.com/wnfs-wg/rs-wnfs",
+    "revision": "80d542827f742274aed2d7103c3385a104b299f6",
+    "crate": "wnfs",
+    "crateVersion": "0.3.0",
+    "nodeVersion": "1.0.0",
+    "ownerDecision": "2026-11-16; implement in CLJC; upstream runtime not used"
+  }
 }

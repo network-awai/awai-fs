@@ -1,0 +1,20 @@
+use skip_ratchet::Ratchet;
+use wnfs::nameaccumulator::{NameSegment, Name, AccumulatorSetup};
+use rand::SeedableRng; use rand_chacha::ChaCha12Rng;
+#[async_std::main]
+async fn main() -> anyhow::Result<()> {
+ let mut rows=Vec::new();
+ for n in [0,1,255,256,257,65535,65536,65537,131072,1048576] {
+  let seed=std::array::from_fn(|i|i as u8);
+  let mut r=Ratchet::from_seed(&seed,0,0);r.inc_by(n);
+  let key=r.derive_key("wnfs/1.0/temporal derivation from ratchet").finalize();
+  rows.push(serde_json::json!({"steps":n,"state":r,"temporal":key.as_bytes()}));
+ }
+ let segment: NameSegment=NameSegment::new_hashed("wnfs/1.0/revision segment derivation from ratchet", b"Awai WNFS corpus");
+ let setup:AccumulatorSetup=AccumulatorSetup::from_rsa_2048(&mut ChaCha12Rng::from_seed([7;32]));
+ let commitment=Name::empty(&setup).with_segments_added(Some(segment.clone())).into_accumulator(&setup);
+ let key:Vec<u8>=(0..32).collect(); let plain:Vec<u8>=(0..37).collect();
+ let wrapped=aes_kw::KekAes256::try_from(key.as_slice()).unwrap().wrap_with_padding_vec(&plain).unwrap();
+ println!("{}", serde_json::json!({"ratchets":rows,"segment":segment,"setup":setup,"commitment":commitment,"kwp":wrapped}));
+ Ok(())
+}

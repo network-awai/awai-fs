@@ -7,6 +7,8 @@
 #?(:cljs
    (def provider
      (reify model/Primitives
+       (hash-bytes [_ material]
+         (vec (blake/blake3 (js/Uint8Array.from (clj->js material)))))
        (derive-key [_ context material]
          (vec (blake/blake3 (js/Uint8Array.from (clj->js material))
                            #js {:context context})))

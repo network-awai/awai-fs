@@ -35,6 +35,7 @@
     (reject :invalid-block-length)))
 
 (defprotocol Primitives
+  (hash-bytes [provider material])
   (derive-key [provider context material])
   (seal-xchacha [provider key nonce plaintext])
   (open-xchacha [provider key nonce ciphertext]))
