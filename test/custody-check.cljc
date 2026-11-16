@@ -28,7 +28,7 @@
     (fs/writeFileSync file changed)
     (-> (readback root record-id owner-id unlock)
         (.then (fn [result]
-                 (require-true (not= 0 (:code result)))
+                 (require-true (and (= 1 (:code result)) (nil? (:signal result))))
                  (require-true (empty? (:output result)))))
         (.finally #(fs/writeFileSync file original)))))
 (let [[root] *command-line-args*
@@ -58,7 +58,7 @@
                            (require-true (and (= (count data) (.-bytes out)) (= expected (.-sha256 out)))))
                          (readback root record-id (:recipient-key record) (crypto/randomBytes 32))))
                       (.then (fn [denied]
-                               (require-true (not= 0 (:code denied)))
+                               (require-true (and (= 1 (:code denied)) (nil? (:signal denied))))
                                (require-true (empty? (:output denied)))
                                (corrupt-pack-check root record-id (:recipient-key record) unlock)))))))
              (.then (fn [_] (println "fresh process + sealed identity + canonical hybrid root + ciphertext CAR + no loose cache: PASS; wrong unlock and corrupt pack refused")))
