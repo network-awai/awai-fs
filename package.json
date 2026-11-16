@@ -2,13 +2,14 @@
   "name": "@awai/wnfs-cljc-otehon",
   "private": true,
   "scripts": {
-    "test": "nbb -cp src:test test/runner.cljs"
+    "test": "nbb -cp src:test:../../src test/runner.cljs"
   },
   "dependencies": {
     "@ipld/dag-cbor": "9.2.5",
     "@noble/ciphers": "1.3.0",
     "@noble/curves": "1.9.7",
     "@noble/hashes": "1.8.0",
+    "@noble/post-quantum": "0.5.4",
     "multiformats": "13.4.1"
   },
   "devDependencies": {

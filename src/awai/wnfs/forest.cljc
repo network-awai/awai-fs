@@ -75,3 +75,16 @@
           (recur (:node entry) (inc depth))
           (some (fn [[label cids]] (when (= label name) cids)) entry)))
       nil)))
+
+(defn lookup-hash [hash-label tree hash]
+  (m/sized hash 32)
+  (loop [[mask entries] tree depth 0]
+    (when-let [index (sparse-index mask (nibble hash depth))]
+      (let [entry (nth entries index)]
+        (if (map? entry)
+          (recur (:node entry) (inc depth))
+          (some (fn [[label cids]]
+                  (when (= hash (hash-label label)) {:name label :cids cids})) entry))))))
+
+(defn records [[_ entries]]
+  (vec (mapcat #(if (map? %) (records (:node %)) %) entries)))

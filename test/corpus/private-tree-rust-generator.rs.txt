@@ -1,0 +1,24 @@
+use awai_wnfs_store::DiskStore;
+use wnfs::{common::Storable, private::{PrivateDirectory, PrivateNode, AccessKey, forest::{hamt::HamtForest, traits::PrivateForest}}};
+use rand::{SeedableRng};use rand_chacha::ChaCha12Rng;
+#[async_std::main]
+async fn main() -> anyhow::Result<()> {
+ let args:Vec<String>=std::env::args().collect();let root=&args[1];let store=&DiskStore::open(root)?;
+ if let Some(record)=args.get(2) {
+  let trusted:serde_json::Value=serde_json::from_slice(&std::fs::read(record)?)?;
+  let forest=HamtForest::load(&trusted["forest"].as_str().unwrap().parse()?,store).await?;
+  let key:AccessKey=serde_json::from_value(trusted["access"].clone())?;
+  let dir=PrivateNode::load(&key,&forest,store,None).await?.as_dir()?;
+  let bytes=dir.read(&["資料".into(),"hello.txt".into()],false,&forest,store).await?;
+  println!("{}",serde_json::json!({"bytes":bytes}));return Ok(());
+ }
+ let rng=&mut ChaCha12Rng::from_seed([42;32]);
+ let forest=&mut HamtForest::new_rsa_2048_rc(rng);
+ let dir=&mut PrivateDirectory::new_rc(&forest.empty_name(),chrono::DateTime::from_timestamp(0,0).unwrap(),rng);
+ dir.write(&["資料".into(),"hello.txt".into()],true,chrono::DateTime::from_timestamp(0,0).unwrap(),b"WNFS upstream interoperability\0\xff".to_vec(),forest,store,rng).await?;
+ let access=PrivateNode::Dir(dir.clone()).store(forest,store,rng).await?;
+ let cid=forest.store(store).await?;
+ let mut blocks=serde_json::Map::new();
+ for file in std::fs::read_dir(root)? {let file=file?;let name=file.file_name().into_string().unwrap();if !name.starts_with('.') {blocks.insert(name,serde_json::json!(std::fs::read(file.path())?));}}
+ println!("{}",serde_json::json!({"forest":cid.to_string(),"access":access,"blocks":blocks}));Ok(())
+}

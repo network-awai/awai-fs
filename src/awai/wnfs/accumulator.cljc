@@ -9,6 +9,7 @@
 ;; Arithmetic uses the established provider; no private RSA factors are generated.
 #?(:cljs (defn integer-from [bytes] (utils/bytesToNumberBE (b/u8 bytes))))
 #?(:cljs (defn integer-bytes [value length] (vec (utils/numberToBytesBE value length))))
+#?(:clj (defn prime? [_] (m/reject :otehon-provider-required)))
 #?(:cljs (defn prime? [bytes] (crypto/checkPrimeSync (b/u8 bytes) #js {:checks 64})))
 (defn counter-le [n]
   (when-not (and (integer? n) (<= 0 n 4294967295)) (m/reject :invalid-prime-counter))
@@ -37,4 +38,4 @@
        ;; Refuse values outside the unit group.
        (modular/invert u n)
        (integer-bytes (modular/pow u (integer-from element) n) 256))))
-(defn random-element [] (vec (crypto/generatePrimeSync 256 #js {:bigint false})))
+#?(:cljs (defn random-element [] (vec (js/Uint8Array. (crypto/generatePrimeSync 256 #js {:bigint false})))))
