@@ -1,0 +1,5 @@
+HOST node v26.0.0 arm64 cpus 10 (Apple M1 Max) labels 2000
+workers=1 total-ms=7138 per-label-ms(wall)=3.57 labels/s=280
+workers=2 total-ms=4098 per-label-ms(wall)=2.05 labels/s=488
+workers=4 total-ms=1992 per-label-ms(wall)=1.00 labels/s=1004
+workers=8 total-ms=1188 per-label-ms(wall)=0.59 labels/s=1683
