@@ -17,10 +17,24 @@
             (zero? (.compare js/Buffer (u8 a) (u8 b)))
             (= a b)))))
 #?(:cljs
-   (defn cid-of [codec bytes]
-     (when-not (#{85 113} codec) (m/reject :unsupported-codec))
-     (when (> (m/blen (m/octets bytes)) 262144) (m/reject :oversized-block))
-     (.createV1 CID codec (digest/create 30 (blake/blake3 (u8 bytes))))))
+   (defn sha256-bytes
+     "SHA-256 of a vector or Uint8Array, using the platform digest (node:crypto)."
+     [bytes]
+     (js/Uint8Array.from (.digest (.update (crypto/createHash "sha256") (u8 bytes)))))
+)
+#?(:cljs
+   (defn cid-of
+     "CIDv1 of a block. `hash` is :blake3 (default, multihash 30) or :sha256 (multihash 18).
+  Only the block CID changes: HAMT label hashing and key derivation stay BLAKE3 (they are part of the format)."
+     ([codec bytes] (cid-of codec bytes :blake3))
+     ([codec bytes hash]
+      (when-not (#{85 113} codec) (m/reject :unsupported-codec))
+      (when (> (m/blen (m/octets bytes)) 262144) (m/reject :oversized-block))
+      (.createV1 CID codec
+                 (case hash
+                   :blake3 (digest/create 30 (blake/blake3 (u8 bytes)))
+                   :sha256 (digest/create 18 (sha256-bytes bytes))
+                   (m/reject :unsupported-multihash))))))
 
 #?(:cljs
    (defn admit-cid [cid]
@@ -39,7 +53,7 @@
      (let [mh (.-multihash cid)
            hash (case (.-code mh)
                   30 (vec (blake/blake3 (u8 bytes)))
-                  18 (vec (sha/sha256 (u8 bytes)))
+                  18 (vec (sha256-bytes bytes))
                   (m/reject :unsupported-multihash))]
        (when-not (= hash (vec (.-digest mh))) (m/reject :cid-mismatch)))
      bytes))
@@ -55,7 +69,11 @@
 ;; Synchronous bounded Otehon I/O. Root is an application-owned directory.
 ;; No keys, plaintext or credentials are accepted by this ciphertext block API.
 #?(:cljs
-   (defn disk-store [root]
+   (defn disk-store
+     "Directory-backed block store. Options: {:cid-hash :blake3 | :sha256} selects the multihash of NEWLY written
+  blocks (default :blake3); reads verify either."
+     ([root] (disk-store root {}))
+     ([root {:keys [cid-hash] :or {cid-hash :blake3}}]
      (when-not (fs/existsSync root) (fs/mkdirSync root #js {:mode 448}))
      (when-not (.isDirectory (fs/lstatSync root)) (m/reject :invalid-store-root))
      (let [root (fs/realpathSync root)
@@ -78,7 +96,7 @@
         ;; Same verified bytes without the vector-of-integers conversion (large payloads).
         :get-u8 read-u8
         :put (fn [codec bytes]
-               (let [cid (cid-of codec bytes)
+               (let [cid (cid-of codec bytes cid-hash)
                      target (path/join root (.toString cid))
                      temp (path/join root (str ".pending-" (crypto/randomUUID)))
                      fd (fs/openSync temp "wx" 384)]
@@ -98,4 +116,4 @@
                    (let [dir (fs/openSync root "r")]
                      (try (fs/fsyncSync dir) (finally (fs/closeSync dir))))
                    cid
-                   (finally (fs/unlinkSync temp)))))})))
+                   (finally (fs/unlinkSync temp)))))}))))

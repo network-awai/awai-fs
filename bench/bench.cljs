@@ -72,8 +72,13 @@
 (let [shape {:block-size 262104 :block-count 4096} key (h/random-key) t4 (atom []) t5 (atom [])]
   (dotimes [i 100]
     (let [pt (js/Uint8Array.from (crypto/randomBytes 262104)) t0 (now)] (h/seal-block key pt shape (mod i 4096)) (swap! t4 conj (ms-since t0))))
-  (dotimes [_ 100]
-    (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk) (swap! t5 conj (ms-since t0))))
+  (let [t6 (atom [])]
+    (dotimes [_ 100]
+      (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk) (swap! t5 conj (ms-since t0)))
+      (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk :sha256) (swap! t6 conj (ms-since t0))))
+    (let [s (stats @t6) mean (js/parseFloat (:mean s))]
+      (report "B5s cid-of 262144B :sha256 (Uint8Array) ms" s)
+      (println (str "B5s cid-of :sha256 MiB/s (mean) " (.toFixed (/ (/ 262144 1048576) (/ mean 1000)) 1)))))
   (doseq [[l xs mb] [["B4u seal-block 262104B (Uint8Array)" @t4 262104] ["B5u cid-of 262144B (Uint8Array)" @t5 262144]]]
     (let [s (stats xs) mean (js/parseFloat (:mean s))]
       (report (str l " ms") s)

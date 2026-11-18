@@ -1,0 +1,74 @@
+# CID hash for WNFS blocks: BLAKE3 vs SHA-256 (AWAI-3394)
+
+Status: **comparison and an opt-in implementation. The default is unchanged (BLAKE3).** Changing the default is an
+owner decision. Measurements are observations on one machine, not thresholds
+(`bench/RESULTS-20261118.md`, `bench/results-20261118/`).
+
+## What the choice affects (and what it does not)
+
+`wnfs-cljc` uses a hash in three different places. Only the first is in scope here.
+
+| place | hash today | affected by this choice? |
+|---|---|---|
+| **block CID** (multihash of each ciphertext block, node block, forest root) | BLAKE3-256 (multihash 30); SHA-256 (18) is admitted for reading | **yes** |
+| HAMT label hash (`hash-label`, nibbles of the private-forest key) | BLAKE3 | no — part of the WNFS format (upstream rs-wnfs); stays BLAKE3 |
+| key derivation (`derive-key`, ratchet, temporal/snapshot keys) | BLAKE3 `derive_key` | no — cryptographic format; stays BLAKE3 |
+
+So "use SHA-256" means: **new block CIDs are `sha2-256`**. Forest values (the CID multivalues) change with it, so the
+forest and node CIDs differ from a BLAKE3 run of the same content.
+
+## Implementation (opt-in, this change)
+
+- `blocks/cid-of codec bytes [hash]` with `hash` = `:blake3` (default) or `:sha256`.
+- `blocks/disk-store root {:cid-hash :sha256}` writes new blocks with SHA-256 CIDs. **Reads verify either**, so one
+  store can hold both and a reader needs no flag (tests: one store reading a BLAKE3 tree and a SHA-256 tree).
+- `verify-block`, `forest/raw-cid`, `admit-cid` already admitted both multihashes; nothing else changed.
+- Tests (`sha256_test.cljc`): multihash selection, round trip via eager and lazy forest readers and through a CARv1
+  pack, mixed store, tampered block refused. Existing tests, including the upstream 79-label corpus (BLAKE3), unchanged.
+
+## End to end (one 1,073,577,984-byte file, one run each)
+
+CPU time fell (seal user 74 → 66 s, read user 71 → 56 s) but **wall time did not improve measurably** (seal 138 → 160 s, read
+73 → 73 s): the runs were on a machine shared with other agents, so wall time is noisy, and per-block labels
+(≈ 37 s for 4096 blocks), the forest build and disk I/O dominate. Hashing is therefore not the end-to-end bottleneck at this
+size any more; the SHA-256 option mainly removes the Yataverse blocker and makes the hash cost negligible, rather than
+making the whole pipeline faster. Single runs, no variance estimate.
+
+## Comparison
+
+| axis | BLAKE3 (default) | SHA-256 | evidence |
+|---|---|---|---|
+| CID computation, 262,144-byte block, Uint8Array, node | ≈ 53–62 MiB/s (pure JS, `@noble/hashes`) | **≈ 1100 MiB/s** (`node:crypto`) | B5u / B5s; earlier raw SHA-256 597–1543 MiB/s |
+| 1,073,577,984 B end to end (single run each, shared machine) | seal 138 s wall / 74 s user CPU; read 73 s wall / 71 s user | seal 160 s wall / **66 s** user; read 73 s wall / **56 s** user; peak RSS 174 / 184 MB; SHA-256 of the file matches | `results-20261118/e2e-max`, `e2e-sha` |
+| WebView | no native BLAKE3 (JS or Wasm only) | WebCrypto `subtle.digest` is native | not measured in a WebView |
+| **Yataverse Drive pack parser** | **not admitted** (SHA-256 CAR links only; app-drive #9: "needs BLAKE3 CID admission before a production cutover") | **admitted today** | AWAI-3399, app-drive #9 |
+| pack id and receipts | pack id is SHA-256 of the whole CAR (already) | same | `sync.js`, receipt design |
+| CARv2 index (existing, in `awai.fs.car`) | **SHA-256 only** — wnfs-cljc does not use it for BLAKE3 IDs; a BLAKE3-capable index is W3 | usable as is, so W3's BLAKE3 index is not needed for this profile | `README.md`, `pack.cljc` |
+| upstream compatibility (rs-wnfs 0.3.0 oracle) | corpus is BLAKE3: bytes and CIDs identical | **not in the corpus**: forest/node CIDs differ by construction. rs-wnfs reading a SHA-256-CID forest is **unverified** | `test/corpus` |
+| existing data | all existing WNFS candidates use BLAKE3 | new data only; old BLAKE3 data stays readable (copy-only migration, nothing rewritten) | `sha256_test` mixed store |
+| security | BLAKE3-256, 256-bit | SHA-256, 256-bit; both collision/preimage-resistant at this size | — |
+| second hash dependency | needed anyway for labels and key derivation | adds no new dependency (node/WebCrypto) | — |
+
+## Options
+
+1. **Keep BLAKE3** and make Yataverse admit BLAKE3 CID links (and a BLAKE3 CAR index for range reads). Matches the
+   upstream corpus; keeps the JS CID cost; needs a service change before any cutover.
+2. **New blocks use SHA-256** (this change, opt-in). Removes the Yataverse blocker without a service change, makes
+   CID computation ~20× faster, and removes the need for a BLAKE3 CAR index. Costs: new forests are not byte-identical to
+   the upstream corpus, and upstream interoperability of SHA-256-CID forests must be checked before relying on it.
+3. **Admit both everywhere** (readers already do): choose per snapshot with a version field, as AWAI-3399 proposes
+   ("one versioned pack/receipt contract"). Needs a version marker in the capsule/receipt (owned by AWAI-3399, not here).
+
+## Recommendation (not a decision)
+
+Option 2 as an opt-in profile now, with option 3's version marker decided in AWAI-3399. The default stays BLAKE3 until
+the owner decides and the open check below is done.
+
+## Open items before changing any default
+
+- Check an independent reader: does rs-wnfs 0.3.0 (the local dated oracle) read a forest with SHA-256 CIDs? Not done here
+  (no Rust toolchain was used); this is the compatibility risk of option 2.
+- Browser worker (`app-drive` platform codec): confirm it builds and verifies SHA-256 CIDs the same way; not read here.
+- Yataverse: confirm the Drive pack parser admits SHA-256 links to **raw and dag-cbor (0x71)** blocks with the same
+  size limits, and that receipts bind the pack digest the same way.
+- Measure SHA-256 CID cost in Android WebView and WKWebView (WebCrypto), and BLAKE3 Wasm for option 1.

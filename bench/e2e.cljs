@@ -12,7 +12,7 @@
             ["node:crypto" :as crypto]))
 (def args (vec *command-line-args*))
 (let [[stage source store-dir state-file] args
-      store (b/disk-store store-dir)
+      store (b/disk-store store-dir {:cid-hash (if (= "sha256" (aget js/process.env "CID_HASH")) :sha256 :blake3)})
       setup (:setup (js->clj (js/JSON.parse (fs/readFileSync "test/corpus/ratchets-rust.json" "utf8")) :keywordize-keys true))
       t0 (js/Date.now)]
   (case stage
