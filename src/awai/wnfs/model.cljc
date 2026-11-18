@@ -2,6 +2,11 @@
 
 (def spec-revision "5229f36dc023904bb5c71eea3cc56b4fd5fbbe13")
 (def max-plaintext-block (- 262144 40))
+;; Resource admission bounds (AWAI-3378), not format limits: the WNFS spec has no cap on blockCount or forest size.
+;; 65536 external blocks per file is about 16 GiB. The forest cap bounds the in-memory builder; readers that must
+;; not hold a whole forest use wire/open-forest (lazy), which has no record bound.
+(def max-file-blocks 65536)
+(def max-forest-records 100000)
 (def snapshot-context "wnfs/1.0/snapshot key derivation from temporal")
 
 (defn reject [code]

@@ -26,7 +26,7 @@
     (let [st (js/JSON.parse (fs/readFileSync state-file "utf8"))
           forest-cid (.parse CID (.-forest st))
           access (tree/load-access (.-access st))
-          forest (wire/load-forest store forest-cid)
+          forest (if (= "1" (aget js/process.env "LAZY")) (wire/open-forest store forest-cid) (wire/load-forest store forest-cid))
           node (pn/resolve-node store forest access ["big.bin"])
           hash (.createHash crypto "sha256") total (atom 0)]
       (pn/stream-file store forest node (fn [part] (.update hash part) (swap! total + (m/blen part))))

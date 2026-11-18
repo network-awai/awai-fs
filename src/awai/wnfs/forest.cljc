@@ -57,7 +57,7 @@
 
 (defn build [hash-label modulus records]
   (m/sized modulus 256)
-  (when-not (and (vector? records) (<= (count records) 10000))
+  (when-not (and (vector? records) (<= (count records) m/max-forest-records))
     (m/reject :invalid-forest-records))
   (let [merged (reduce (fn [acc [name cids :as entry]]
                          (when-not (= 2 (count entry)) (m/reject :invalid-forest-entry))

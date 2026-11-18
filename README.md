@@ -58,6 +58,9 @@ at most 4096 external blocks; a CAR has at most 10000 blocks and 256 MiB.
 The in-memory `read-file` convenience API is limited to 64 MiB. These are
 resource admission bounds, not production performance acceptance thresholds.
 Unknown formats and unsupported ranges fail rather than changing identity.
+Per-file and forest bounds (`model/max-file-blocks` 65536 ≈ 16 GiB, `max-forest-records` 100000 for the builder) are
+resource admission bounds, not format limits; forests above the eager loader's 10000 records are read with the lazy
+`wire/open-forest` (no record bound, path-local validation only; see its docstring and `bench/RESULTS-20261118.md`).
 Large payloads should use the `Uint8Array` paths (`private-tree/u8-source`, `private-tree/file-source`,
 `:get-u8` on stores and packs, `stream-file`): they produce the same bytes as the vector API without converting
 each block to a vector of integers (AWAI-3378; measurements in `bench/RESULTS-20261118.md`).

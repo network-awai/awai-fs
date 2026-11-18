@@ -63,8 +63,17 @@
        (and (some? value) (object? value)
             (not (array? value)) (not (instance? js/Uint8Array value))
             (not (.asCID CID value))))
+     ;; A forest is either eager (`wire/load-forest`: {:tree ...}) or lazy (`wire/open-forest`: lookup closures).
+     (defn lookup-hash [loaded-forest hash]
+       (if-let [f (:lookup-hash loaded-forest)]
+         (f hash)
+         (forest/lookup-hash h/hash-label (:tree loaded-forest) hash)))
+     (defn lookup-label [loaded-forest label]
+       (if-let [f (:lookup loaded-forest)]
+         (f label)
+         (forest/lookup h/hash-label (:tree loaded-forest) label)))
      (defn load-node [store loaded-forest ref]
-       (let [group (forest/lookup-hash h/hash-label (:tree loaded-forest) (:label ref))
+       (let [group (lookup-hash loaded-forest (:label ref))
              cid (raw-link (:content-cid ref))]
          (when-not (some #(= % (vec (.-bytes cid))) (:cids group)) (m/reject :unreachable-node))
          (let [value (b/decode (open-content (:snapshot-key ref) ((:get store) cid)))
@@ -126,12 +135,12 @@
            "external"
            (let [ext (.-external content) key (bytes (.-key ext) 32)
                  base (bytes (.-baseName ext) 256) block-count (.-blockCount ext) size (.-blockContentSize ext)]
-             (when-not (and (m/bounded-int? block-count) (<= block-count 4096)
+             (when-not (and (m/bounded-int? block-count) (<= block-count m/max-file-blocks)
                             (m/bounded-int? size) (<= 1 size m/max-plaintext-block))
                (m/reject :external-bound))
              (doseq [i (range block-count)]
                (let [label (shard-name (:modulus loaded-forest) base key i)
-                     cids (forest/lookup h/hash-label (:tree loaded-forest) label)]
+                     cids (lookup-label loaded-forest label)]
                  (when-not (= 1 (count cids)) (m/reject :missing-or-conflicting-shard))
                  (let [cid (.decode CID (b/u8 (first cids)))
                        plain (m/open-external h/provider key ((or (:get-u8 store) (:get store)) cid)

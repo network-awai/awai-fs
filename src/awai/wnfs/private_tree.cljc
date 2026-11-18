@@ -66,7 +66,7 @@
          {:label (h/hash-label name) :temporal-key temporal :snapshot-key snapshot :content-cid cid}))
      (defn- store-file! [ctx parent-name source]
        (let [header (new-header ctx parent-name) size (:size source)]
-         (when-not (and (m/bounded-int? size) (<= size (* 4096 m/max-plaintext-block))
+         (when-not (and (m/bounded-int? size) (<= size (* m/max-file-blocks m/max-plaintext-block))
                         (fn? (:read-block source))) (m/reject :file-source-bound))
          (if (< size 10000)
            (let [data ((:read-block source) 0)]
