@@ -1,0 +1,90 @@
+// AWAI-3394: local, dated oracle. Is upstream rs-wnfs 0.3.0 (80d5428) able to read and write forests whose
+// block CIDs are SHA-256? DiskStore overrides BlockStore::create_cid (a documented per-store hook).
+use bytes::Bytes;
+use multihash::Multihash;
+use rand::SeedableRng;
+use rand_chacha::ChaCha12Rng;
+use std::{fs, path::PathBuf};
+use wnfs::{
+    common::{BlockStore, BlockStoreError, Cid, Storable, utils::CondSend},
+    private::{
+        AccessKey, PrivateDirectory, PrivateNode,
+        forest::{hamt::HamtForest, traits::PrivateForest},
+    },
+};
+
+#[derive(Clone)]
+struct DiskStore { root: PathBuf, sha256: bool }
+
+impl BlockStore for DiskStore {
+    async fn get_block(&self, cid: &Cid) -> Result<Bytes, BlockStoreError> {
+        let p = self.root.join(cid.to_string());
+        fs::read(&p).map(Bytes::from).map_err(|_| BlockStoreError::CIDNotFound(*cid))
+    }
+    async fn put_block_keyed(&self, cid: Cid, bytes: impl Into<Bytes> + CondSend) -> Result<(), BlockStoreError> {
+        let b: Bytes = bytes.into();
+        fs::write(self.root.join(cid.to_string()), &b).map_err(|_| BlockStoreError::CIDNotFound(cid))?;
+        Ok(())
+    }
+    async fn has_block(&self, cid: &Cid) -> Result<bool, BlockStoreError> {
+        Ok(self.root.join(cid.to_string()).exists())
+    }
+    fn create_cid(&self, bytes: &[u8], codec: u64) -> Result<Cid, BlockStoreError> {
+        if bytes.len() > wnfs::common::MAX_BLOCK_SIZE {
+            return Err(BlockStoreError::MaximumBlockSizeExceeded(bytes.len()));
+        }
+        let hash = if self.sha256 {
+            use sha2::{Digest, Sha256};
+            Multihash::wrap(0x12, &Sha256::digest(bytes)).unwrap()
+        } else {
+            Multihash::wrap(wnfs::common::MULTIHASH_BLAKE3, blake3::hash(bytes).as_bytes()).unwrap()
+        };
+        Ok(Cid::new(wnfs::common::ipld_core::cid::Version::V1, codec, hash)?)
+    }
+}
+
+fn dir_blocks(root: &PathBuf) -> serde_json::Map<String, serde_json::Value> {
+    let mut m = serde_json::Map::new();
+    for f in fs::read_dir(root).unwrap() {
+        let f = f.unwrap();
+        let n = f.file_name().into_string().unwrap();
+        if !n.starts_with('.') { m.insert(n, serde_json::json!(fs::read(f.path()).unwrap())); }
+    }
+    m
+}
+
+#[async_std::main]
+async fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    // usage: oracle write <root> <blake3|sha256>   | oracle read <root> <record.json> [blake3|sha256]
+    let mode = args[1].as_str();
+    let root = PathBuf::from(&args[2]);
+    fs::create_dir_all(&root)?;
+    if mode == "write" {
+        let sha = args[3] == "sha256";
+        let store = &DiskStore { root: root.clone(), sha256: sha };
+        let rng = &mut ChaCha12Rng::from_seed([42; 32]);
+        let forest = &mut HamtForest::new_rsa_2048_rc(rng);
+        let dir = &mut PrivateDirectory::new_rc(&forest.empty_name(), chrono::DateTime::from_timestamp(0, 0).unwrap(), rng);
+        // 3 blocks of content (> 2 * 262104 bytes) so external blocks, not inline content, are used
+        let content: Vec<u8> = (0..600_000u32).map(|i| (i % 251) as u8).collect();
+        dir.write(&["資料".into(), "big.bin".into()], true, chrono::DateTime::from_timestamp(0, 0).unwrap(), content.clone(), forest, store, rng).await?;
+        let access = PrivateNode::Dir(dir.clone()).store(forest, store, rng).await?;
+        let cid = forest.store(store).await?;
+        let digest = { use sha2::{Digest, Sha256}; hex_str(&Sha256::digest(&content)) };
+        println!("{}", serde_json::json!({"forest": cid.to_string(), "access": access, "sha256": digest,
+            "multihash": cid.hash().code(), "blocks": dir_blocks(&root)}));
+    } else {
+        let record: serde_json::Value = serde_json::from_slice(&fs::read(&args[3])?)?;
+        let sha = args.get(4).map(|s| s == "sha256").unwrap_or(false);
+        let store = &DiskStore { root: root.clone(), sha256: sha };
+        let forest = HamtForest::load(&record["forest"].as_str().unwrap().parse()?, store).await?;
+        let key: AccessKey = serde_json::from_value(record["access"].clone())?;
+        let dir = PrivateNode::load(&key, &forest, store, None).await?.as_dir()?;
+        let bytes = dir.read(&["資料".into(), args.get(5).map(|s| s.as_str()).unwrap_or("big.bin").into()], false, &forest, store).await?;
+        use sha2::{Digest, Sha256};
+        println!("{}", serde_json::json!({"bytes": bytes.len(), "sha256": hex_str(&Sha256::digest(&bytes))}));
+    }
+    Ok(())
+}
+fn hex_str(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }

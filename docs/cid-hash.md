@@ -34,6 +34,30 @@ CPU time fell (seal user 74 → 66 s, read user 71 → 56 s) but **wall time did
 size any more; the SHA-256 option mainly removes the Yataverse blocker and makes the hash cost negligible, rather than
 making the whole pipeline faster. Single runs, no variance estimate.
 
+## Upstream check (rs-wnfs 0.3.0, local dated oracle, 2026-11-18)
+
+Question: does upstream `wnfs` 0.3.0 (revision `80d542827f742274aed2d7103c3385a104b299f6`) work with SHA-256 block CIDs?
+**Yes, without any change to rs-wnfs.** `BlockStore::create_cid` is a per-store hook (the default is BLAKE3, but the
+trait documents "blocks generated from other clients with differently configured hashing functions"), and reading
+resolves blocks by CID through the store without assuming a hash. The oracle (`test/corpus/sha256-rust-oracle.rs.txt`,
+`...Cargo.toml.txt`) is a `DiskStore` that overrides `create_cid` with SHA-256 (multihash 0x12). Fixture: a synthetic
+private tree, `["資料","big.bin"]` of 600,000 bytes (3 external blocks), fixed RNG seed; no owner key, no live volume.
+
+| direction | BLAKE3 CIDs | SHA-256 CIDs |
+|---|---|---|
+| rs-wnfs writes → rs-wnfs reads | ok (multihash 30) | ok (multihash 18); a store whose `create_cid` is BLAKE3 also reads it |
+| rs-wnfs writes → **CLJC reads** (`open-forest`) | ok | ok |
+| **CLJC writes** → rs-wnfs reads | ok | ok |
+| content SHA-256 (all 6 reads) | `3eec6f2d…bc7e0` | `3eec6f2d…bc7e0` (same file) |
+| negative control: one bit flipped in a ciphertext block | — | rs-wnfs refuses (`aead::Error`) |
+
+Notes. rs-wnfs does not itself check that a block hashes to its CID on read; that is the store's job (this
+implementation's `verify-block` does). Build detail: `cid 0.10.1` needs `core2 0.4.0`, which is **yanked** on crates.io, so
+the oracle was built with rs-wnfs's own `Cargo.lock` (rustc 1.99.1). The oracle is a one-off local measurement: it is not
+part of `npm test`, CI, build or packaging. `forest-storage`/CI are unaffected.
+What this does **not** show: a SHA-256 forest in a production rs-wnfs deployment (their default store writes BLAKE3),
+other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-drive admission (separate open items below).
+
 ## Comparison
 
 | axis | BLAKE3 (default) | SHA-256 | evidence |
@@ -44,7 +68,7 @@ making the whole pipeline faster. Single runs, no variance estimate.
 | **Yataverse Drive pack parser** | **not admitted** (SHA-256 CAR links only; app-drive #9: "needs BLAKE3 CID admission before a production cutover") | **admitted today** | AWAI-3399, app-drive #9 |
 | pack id and receipts | pack id is SHA-256 of the whole CAR (already) | same | `sync.js`, receipt design |
 | CARv2 index (existing, in `awai.fs.car`) | **SHA-256 only** — wnfs-cljc does not use it for BLAKE3 IDs; a BLAKE3-capable index is W3 | usable as is, so W3's BLAKE3 index is not needed for this profile | `README.md`, `pack.cljc` |
-| upstream compatibility (rs-wnfs 0.3.0 oracle) | corpus is BLAKE3: bytes and CIDs identical | **not in the corpus**: forest/node CIDs differ by construction. rs-wnfs reading a SHA-256-CID forest is **unverified** | `test/corpus` |
+| upstream compatibility (rs-wnfs 0.3.0 oracle) | corpus is BLAKE3: bytes and CIDs identical | forest/node CIDs differ by construction (not in the upstream corpus). **rs-wnfs 0.3.0 reads and writes SHA-256-CID forests, and interoperates both ways with this implementation** (checked, see "Upstream check"); no upstream change needed | `bench/results-20261118/rs-wnfs-sha256/` |
 | existing data | all existing WNFS candidates use BLAKE3 | new data only; old BLAKE3 data stays readable (copy-only migration, nothing rewritten) | `sha256_test` mixed store |
 | security | BLAKE3-256, 256-bit | SHA-256, 256-bit; both collision/preimage-resistant at this size | — |
 | second hash dependency | needed anyway for labels and key derivation | adds no new dependency (node/WebCrypto) | — |
@@ -66,8 +90,6 @@ the owner decides and the open check below is done.
 
 ## Open items before changing any default
 
-- Check an independent reader: does rs-wnfs 0.3.0 (the local dated oracle) read a forest with SHA-256 CIDs? Not done here
-  (no Rust toolchain was used); this is the compatibility risk of option 2.
 - Browser worker (`app-drive` platform codec): confirm it builds and verifies SHA-256 CIDs the same way; not read here.
 - Yataverse: confirm the Drive pack parser admits SHA-256 links to **raw and dag-cbor (0x71)** blocks with the same
   size limits, and that receipts bind the pack digest the same way.
