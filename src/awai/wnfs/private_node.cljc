@@ -134,7 +134,7 @@
                      cids (forest/lookup h/hash-label (:tree loaded-forest) label)]
                  (when-not (= 1 (count cids)) (m/reject :missing-or-conflicting-shard))
                  (let [cid (.decode CID (b/u8 (first cids)))
-                       plain (m/open-external h/provider key ((:get store) cid)
+                       plain (m/open-external h/provider key ((or (:get-u8 store) (:get store)) cid)
                                               {:block-size size :block-count block-count} i)]
                    (consume plain)))))
            (m/reject :unknown-content-variant))))
@@ -142,6 +142,7 @@
        (let [parts (atom []) total (atom 0)]
          (stream-file store loaded-forest node
                       (fn [part]
-                        (when (> (swap! total + (count part)) (* 64 1024 1024)) (m/reject :read-file-bound))
-                        (swap! parts conj part)))
+                        (when (> (swap! total + (m/blen part)) (* 64 1024 1024)) (m/reject :read-file-bound))
+                        ;; read-file is the small-input convenience API: it returns a vector.
+                        (swap! parts conj (if (m/u8? part) (vec part) part))))
          (vec (mapcat identity @parts))))))

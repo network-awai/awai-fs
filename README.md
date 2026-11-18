@@ -58,6 +58,9 @@ at most 4096 external blocks; a CAR has at most 10000 blocks and 256 MiB.
 The in-memory `read-file` convenience API is limited to 64 MiB. These are
 resource admission bounds, not production performance acceptance thresholds.
 Unknown formats and unsupported ranges fail rather than changing identity.
+Large payloads should use the `Uint8Array` paths (`private-tree/u8-source`, `private-tree/file-source`,
+`:get-u8` on stores and packs, `stream-file`): they produce the same bytes as the vector API without converting
+each block to a vector of integers (AWAI-3378; measurements in `bench/RESULTS-20261118.md`).
 
 RSA arithmetic/primality uses pinned providers on the hosted Otehon path;
 it is not a constant-time Native artifact or a production security review.

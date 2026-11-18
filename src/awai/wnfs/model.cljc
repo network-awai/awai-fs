@@ -7,15 +7,42 @@
 (defn reject [code]
   (throw (ex-info (name code) {:code code})))
 
+(defn u8?
+  "True for a Uint8Array (cljs). Large payload bytes may be a Uint8Array instead of a vector of
+  integers; a typed array is already bounded to 0..255, so it needs no per-element check."
+  [value]
+  #?(:cljs (instance? js/Uint8Array value) :default false))
+
+(defn blen
+  "Byte length of a vector or a Uint8Array (cljs `count` does not accept typed arrays)."
+  [value]
+  #?(:cljs (if (u8? value) (.-length value) (count value)) :default (count value)))
+
 (defn octets [value]
-  (when-not (and (vector? value)
-                 (every? #(and (integer? %) (<= 0 % 255)) value))
+  (when-not (or (u8? value)
+                (and (vector? value)
+                     (every? #(and (integer? %) (<= 0 % 255)) value)))
     (reject :invalid-bytes))
   value)
 
+(defn- join-nonce [nonce ciphertext]
+  #?(:cljs (if (u8? ciphertext)
+             (let [out (js/Uint8Array. (+ 24 (.-length ciphertext)))]
+               (.set out (js/Uint8Array.from (clj->js nonce)))
+               (.set out ciphertext 24)
+               out)
+             (into nonce ciphertext))
+     :default (into nonce ciphertext)))
+
+(defn- slice-bytes [value from to]
+  #?(:cljs (if (u8? value)
+             (.subarray value from (or to (.-length value)))
+             (subvec value from (or to (count value))))
+     :default (subvec value from (or to (count value)))))
+
 (defn sized [value size]
   (octets value)
-  (when-not (= size (count value)) (reject :invalid-length))
+  (when-not (= size (blen value)) (reject :invalid-length))
   value)
 
 (defn bounded-int? [n]
@@ -49,14 +76,14 @@
   (sized key 32)
   (sized nonce 24)
   (octets plaintext)
-  (block-length shape index (count plaintext))
+  (block-length shape index (blen plaintext))
   (let [ciphertext (seal-xchacha provider key nonce plaintext)]
-    (sized ciphertext (+ 16 (count plaintext)))
-    (into nonce ciphertext)))
+    (sized ciphertext (+ 16 (blen plaintext)))
+    (join-nonce nonce ciphertext)))
 
 (defn open-external [provider key sealed shape index]
   (sized key 32)
   (octets sealed)
-  (block-length shape index (- (count sealed) 40))
-  (let [plaintext (open-xchacha provider key (subvec sealed 0 24) (subvec sealed 24))]
-    (sized plaintext (- (count sealed) 40))))
+  (block-length shape index (- (blen sealed) 40))
+  (let [plaintext (open-xchacha provider key (slice-bytes sealed 0 24) (slice-bytes sealed 24 nil))]
+    (sized plaintext (- (blen sealed) 40))))

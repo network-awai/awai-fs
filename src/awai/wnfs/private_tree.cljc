@@ -7,7 +7,8 @@
             [awai.wnfs.accumulator :as a]
             [awai.wnfs.keywrap :as kw]
             [awai.wnfs.private-node :as pn]
-            #?(:cljs ["multiformats/cid" :refer [CID]])))
+            #?(:cljs ["multiformats/cid" :refer [CID]])
+            #?(:cljs ["node:fs" :as fs])))
 
 #?(:cljs
    (do
@@ -16,6 +17,33 @@
        {:size (count bytes)
         :read-block (fn [index] (let [at (* index m/max-plaintext-block)]
                                  (subvec bytes at (min (count bytes) (+ at m/max-plaintext-block)))))})
+     (defn u8-source
+       "Source over a Uint8Array: blocks are subarray views (no copy, no vector conversion)."
+       [bytes]
+       (when-not (m/u8? bytes) (m/reject :invalid-bytes))
+       {:size (.-length bytes)
+        :read-block (fn [index] (let [at (* index m/max-plaintext-block)]
+                                  (.subarray bytes at (min (.-length bytes) (+ at m/max-plaintext-block)))))})
+     (defn file-source
+       "Streaming source over a regular file: each block is read on demand into its own Uint8Array,
+  so memory does not grow with file size. The caller closes it with (:close source)."
+       [file]
+       (let [fd (fs/openSync file (bit-or (.-O_RDONLY fs/constants) (.-O_NOFOLLOW fs/constants)))
+             stat (fs/fstatSync fd)]
+         (when-not (.isFile stat) (fs/closeSync fd) (m/reject :invalid-source-file))
+         (let [size (.-size stat)]
+           {:size size
+            :close (fn [] (fs/closeSync fd))
+            :read-block (fn [index]
+                          (let [at (* index m/max-plaintext-block)
+                                length (min m/max-plaintext-block (- size at))
+                                buffer (js/Uint8Array. length)]
+                            (loop [n 0]
+                              (when (< n length)
+                                (let [got (fs/readSync fd buffer n (- length n) (+ at n))]
+                                  (when (zero? got) (m/reject :source-changed))
+                                  (recur (+ n got)))))
+                            buffer))})))
      (defn- new-header [ctx parent-name]
        (let [inumber (a/random-element)]
          {:inumber inumber :name (a/accumulate (:modulus ctx) parent-name inumber)
@@ -43,7 +71,7 @@
          (if (< size 10000)
            (let [data ((:read-block source) 0)]
              (m/sized data size)
-             (store-private! ctx header "wnfs/priv/file" #js {:content #js {:inline #js {:data (clj->js data)}}}))
+             (store-private! ctx header "wnfs/priv/file" #js {:content #js {:inline #js {:data (if (m/u8? data) (js/Array.from data) (clj->js data))}}}))
            (let [key (h/random-key)
                  base (a/accumulate (:modulus ctx) (:name header)
                                     (:bytes (a/hash-prime h/provider "wnfs/1.0/hiding segment derivation from content key" key 32)))

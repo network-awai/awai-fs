@@ -68,6 +68,17 @@
     (report "B5 cid-of 262144B ms" s)
     (println (str "B5 throughput MiB/s (mean) " (.toFixed (/ (/ 262144 1048576) (/ mean 1000)) 1)))))
 
+;; B4u/B5u the same operations with Uint8Array payloads (the fast path added by AWAI-3378)
+(let [shape {:block-size 262104 :block-count 4096} key (h/random-key) t4 (atom []) t5 (atom [])]
+  (dotimes [i 100]
+    (let [pt (js/Uint8Array.from (crypto/randomBytes 262104)) t0 (now)] (h/seal-block key pt shape (mod i 4096)) (swap! t4 conj (ms-since t0))))
+  (dotimes [_ 100]
+    (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk) (swap! t5 conj (ms-since t0))))
+  (doseq [[l xs mb] [["B4u seal-block 262104B (Uint8Array)" @t4 262104] ["B5u cid-of 262144B (Uint8Array)" @t5 262144]]]
+    (let [s (stats xs) mean (js/parseFloat (:mean s))]
+      (report (str l " ms") s)
+      (println (str l " MiB/s (mean) " (.toFixed (/ (/ mb 1048576) (/ mean 1000)) 1))))))
+
 ;; B6 forest build (HAMT, hash-label) for N records of one CID each; heap before/after
 (doseq [n [1000 4000 10000]]
   (let [cid (vec (.-bytes (b/cid-of 85 (rnd 64))))

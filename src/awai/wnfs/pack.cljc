@@ -21,15 +21,15 @@
          (try
            (try
              (letfn [(write [bytes]
-                       (when (> (swap! total + (count bytes)) max-pack-bytes) (m/reject :pack-byte-bound))
+                       (when (> (swap! total + (m/blen bytes)) max-pack-bytes) (m/reject :pack-byte-bound))
                        (fs/writeFileSync fd (b/u8 bytes)))]
                (write (car/carv1-encode {:roots [(vec (.-bytes trusted-root))] :blocks []}))
                (doseq [cid cids]
                  (when (contains? @seen (.toString cid)) (m/reject :duplicate-pack-cid))
                  (swap! seen conj (.toString cid))
-                 (let [data (b/verify-block cid ((:get store) cid))
+                 (let [data (b/verify-block cid ((or (:get-u8 store) (:get store)) cid))
                        cid-bytes (vec (.-bytes cid))]
-                   (write (car/encode-uvarint (+ (count cid-bytes) (count data))))
+                   (write (car/encode-uvarint (+ (count cid-bytes) (m/blen data))))
                    (write cid-bytes) (write data)))
                (fs/fsyncSync fd))
              (finally (fs/closeSync fd)))
@@ -46,7 +46,7 @@
          (try
            (let [stat (fs/fstatSync fd) size (.-size stat)]
              (when-not (and (.isFile stat) (<= 1 size max-pack-bytes)) (m/reject :pack-byte-bound))
-             (letfn [(read-at [at length]
+             (letfn [(read-u8 [at length]
                        (when-not (and (m/bounded-int? at) (m/bounded-int? length) (<= (+ at length) size)
                                       (<= length 262240)) (m/reject :pack-extent))
                        (let [buffer (js/Buffer.alloc length)]
@@ -55,7 +55,8 @@
                              (let [got (fs/readSync fd buffer n (- length n) (+ at n))]
                                (when (zero? got) (m/reject :truncated-pack))
                                (recur (+ n got)))))
-                         (vec buffer)))
+                         buffer))
+                     (read-at [at length] (vec (read-u8 at length)))
                      (varint-at [at]
                        (let [prefix (read-at at (min 5 (- size at)))
                              [value next] (car/decode-uvarint prefix 0)]
@@ -89,6 +90,11 @@
                            (b/admit-cid cid)
                            (let [[at length] (or (get index (.toString cid)) (m/reject :missing-pack-block))]
                              (b/verify-block cid (read-at at length))))
+                    :get-u8 (fn [cid]
+                              (when @closed (m/reject :closed-pack))
+                              (b/admit-cid cid)
+                              (let [[at length] (or (get index (.toString cid)) (m/reject :missing-pack-block))]
+                                (b/verify-block cid (read-u8 at length))))
                     :cids (mapv #(.parse CID %) (keys index))
                     :close close!}))))
            (catch :default e (close!) (throw e)))))))
