@@ -58,6 +58,9 @@ at most 4096 external blocks; a CAR has at most 10000 blocks and 256 MiB.
 The in-memory `read-file` convenience API is limited to 64 MiB. These are
 resource admission bounds, not production performance acceptance thresholds.
 Unknown formats and unsupported ranges fail rather than changing identity.
+New blocks get **SHA-256** CIDs by default (owner decision 2026-11-18, AWAI-3394; `disk-store root {:cid-hash :blake3}`
+keeps BLAKE3). Readers verify both multihashes. HAMT label hashing and key derivation stay BLAKE3 (format). The upstream
+corpus is BLAKE3, so its tests pass `:blake3`. See `docs/cid-hash.md` (including the rs-wnfs 0.3.0 interoperability check).
 Per-file and forest bounds (`model/max-file-blocks` 65536 ≈ 16 GiB, `max-forest-records` 100000 for the builder) are
 resource admission bounds, not format limits; forests above the eager loader's 10000 records are read with the lazy
 `wire/open-forest` (no record bound, path-local validation only; see its docstring and `bench/RESULTS-20261118.md`).

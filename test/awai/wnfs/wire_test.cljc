@@ -13,12 +13,12 @@
             ["node:crypto" :as crypto]
             ["node:child_process" :as child]))
 (def corpus (js->clj (js/JSON.parse (fs/readFileSync "test/corpus/hamt-rust.json" "utf8"))))
-(def records (mapv (fn [n] [(name-of n) [(vec (.-bytes (b/cid-of 85 [n])))]] ) (range 1 80)))
+(def records (mapv (fn [n] [(name-of n) [(vec (.-bytes (b/cid-of 85 [n] :blake3)))]] ) (range 1 80)))
 (defn memory-store []
   (let [blocks (atom {})]
     {:blocks blocks
      :get (fn [cid] (b/verify-block cid (get @blocks (.toString cid))))
-     :put (fn [codec bytes] (let [cid (b/cid-of codec bytes)] (swap! blocks assoc (.toString cid) bytes) cid))}))
+     :put (fn [codec bytes] (let [cid (b/cid-of codec bytes :blake3)] (swap! blocks assoc (.toString cid) bytes) cid))}))
 
 (deftest rust-hamt-bytes-and-cids
   (let [store (memory-store)

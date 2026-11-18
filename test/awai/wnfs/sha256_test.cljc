@@ -25,10 +25,12 @@
 
 (deftest cid-of-selects-the-multihash
   (let [data (js/Uint8Array.from (crypto/randomBytes 5000))
-        s (b/cid-of 85 data :sha256) b3 (b/cid-of 85 data) b3b (b/cid-of 85 data :blake3)]
+        s (b/cid-of 85 data :sha256) b3 (b/cid-of 85 data :blake3) dflt (b/cid-of 85 data)]
     (is (= 18 (mhcode s)))
     (is (= 30 (mhcode b3)))
-    (is (= (.toString b3) (.toString b3b)))
+    ;; default is SHA-256 (owner decision 2026-11-18, AWAI-3394)
+    (is (= 18 (mhcode dflt)))
+    (is (= (.toString s) (.toString dflt)))
     (is (= (sha data) (.toString (js/Buffer.from (.-digest (.-multihash s))) "hex")))
     (is (not= (.toString s) (.toString b3)))
     (is (= (.toString s) (.toString (b/cid-of 85 (vec data) :sha256))))
@@ -39,7 +41,7 @@
 
 (deftest sha256-tree-roundtrips-eager-lazy-and-through-a-pack
   (let [root (tmp) loose (path/join root "loose")
-        store (b/disk-store loose {:cid-hash :sha256})
+        store (b/disk-store loose)
         data (js/Uint8Array.from (crypto/randomBytes 700000))
         sealed (tree/seal-tree store (setup) {["d" "a.bin"] (tree/u8-source data) ["b.txt"] (tree/byte-source [1 2 3])} 0)
         cids (mapv #(.parse CID %) (fs/readdirSync loose))
@@ -57,7 +59,7 @@
 
 (deftest one-store-reads-blake3-and-sha256-trees-side-by-side
   (let [root (tmp) dir (path/join root "loose")
-        old-store (b/disk-store dir) new-store (b/disk-store dir {:cid-hash :sha256})
+        old-store (b/disk-store dir {:cid-hash :blake3}) new-store (b/disk-store dir)
         d1 (js/Uint8Array.from (crypto/randomBytes 300000)) d2 (js/Uint8Array.from (crypto/randomBytes 300000))
         s1 (tree/seal-tree old-store (setup) {["x"] (tree/u8-source d1)} 0)
         s2 (tree/seal-tree new-store (setup) {["y"] (tree/u8-source d2)} 0)]
@@ -68,7 +70,7 @@
 
 (deftest tampered-sha256-block-is-refused
   (let [root (tmp) loose (path/join root "loose")
-        store (b/disk-store loose {:cid-hash :sha256})
+        store (b/disk-store loose)
         data (js/Uint8Array.from (crypto/randomBytes 400000))
         sealed (tree/seal-tree store (setup) {["f"] (tree/u8-source data)} 0)
         forest (wire/load-forest store (:forest sealed))
@@ -77,3 +79,10 @@
     (aset bytes 100 (bit-xor 1 (aget bytes 100)))
     (fs/writeFileSync file bytes)
     (is (refused? #(read-all store forest (:access sealed) ["f"])))))
+
+(deftest explicit-blake3-store-still-writes-blake3
+  (let [root (tmp) loose (path/join root "loose")
+        store (b/disk-store loose {:cid-hash :blake3})
+        sealed (tree/seal-tree store (setup) {["f"] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes 300000)))} 0)]
+    (is (= 30 (mhcode (:forest sealed))))
+    (is (every? #(= 30 (mhcode (.parse CID %))) (fs/readdirSync loose)))))

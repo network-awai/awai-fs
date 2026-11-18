@@ -1,7 +1,7 @@
 # CID hash for WNFS blocks: BLAKE3 vs SHA-256 (AWAI-3394)
 
-Status: **comparison and an opt-in implementation. The default is unchanged (BLAKE3).** Changing the default is an
-owner decision. Measurements are observations on one machine, not thresholds
+Status: **the default for newly written block CIDs is SHA-256, by owner decision of 2026-11-18** (AWAI-3394; before this the
+default was BLAKE3 and SHA-256 was opt-in). BLAKE3 stays available (`:cid-hash :blake3`) and readable. Measurements are observations on one machine, not thresholds
 (`bench/RESULTS-20261118.md`, `bench/results-20261118/`).
 
 ## What the choice affects (and what it does not)
@@ -17,10 +17,10 @@ owner decision. Measurements are observations on one machine, not thresholds
 So "use SHA-256" means: **new block CIDs are `sha2-256`**. Forest values (the CID multivalues) change with it, so the
 forest and node CIDs differ from a BLAKE3 run of the same content.
 
-## Implementation (opt-in, this change)
+## Implementation
 
-- `blocks/cid-of codec bytes [hash]` with `hash` = `:blake3` (default) or `:sha256`.
-- `blocks/disk-store root {:cid-hash :sha256}` writes new blocks with SHA-256 CIDs. **Reads verify either**, so one
+- `blocks/cid-of codec bytes [hash]` with `hash` = `:sha256` (**default**) or `:blake3`.
+- `blocks/disk-store root {:cid-hash :blake3}` writes new blocks with BLAKE3 CIDs; the default writes SHA-256. **Reads verify either**, so one
   store can hold both and a reader needs no flag (tests: one store reading a BLAKE3 tree and a SHA-256 tree).
 - `verify-block`, `forest/raw-cid`, `admit-cid` already admitted both multihashes; nothing else changed.
 - Tests (`sha256_test.cljc`): multihash selection, round trip via eager and lazy forest readers and through a CARv1
@@ -83,7 +83,18 @@ other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-drive admi
 3. **Admit both everywhere** (readers already do): choose per snapshot with a version field, as AWAI-3399 proposes
    ("one versioned pack/receipt contract"). Needs a version marker in the capsule/receipt (owned by AWAI-3399, not here).
 
-## Recommendation (not a decision)
+## Decision and what it means
+
+Owner decision 2026-11-18: change the default to SHA-256 (option 2). Consequences, stated plainly:
+
+- **New data**: every newly written block CID is `sha2-256` unless a store is opened with `:cid-hash :blake3`.
+- **Existing data**: unchanged and readable (readers verify both). Nothing is rewritten; any move is a copy.
+- **Upstream corpus tests** now pass `:blake3` explicitly (the upstream rs-wnfs corpus is BLAKE3); they still match byte for byte.
+- **app-drive** pins an apex revision and has its own browser codec; it keeps its current behaviour until it bumps the pin
+  and confirms its codec (AWAI-3390 / AWAI-3399). A version marker per snapshot is AWAI-3399's decision.
+- **Yataverse** already admits SHA-256 CID links; raw and dag-cbor (0x71) with the same limits is still to be confirmed.
+
+## Recommendation before the decision (kept for the record)
 
 Option 2 as an opt-in profile now, with option 3's version marker decided in AWAI-3399. The default stays BLAKE3 until
 the owner decides and the open check below is done.

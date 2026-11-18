@@ -24,9 +24,11 @@
 )
 #?(:cljs
    (defn cid-of
-     "CIDv1 of a block. `hash` is :blake3 (default, multihash 30) or :sha256 (multihash 18).
-  Only the block CID changes: HAMT label hashing and key derivation stay BLAKE3 (they are part of the format)."
-     ([codec bytes] (cid-of codec bytes :blake3))
+     "CIDv1 of a block. `hash` is :sha256 (default, multihash 18) or :blake3 (multihash 30).
+  Default changed from BLAKE3 to SHA-256 by owner decision 2026-11-18 (AWAI-3394): Yataverse admits SHA-256 CID links,
+  and SHA-256 is native in node and WebCrypto. Only the block CID changes: HAMT label hashing and key derivation stay
+  BLAKE3 (they are part of the format). Readers verify both. Pass :blake3 to reproduce the upstream rs-wnfs corpus."
+     ([codec bytes] (cid-of codec bytes :sha256))
      ([codec bytes hash]
       (when-not (#{85 113} codec) (m/reject :unsupported-codec))
       (when (> (m/blen (m/octets bytes)) 262144) (m/reject :oversized-block))
@@ -70,10 +72,10 @@
 ;; No keys, plaintext or credentials are accepted by this ciphertext block API.
 #?(:cljs
    (defn disk-store
-     "Directory-backed block store. Options: {:cid-hash :blake3 | :sha256} selects the multihash of NEWLY written
-  blocks (default :blake3); reads verify either."
+     "Directory-backed block store. Options: {:cid-hash :sha256 | :blake3} selects the multihash of NEWLY written
+  blocks (default :sha256 since 2026-11-18, AWAI-3394); reads verify either."
      ([root] (disk-store root {}))
-     ([root {:keys [cid-hash] :or {cid-hash :blake3}}]
+     ([root {:keys [cid-hash] :or {cid-hash :sha256}}]
      (when-not (fs/existsSync root) (fs/mkdirSync root #js {:mode 448}))
      (when-not (.isDirectory (fs/lstatSync root)) (m/reject :invalid-store-root))
      (let [root (fs/realpathSync root)

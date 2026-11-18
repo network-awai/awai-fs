@@ -63,7 +63,7 @@
 ;; B5 CID of a 262144-byte block (sha256 or blake3 per code 85 raw)
 (let [times (atom [])]
   (dotimes [_ (min reps 200)]
-    (let [bytes (rnd 262144) t0 (now)] (b/cid-of 85 bytes) (swap! times conj (ms-since t0))))
+    (let [bytes (rnd 262144) t0 (now)] (b/cid-of 85 bytes :blake3) (swap! times conj (ms-since t0))))
   (let [s (stats @times) mean (js/parseFloat (:mean s))]
     (report "B5 cid-of 262144B ms" s)
     (println (str "B5 throughput MiB/s (mean) " (.toFixed (/ (/ 262144 1048576) (/ mean 1000)) 1)))))
@@ -74,7 +74,7 @@
     (let [pt (js/Uint8Array.from (crypto/randomBytes 262104)) t0 (now)] (h/seal-block key pt shape (mod i 4096)) (swap! t4 conj (ms-since t0))))
   (let [t6 (atom [])]
     (dotimes [_ 100]
-      (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk) (swap! t5 conj (ms-since t0)))
+      (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk :blake3) (swap! t5 conj (ms-since t0)))
       (let [blk (js/Uint8Array.from (crypto/randomBytes 262144)) t0 (now)] (b/cid-of 85 blk :sha256) (swap! t6 conj (ms-since t0))))
     (let [s (stats @t6) mean (js/parseFloat (:mean s))]
       (report "B5s cid-of 262144B :sha256 (Uint8Array) ms" s)
