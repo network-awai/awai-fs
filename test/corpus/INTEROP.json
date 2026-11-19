@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-16",
+  "runtime": "rustc 1.99.1 / wnfs 0.3.0 / skip_ratchet 0.3.0",
+  "source": "80d542827f742274aed2d7103c3385a104b299f6",
+  "measurement": "local one-shot oracle; no CI or runtime dependency",
+  "directions": {
+    "rustToCljc": {
+      "input": "private-tree-rust.json",
+      "path": [
+        "資料",
+        "hello.txt"
+      ],
+      "expectedBytes": 32
+    },
+    "cljcToRust": {
+      "generator": "../produce-interop.cljc",
+      "reader": "private-tree-rust-generator.rs.txt",
+      "outputBytes": 28,
+      "sha256": "1a14f202481e45c4d27e61e44271eba3b5cab7a377170aa1a85b18cdd50710ba"
+    }
+  },
+  "limitations": [
+    "synthetic fixtures",
+    "bounded profile",
+    "not production or independent-node qualification"
+  ],
+  "oracleHelper": {
+    "sourceSha256": "56b4fdfb625e8aa5f7617a77e70be2e352f3d330eef7bc4530fb504ca61b7b96",
+    "cargoLockSha256": "522deafdf98dee4991f900eaba2e721a108fee20737bc339e2eadbd5b3eeabaa",
+    "location": "task worktree .agent-output/oracle (local measurement only)"
+  }
+}

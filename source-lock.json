@@ -1,0 +1,48 @@
+{
+  "spec": {
+    "repository": "https://github.com/wnfs-wg/spec",
+    "revision": "5229f36dc023904bb5c71eea3cc56b4fd5fbbe13",
+    "file": "spec/private-wnfs.md",
+    "sha256": "3c9c408b98762eb3ef9a7b3fbc592dfc409b11b68e48fe0d1d95a93cb5d9a6da"
+  },
+  "oracle": {
+    "role": "local measurement only",
+    "date": "2026-11-16",
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "blake3": "1.8.2",
+    "chacha20poly1305": "0.10.1",
+    "generator": "test/corpus/external-rust-generator.rs.txt",
+    "corpus": "test/corpus/external-rust.json",
+    "wnfs": "0.3.0",
+    "wnfs_hamt": "0.3.0",
+    "wnfs_nameaccumulator": "0.3.0",
+    "wnfs_source_revision": "80d542827f742274aed2d7103c3385a104b299f6",
+    "hamt_generator": "test/corpus/hamt-rust-generator.rs.txt",
+    "hamt_corpus": "test/corpus/hamt-rust.json",
+    "sha256": {
+      "test/corpus/external-rust-generator.rs.txt": "1de9cb7c365ed98ff151dff9d2b63c0827b93df6dea1b7217d54fc7b631c134a",
+      "test/corpus/external-rust.json": "ddf9213d7e1dd2b728a039fe5c632ce1bc6ac3cb624e4941cd0b2a0ab7a5a39e",
+      "test/corpus/hamt-rust-generator.rs.txt": "3121479ca0af5d6f8bf17cb5a2097d64187927ed608ab9ceafb7a4d34207c2de",
+      "test/corpus/hamt-rust.json": "13d79718b3c4562534e8ad98b08d403d2e5d00d9a1a59d9898214ba3168750e1",
+      "test/corpus/ratchets-rust.json": "72b3f8707cdf1e8bf366f10cfc61312b88e130faa0d296eaa336001f808cd589",
+      "test/corpus/ratchets-rust-generator.rs.txt": "ef47d3690c6b64d4f630399163d283389ca355a0836d2242963dc63d9b29d7ac",
+      "test/corpus/private-tree-rust.json": "21a13271f035f48376aebdf7478057fd0db153bb0270e60c2b84584c23f7d636",
+      "test/corpus/private-tree-rust-generator.rs.txt": "988e009b8533ec7120823d128efa06913da685b2b585809a0ba48207a70eea9f"
+    },
+    "ratchets": "test/corpus/ratchets-rust.json",
+    "ratchet_generator": "test/corpus/ratchets-rust-generator.rs.txt",
+    "skip_ratchet": "0.3.0",
+    "aes_kw": "0.2.1",
+    "private_tree": "test/corpus/private-tree-rust.json",
+    "private_tree_generator": "test/corpus/private-tree-rust-generator.rs.txt"
+  },
+  "scope": "bounded Otehon private-tree/CARv1/owner-custody path; see README remaining qualification",
+  "interoperabilityTarget": {
+    "repository": "https://github.com/wnfs-wg/rs-wnfs",
+    "revision": "80d542827f742274aed2d7103c3385a104b299f6",
+    "crate": "wnfs",
+    "crateVersion": "0.3.0",
+    "nodeVersion": "1.0.0",
+    "ownerDecision": "2026-11-16; implement in CLJC; upstream runtime not used"
+  }
+}

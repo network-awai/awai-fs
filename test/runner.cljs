@@ -1,0 +1,15 @@
+(ns runner
+  (:require [cljs.test :as test]
+            [awai.wnfs.model-test]
+            [awai.wnfs.forest-test]
+            [awai.wnfs.blocks-test]
+            [awai.wnfs.wire-test]
+            [awai.wnfs.ratchet-test]
+            [awai.wnfs.private-node-test]
+            [awai.wnfs.pack-test]
+            [awai.wnfs.u8-test]
+            [awai.wnfs.lazy-test]
+            [awai.wnfs.sha256-test]))
+(defmethod test/report [:cljs.test/default :end-run-tests] [m]
+  (when-not (test/successful? m) (set! (.-exitCode js/process) 1)))
+(test/run-tests 'awai.wnfs.model-test 'awai.wnfs.forest-test 'awai.wnfs.blocks-test 'awai.wnfs.wire-test 'awai.wnfs.ratchet-test 'awai.wnfs.private-node-test 'awai.wnfs.pack-test 'awai.wnfs.u8-test 'awai.wnfs.lazy-test 'awai.wnfs.sha256-test)

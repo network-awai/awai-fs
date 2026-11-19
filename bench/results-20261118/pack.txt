@@ -1,0 +1,5 @@
+HOST node v26.0.0 arm64 blocks-in-store 960 x 262144 bytes
+pack blocks=32 MiB=8.0 write-ms=304 (26.4 MiB/s) open+index-ms=6 get-u8-ms/block=4.33
+pack blocks=128 MiB=32.0 write-ms=1159 (27.6 MiB/s) open+index-ms=13 get-u8-ms/block=4.15
+pack blocks=480 MiB=120.0 write-ms=4580 (26.2 MiB/s) open+index-ms=35 get-u8-ms/block=4.16
+pack blocks=960 MiB=240.0 write-ms=8619 (27.8 MiB/s) open+index-ms=133 get-u8-ms/block=4.26

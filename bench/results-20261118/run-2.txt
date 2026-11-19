@@ -1,0 +1,20 @@
+HOST {:node "v26.0.0", :platform "darwin", :arch "arm64", :cpu "Apple M1 Max", :cores 10, :reps 1000}
+B1 hash-to-prime ms {:n 1000, :mean "6.299", :p50 "4.225", :p95 "18.897", :max "90.106"}
+B1 prime counter {:n 1000, :mean "85.524", :p50 "57.000", :p95 "265.000", :max "760.000"}
+B2 accumulate ms {:n 1000, :mean "3.418", :p50 "2.973", :p95 "4.921", :max "73.287"}
+B3 shard-name (per-block label) ms {:n 1000, :mean "9.621", :p50 "7.829", :p95 "22.048", :max "54.230"}
+B3 projection (mean, single thread): 4096 blocks 39.4 s; 262144 blocks(64GiB) 2522 s
+B4 seal-block 262104B ms {:n 100, :mean "241.051", :p50 "175.405", :p95 "620.859", :max "906.287"}
+B4 throughput MiB/s (mean) 1.0
+B5 cid-of 262144B ms {:n 200, :mean "355.109", :p50 "269.982", :p95 "937.820", :max "1357.772"}
+B5 throughput MiB/s (mean) 0.7
+B6 forest-build n=1000 ms 2278.7 heapDeltaMiB 21.2
+B6 forest-build n=4000 ms 10999.1 heapDeltaMiB 20.7
+B6 forest-build n=10000 ms 44362.8 heapDeltaMiB 13.3
+B7 raw xchacha20poly1305 seal 262104B ms {:n 100, :mean "4.285", :p50 "1.468", :p95 "25.853", :max "88.759"}
+B7 raw xchacha20poly1305 seal 262104B MiB/s (mean) 58
+B7 raw blake3 262144B ms {:n 100, :mean "9.451", :p50 "6.349", :p95 "22.761", :max "116.799"}
+B7 raw blake3 262144B MiB/s (mean) 26
+B7 raw sha256 262144B ms {:n 100, :mean "0.419", :p50 "0.165", :p95 "1.286", :max "7.420"}
+B7 raw sha256 262144B MiB/s (mean) 597
+DONE

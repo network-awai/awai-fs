@@ -1,0 +1,10 @@
+use chacha20poly1305::{XChaCha20Poly1305, XNonce, KeyInit, aead::Aead};
+fn main() {
+ let temporal: Vec<u8> = (0..32).collect();
+ let snapshot = blake3::derive_key("wnfs/1.0/snapshot key derivation from temporal", &temporal);
+ let nonce: Vec<u8> = (32..56).collect();
+ let plaintext = b"Awai WNFS corpus\0\xff";
+ let cipher = XChaCha20Poly1305::new_from_slice(&snapshot).unwrap();
+ let ciphertext = cipher.encrypt(XNonce::from_slice(&nonce), plaintext.as_ref()).unwrap();
+ println!("{}", serde_json::json!({"temporal":temporal,"snapshot":snapshot.to_vec(),"nonce":nonce,"plaintext":plaintext.to_vec(),"sealed":([nonce.clone(),ciphertext].concat())}));
+}
