@@ -1,4 +1,16 @@
-# WNFS in CLJC — Otehon implementation
+# AwaiFS WNFS SDK
+
+This package owns the WNFS private tree and its CAR framing interface. This
+checkout preserves the WNFS component's history from
+[network-awai-apex](https://github.com/network-awai/network-awai-apex/tree/45b97229d459701c40eee4e1c830380bc7970981/otehon/wnfs-cljc).
+`src/awai/fs/car.cljc` is the unchanged CAR codec from that revision.
+
+Run `npm ci --ignore-scripts` and `npm test` in this checkout. The WNFS
+custody adapter requires the separate Awai owner-store and pinned Kotoba
+envelope. Its cross-package release checks remain with those consumers.
+Awai Network transport, live volume lifecycle and deployment remain in apex.
+
+## Implementation profile
 
 Owner decisions (2026-11-16): implement in `.cljc`, targeting upstream
 `wnfs 0.3.0`, revision `80d542827f742274aed2d7103c3385a104b299f6`,

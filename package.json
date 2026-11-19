@@ -2,7 +2,7 @@
   "name": "@awai/wnfs-cljc-otehon",
   "private": true,
   "scripts": {
-    "test": "nbb -cp src:test:../../src test/runner.cljs"
+    "test": "nbb -cp src:test test/runner.cljs"
   },
   "dependencies": {
     "@ipld/dag-cbor": "9.2.5",
