@@ -29,8 +29,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: network-awai/app-drive
-          ref: 1eb7c1cfba67f2b42ceff25c92b2ec21d9cbd011
+          ref: 278a2c264ed15b087ff4b91b57905d066518837a
           path: app-drive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: matrix.target == 'android'
+        with:
+          repository: network-awai/awai-os
+          ref: 5ff24113ace346912629618e0e8b6b068426f77e
+          path: awai-os
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -54,11 +61,17 @@ jobs:
             echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
             echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
             sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort | tail -1)
-            "$sdk" "platforms;android-37.0" "ndk;27.0.12077973"
+            "$sdk" "platforms;android-37.0" "ndk;27.0.12077973" "build-tools;36.1.0"
             echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
             rustup target add aarch64-linux-android --toolchain stable
             echo 'RUSTUP_TOOLCHAIN=stable' >> "$GITHUB_ENV"
-            node app-drive/tauri/scripts/prepare-passkey-qa.mjs qa
+            node app-drive/tauri/scripts/prepare-passkey-qa.mjs --android-broker awai-os qa
+            bb_archive="$RUNNER_TEMP/babashka.tar.gz"
+            curl -fsSL https://github.com/babashka/babashka/releases/download/v1.12.213/babashka-1.12.213-linux-amd64-static.tar.gz -o "$bb_archive"
+            printf '%s  %s\n' c99ea14cdc402207eb86683d6125667e69fccf2e3644de4fdda7a91f65482057 "$bb_archive" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/babashka"
+            tar -xzf "$bb_archive" -C "$RUNNER_TEMP/babashka" bb
+            echo "$RUNNER_TEMP/babashka" >> "$GITHUB_PATH"
           fi
       - name: Build isolated Drive
         working-directory: qa/tauri
@@ -83,8 +96,36 @@ jobs:
             cp "$apk" "$GITHUB_WORKSPACE/output/drive-android-qa.apk"
           fi
           cp dist/release.json "$GITHUB_WORKSPACE/output/release.json"
+      - name: Build isolated Awai Home and confirm package and signer
+        if: matrix.target == 'android'
+        working-directory: qa/awai-os
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix otehon/shell
+          python3 android/build.py --home-only --skip-cljs --sdk "$ANDROID_HOME" --java "$JAVA_HOME/bin" --out "$RUNNER_TEMP/home-build"
+          cp "$RUNNER_TEMP/home-build/home-v1.apk" "$GITHUB_WORKSPACE/output/home-android-qa.apk"
           cd "$GITHUB_WORKSPACE/output"
-          shasum -a 256 drive-* release.json > SHA256SUMS
+          tools="$ANDROID_HOME/build-tools/36.1.0"
+          check_package() { "$tools/aapt2" dump badging "$1" | sed -n "1s/^package: name='\([^']*\)'.*/\1/p"; }
+          test "$(check_package drive-android-qa.apk)" = network.awai.drive.passkeyqa.android
+          test "$(check_package home-android-qa.apk)" = network.awai.home.passkeyqa
+          cert_digest() { "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'; }
+          drive_certificate="$(cert_digest drive-android-qa.apk)"
+          test -n "$drive_certificate"
+          test "$drive_certificate" = "$(cert_digest home-android-qa.apk)"
+          printf '%s\n' "$drive_certificate" > android-signer.sha256
+      - name: Record app and SDK revisions and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'app-drive %s\nawai-fs %s\n' "$(git -C app-drive rev-parse HEAD)" "$(git -C awai-fs rev-parse HEAD)" > output/revisions.txt
+          if [ "${{ matrix.target }}" = android ]; then
+            printf 'awai-os %s\n' "$(git -C awai-os rev-parse HEAD)" >> output/revisions.txt
+          fi
+          cd "$GITHUB_WORKSPACE/output"
+          shasum -a 256 ./* > "$RUNNER_TEMP/SHA256SUMS"
+          mv "$RUNNER_TEMP/SHA256SUMS" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: drive-qa-${{ matrix.target }}
