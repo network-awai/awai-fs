@@ -1,0 +1,92 @@
+name: AWAI-3599 isolated Drive candidate
+on:
+  push:
+    branches: [codex/awai-3599-private-qa-build]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, target: macos}
+          - {runner: ubuntu-latest, target: android}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      AWAI_DRIVE_AWAI_LINK: '1'
+      AWAI_DRIVE_WNFS_SYNC: '1'
+      AWAI_DRIVE_SYNC_ORIGIN: https://yataverse.com
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: awai-fs
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: network-awai/app-drive
+          ref: 1eb7c1cfba67f2b42ceff25c92b2ec21d9cbd011
+          path: app-drive
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - name: Prepare build environment and scoped product
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "AWAI_DRIVE_WNFS_SOURCE=$GITHUB_WORKSPACE/awai-fs" >> "$GITHUB_ENV"
+          if [ "${{ matrix.target }}" = macos ]; then
+            brew list --versions clojure >/dev/null || brew install clojure
+            node app-drive/tauri/scripts/prepare-passkey-qa.mjs --macos qa
+          else
+            clj="$RUNNER_TEMP/clojure"
+            mkdir -p "$clj"
+            curl -fsSL https://download.clojure.org/install/linux-install-1.12.1.1550.sh -o "$clj/install.sh"
+            (cd "$clj" && bash install.sh --prefix "$clj")
+            echo "$clj/bin" >> "$GITHUB_PATH"
+            export JAVA_HOME="${JAVA_HOME_21_X64:?}"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+            echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+            sdk=$(find "$ANDROID_HOME/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort | tail -1)
+            "$sdk" "platforms;android-37.0" "ndk;27.0.12077973"
+            echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+            rustup target add aarch64-linux-android --toolchain stable
+            echo 'RUSTUP_TOOLCHAIN=stable' >> "$GITHUB_ENV"
+            node app-drive/tauri/scripts/prepare-passkey-qa.mjs qa
+          fi
+      - name: Build isolated Drive
+        working-directory: qa/tauri
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          if [ "${{ matrix.target }}" = macos ]; then
+            printf '{"bundle":{"active":true}}\n' > bundle-qa.json
+            npm run tauri -- build --debug --bundles app --config bundle-qa.json
+            app=$(find src-tauri/target -type d -name 'Awai Drive Passkey QA.app' -print -quit)
+            test -n "$app"
+            /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Contents/Info.plist" | grep -Fx network.awai.drive.passkeyqa.macos
+            codesign --force --deep --sign - "$app"
+            ditto -c -k --keepParent "$app" "$GITHUB_WORKSPACE/output/drive-macos-qa.zip"
+          else
+            npm run tauri -- android build --debug --apk --target aarch64
+            apk=$(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' -print -quit)
+            test -n "$apk"
+            cp "$apk" "$GITHUB_WORKSPACE/output/drive-android-qa.apk"
+          fi
+          cp dist/release.json "$GITHUB_WORKSPACE/output/release.json"
+          cd "$GITHUB_WORKSPACE/output"
+          shasum -a 256 drive-* release.json > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: drive-qa-${{ matrix.target }}
+          path: output
+          retention-days: 3
