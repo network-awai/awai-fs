@@ -1,0 +1,27 @@
+{
+  "name": "@awai/fs-osdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=22.18 <25"
+  },
+  "scripts": {
+    "generate:sdk": "node generate-sdk.mts --write && pnpm run build:sdk",
+    "build:sdk": "tsc --module NodeNext --target ES2022 --strict --skipLibCheck --declaration --outDir sdk/dist sdk/index.ts",
+    "check:sdk": "node generate-sdk.mts",
+    "check:types": "pnpm run build:sdk && tsc --noEmit",
+    "test": "pnpm run build:sdk && node --test osdk.test.mts",
+    "check": "pnpm run check:sdk && pnpm run check:types && node --test osdk.test.mts"
+  },
+  "devDependencies": {
+    "@osdk/api": "2.95.0",
+    "@osdk/client": "2.95.0",
+    "@osdk/generator": "2.95.0",
+    "@osdk/generator-converters.ontologyir": "2.95.0",
+    "@osdk/maker": "0.94.0",
+    "@types/node": "24.13.2",
+    "typescript": "5.9.3"
+  }
+}
