@@ -34,11 +34,12 @@ class Tool:
     """store = this tool's repository; save/restore take a plain directory."""
     def __init__(self, name): self.name, self.store = name, os.path.join(work, 'store')
     def init(self): pass
-    def update(self, src, changed): return self.save(src) # only tools without incremental saves override this
+    def update(self, src, changed): return self.save(src) # tools that can be told which file changed override this
 class Awai(Tool):
     js = os.path.join(here, '..', '.agent-output', 'compiled', 'graph.js')
     def save(self, src): run(['node', '--no-warnings', self.js, 'save-dir', self.store, src])
     def restore(self, to): run(['node', '--no-warnings', self.js, 'restore-dir', self.store, to])
+    def update(self, src, changed): run(['node', '--no-warnings', self.js, 'save-file', self.store, src, changed])
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -102,4 +103,7 @@ for number in range(runs):
             if dataset.startswith('10,000'):
                 changed = 'd7/f507'
                 with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
-                record(step('save, one file changed', lambda: tool.update(src, changed)))
+                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'cryptomator', 'rs-wnfs') else None
+                if name not in ('cryptomator', 'rs-wnfs'):
+                    with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
+                    record(step('find and save one changed file', lambda: tool.save(src)))

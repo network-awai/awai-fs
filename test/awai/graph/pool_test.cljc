@@ -43,6 +43,27 @@
                   h2 (range 5)))
         (drive/close! many)))))
 
+(deftest many-files-share-the-threads
+  (with-dir
+    (fn [dir]
+      (let [block m/max-plaintext-block
+            data (into {} (map (fn [i n] [(str "f" i) (random n)]) (range)
+                               (concat [0 512 513 block (inc block) (* 9 block) 0 10] (repeat 70 1000) [(* 3 block) 5])))
+            sources (update-vals data source)
+            one (open (path/join dir "one")) many (open-threaded (path/join dir "many"))
+            h1 (drive/commit! one nil sources 0) h2 (drive/commit! many nil sources 0)]
+        (is (same? (:ref h1) (:ref h2)))
+        (doseq [[p bytes] data] (when-not (same? bytes (read-bytes many h2 p)) (is false p)))
+        (testing "one bad file among many saves nothing"
+          (is (= :source-changed (code #(drive/commit! many h2 (assoc-in sources ["f20" :read-block] (fn [_] (m/reject :source-changed))) 0))))
+          (is (= :invalid-length (code #(drive/commit! many h2 (assoc-in sources ["f30" :read-block] (fn [_] (js/Uint8Array. 3))) 0))))
+          (is (= 1 (:sequence (drive/head many)))))
+        (testing "changes and removals together"
+          (let [h3 (drive/commit! many h2 (assoc sources "f1" nil "f40" (text "new")) 0)]
+            (is (= (dec (count data)) (:files h3)))
+            (is (= "new" (read-text many h3 "f40")))))
+        (drive/close! many)))))
+
 (deftest failures-do-not-break-the-next-job
   (with-dir
     (fn [dir]

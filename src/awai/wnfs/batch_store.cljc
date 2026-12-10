@@ -24,6 +24,7 @@
 #?(:cljs
    (do
      (def default-batch-bytes (* 64 1024 1024))
+     (def default-buffer-bytes (* 4 1024 1024)) ; written to the file at once
      (def max-batch-bytes (* 255 1024 1024))
      ;; CID (36 bytes) + the largest block.
      (def ^:private max-section 262180)
@@ -88,9 +89,10 @@
            (finally (fs/closeSync fd)))))
 
      (defn batch-store
-       "Options: :cid-hash (as `blocks/disk-store`), :batch-bytes (default 64 MiB), :io (tests)."
+       "Options: :cid-hash (as `blocks/disk-store`), :batch-bytes (default 64 MiB), :buffer-bytes (default 4 MiB), :io (tests)."
        ([root] (batch-store root {}))
-       ([root {:keys [cid-hash batch-bytes io] :or {cid-hash :sha256 batch-bytes default-batch-bytes io disk-io}}]
+       ([root {:keys [cid-hash batch-bytes buffer-bytes io]
+               :or {cid-hash :sha256 batch-bytes default-batch-bytes buffer-bytes default-buffer-bytes io disk-io}}]
         (when-not (and (integer? batch-bytes) (<= 1 batch-bytes max-batch-bytes)) (m/reject :invalid-batch-bytes))
         (when-not (fs/existsSync root) (fs/mkdirSync root #js {:mode 448}))
         (when-not (.isDirectory (fs/lstatSync root)) (m/reject :invalid-store-root))
@@ -99,6 +101,8 @@
               last-pack (atom 0)    ; highest pack number indexed
               batch (atom nil)      ; {:fd :temp :size :index}
               status (atom :open)
+              buffer (js/Buffer.allocUnsafe buffer-bytes)
+              buffered (atom 0)     ; bytes of the batch that are in `buffer`, not yet in its file
               refresh! (fn []
                          (let [numbers (sort (keep pack-number (fs/readdirSync root)))]
                            (when-not (= numbers (range 1 (inc (count numbers)))) (m/reject :missing-pack))
@@ -112,7 +116,21 @@
               admit! (fn [] (case @status :open nil :failed (m/reject :store-failed) (m/reject :closed-store)))
               ;; Any failure while writing leaves unknown bytes behind, so nothing later may claim to be durable.
               guarded (fn [f] (try (f) (catch :default e (reset! status :failed) (throw e))))
+              flush! (fn []
+                       (when (pos? @buffered)
+                         (guarded (fn [] ((:write io) (:fd @batch) (.subarray buffer 0 @buffered))))
+                         (reset! buffered 0)))
+              append! (fn [parts]
+                        (let [length (reduce + (map #(.-length %) parts))]
+                          (when (> (+ @buffered length) buffer-bytes) (flush!))
+                          (if (> length buffer-bytes)
+                            (guarded (fn [] ((:write io) (:fd @batch) (js/Buffer.concat (into-array parts)))))
+                            (doseq [part parts]
+                              (.set buffer part @buffered)
+                              (swap! buffered + (.-length part))))
+                          length))
               drop-batch! (fn [{:keys [fd temp]}]
+                            (reset! buffered 0)
                             (fs/closeSync fd) (fs/unlinkSync temp) (reset! batch nil))
               read-raw (fn [cid]
                          (admit!)
@@ -120,7 +138,7 @@
                          (let [k (.toString cid)
                                pending (get-in @batch [:index k])]
                            (if pending
-                             (read-at (:fd @batch) (first pending) (second pending))
+                             (do (flush!) (read-at (:fd @batch) (first pending) (second pending)))
                              (let [[file at length] (or (get @index k)
                                                         (do (refresh!) (get @index k)) ; another writer's pack
                                                         (m/reject :missing-block))
@@ -138,6 +156,7 @@
                         (when-let [{:keys [fd temp] :as current} @batch]
                           (guarded
                            (fn []
+                             (flush!)
                              ((:sync io) fd)
                              (let [before @last-pack n (publish! temp)]
                                (if (= n (inc before))
@@ -153,7 +172,7 @@
                              (let [temp (path/join root (str ".pending-" (crypto/randomUUID)))
                                    fd (fs/openSync temp "wx+" 384)]
                                (reset! batch {:fd fd :temp temp :size (.-length header-bytes) :index {}})
-                               ((:write io) fd header-bytes)))
+                               (append! [header-bytes])))
               store-block! (fn [cid bytes]
                              (let [k (.toString cid)]
                                (if (or (get-in @batch [:index k]) (get @index k))
@@ -163,11 +182,8 @@
                                    (guarded
                                     (fn []
                                       (when-not @batch (start-batch!))
-                                      (let [{:keys [fd size]} @batch
-                                            length (+ 36 (.-length bytes))
-                                            section (js/Buffer.concat #js [(b/u8 (car/encode-uvarint length)) (.-bytes cid) bytes])
-                                            end (+ size (.-length section))]
-                                        ((:write io) fd section)
+                                      (let [length (append! [(b/u8 (car/encode-uvarint (+ 36 (.-length bytes)))) (.-bytes cid) bytes])
+                                            end (+ (:size @batch) length)]
                                         (swap! batch #(-> % (assoc :size end)
                                                           (assoc-in [:index k] [(- end (.-length bytes)) (.-length bytes)]))))))
                                    (when (>= (:size @batch) batch-bytes) (commit!))))
