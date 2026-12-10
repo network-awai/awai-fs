@@ -41,17 +41,20 @@
        ref)
      (defn ref-cid [ref] (.createV1 CID 85 (digest/create 18 (.slice (js/Uint8Array.from (admit-ref ref)) 0 32))))
 
+     (defn seal-object [{:keys [key aad]} payload]
+       (when-not (<= 1 (.-length payload) max-payload) (m/reject :object-bound))
+       (let [key (hmac key payload)]
+         {:key key :object (encrypt key zero-nonce aad payload)}))
+     (defn open-object [{:keys [aad]} key object] (decrypt key zero-nonce aad object))
+
      (defn put!
        "Stores a payload; returns its ref."
        [{:keys [store kinds]} kind payload]
-       (when-not (<= 1 (.-length payload) max-payload) (m/reject :object-bound))
-       (let [{subkey :key aad :aad} (get kinds kind)
-             key (hmac subkey payload)
-             cid ((:put store) 85 (encrypt key zero-nonce aad payload))]
+       (let [{:keys [key object]} (seal-object (get kinds kind) payload)
+             cid ((:put store) 85 object)]
          (js/Buffer.concat #js [(.-digest (.-multihash cid)) key])))
      (defn fetch [{:keys [store kinds]} kind ref]
-       (let [object ((:get-u8 store) (ref-cid ref))]
-         (decrypt (.subarray ref 32) zero-nonce (:aad (get kinds kind)) object)))
+       (open-object (get kinds kind) (.subarray ref 32) ((:get-u8 store) (ref-cid ref))))
 
      (defn seal-head [{:keys [kinds]} name payload]
        (let [nonce (crypto/randomBytes 12) {:keys [key aad]} (get kinds "head")]
@@ -63,20 +66,22 @@
 
      (def ^:private raw-tag (js/Buffer.from #js [0]))
      (def ^:private zstd-tag (js/Buffer.from #js [1]))
-     (defn put-chunk! [ctx data]
+     (defn admit-chunk [data]
        (when-not (<= 1 (.-length data) m/max-plaintext-block) (m/reject :chunk-bound))
-       (let [small (zlib/zstdCompressSync data)]
-         (put! ctx "chunk" (js/Buffer.concat (if (<= (.-length small) (* 15/16 (.-length data)))
-                                               #js [zstd-tag small] #js [raw-tag data])))))
-     (defn fetch-chunk [ctx ref]
-       (let [payload (fetch ctx "chunk" ref) body (.subarray payload 1)
-             data (case (aget payload 0)
-                    0 body
-                    1 (try (zlib/zstdDecompressSync body #js {:maxOutputLength m/max-plaintext-block})
-                           (catch :default _ (m/reject :invalid-compression)))
-                    (m/reject :unknown-chunk))]
-         (when-not (<= 1 (.-length data) m/max-plaintext-block) (m/reject :chunk-bound))
-         data))
+       data)
+     (defn chunk-payload [data]
+       (let [small (zlib/zstdCompressSync (admit-chunk data))]
+         (js/Buffer.concat (if (<= (.-length small) (* 0.9375 (.-length data))) #js [zstd-tag small] #js [raw-tag data]))))
+     (defn chunk-data [payload]
+       (let [body (.subarray payload 1)]
+         (admit-chunk
+          (case (aget payload 0)
+            0 body
+            1 (try (zlib/zstdDecompressSync body #js {:maxOutputLength m/max-plaintext-block})
+                   (catch :default _ (m/reject :invalid-compression)))
+            (m/reject :unknown-chunk)))))
+     (defn put-chunk! [ctx data] (put! ctx "chunk" (chunk-payload data)))
+     (defn fetch-chunk [ctx ref] (chunk-data (fetch ctx "chunk" ref)))
 
      (defn encode [value] (b/encode-u8 value))
      (defn decode [bytes]

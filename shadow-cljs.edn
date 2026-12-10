@@ -1,0 +1,6 @@
+;; Compiles the benchmark to JavaScript (bench/compile.sh). Measurement only; no product build depends on it.
+{:source-paths ["src" "bench"]
+ :builds {:graph {:target :esm :runtime :node :output-dir ".agent-output/compiled"
+                  :modules {:graph {:init-fn graph/main}}
+                  :js-options {:js-provider :import}
+                  :compiler-options {:infer-externs :auto :optimizations :simple}}}}

@@ -6,6 +6,7 @@
             [awai.wnfs.blocks :as b]
             [awai.graph.object :as o]
             [awai.graph.tree :as t]
+            [awai.graph.pool :as pool]
             #?(:cljs ["node:crypto" :as crypto])
             #?(:cljs ["node:fs" :as fs])
             #?(:cljs ["node:path" :as path])))
@@ -14,6 +15,8 @@
    (do
      (def max-inline 512)
      (def ^:private list-refs 4000)
+     (def ^:private pool-chunks 64) ; smaller files are not worth starting threads for
+     (defn- pool-for [ctx n] (when (and (:pool ctx) (>= n pool-chunks)) @(:pool ctx)))
 
      (defn- store-content! [ctx {:keys [size read-block]}]
        (when-not (and (m/bounded-int? size) (fn? read-block)
@@ -25,7 +28,8 @@
            (zero? size) (js/Uint8Array. 0)
            (<= size max-inline) (js/Uint8Array.from (block 0))
            :else
-           (let [refs (mapv #(o/put-chunk! ctx (block %)) (range n))]
+           (let [pool (pool-for ctx n)
+                 refs (if pool (pool/put-chunks! pool ctx n block) (mapv #(o/put-chunk! ctx (block %)) (range n)))]
              (if (<= n 8)
                #js [0 (into-array refs)]
                #js [1 (into-array (map #(o/put! ctx "list" (js/Buffer.concat (into-array %)))
@@ -59,10 +63,17 @@
      (defn- head-numbers [dir] (sort (keep #(some-> (re-matches #"head-(\d{8})" %) second js/Number) (fs/readdirSync dir))))
 
      (defn open-drive
-       "`store` is a block store (normally `batch-store`), `dir` an existing directory for heads."
-       [store dir secret]
-       (when-not (.isDirectory (fs/lstatSync dir)) (m/reject :invalid-store-root))
-       {:ctx (o/context store secret) :dir (fs/realpathSync dir)})
+       "`store` is a block store (normally `batch-store`), `dir` an existing directory for heads.
+  With `:spawn` (see `awai.graph.pool`), large files are sealed and opened on `:threads` threads, started on first use."
+       ([store dir secret] (open-drive store dir secret {}))
+       ([store dir secret {:keys [spawn threads timeout-ms] :or {threads 8 timeout-ms pool/default-timeout-ms}}]
+        (when-not (.isDirectory (fs/lstatSync dir)) (m/reject :invalid-store-root))
+        (let [ctx (o/context store secret)]
+          {:ctx (if spawn (assoc ctx :pool (delay (pool/start ctx spawn threads timeout-ms))) ctx) :dir (fs/realpathSync dir)})))
+     (defn close!
+       "Ends the drive's threads. Does not close the block store."
+       [{:keys [ctx]}]
+       (when (some-> (:pool ctx) realized?) (pool/close! @(:pool ctx))))
 
      (defn head
        "The newest saved commit, or nil. `:min-sequence` is the last sequence the caller saw: anything older is refused."
@@ -157,14 +168,15 @@
              size (aget entry 1) content (aget entry 4)]
          (if (m/u8? content)
            (when (pos? size) (consume content))
-           (let [total (reduce (fn [total ref]
-                                 (let [data (o/fetch-chunk ctx ref) total (+ total (.-length data))]
-                                   ;; Every chunk but the last is full, and none goes past the recorded size.
-                                   (when-not (or (= total size) (and (< total size) (= m/max-plaintext-block (.-length data))))
-                                     (m/reject :file-size))
-                                   (consume data)
-                                   total))
-                               0 (chunk-refs ctx content))]
+           (let [refs (vec (chunk-refs ctx content)) pool (pool-for ctx (count refs)) total (volatile! 0)
+                 take! (fn [data]
+                         (let [now (vswap! total + (.-length data))]
+                           ;; Every chunk but the last is full, and none goes past the recorded size.
+                           (when-not (or (= now size) (and (< now size) (= m/max-plaintext-block (.-length data))))
+                             (m/reject :file-size))
+                           (consume data)))
+                 _ (if pool (pool/fetch-chunks pool ctx refs take!) (doseq [ref refs] (take! (o/fetch-chunk ctx ref))))
+                 total @total]
              (when-not (= total size) (m/reject :file-size))))))
 
      (defn copy-live!
