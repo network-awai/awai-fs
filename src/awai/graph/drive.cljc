@@ -1,0 +1,194 @@
+(ns awai.graph.drive
+  "awai-graph-v1 file store: commits of a path tree, and the heads that name them. See docs/awai-graph-v1.md.
+  File sources are those of `awai.wnfs.private-tree` ({:size :read-block}, optionally :mtime and :mode)."
+  (:require [clojure.string :as str]
+            [awai.wnfs.model :as m]
+            [awai.wnfs.blocks :as b]
+            [awai.graph.object :as o]
+            [awai.graph.tree :as t]
+            #?(:cljs ["node:crypto" :as crypto])
+            #?(:cljs ["node:fs" :as fs])
+            #?(:cljs ["node:path" :as path])))
+
+#?(:cljs
+   (do
+     (def max-inline 512)
+     (def ^:private list-refs 4000)
+
+     (defn- store-content! [ctx {:keys [size read-block]}]
+       (when-not (and (m/bounded-int? size) (fn? read-block)
+                      (<= size (* 2000 list-refs m/max-plaintext-block)))
+         (m/reject :file-source-bound))
+       (let [block (fn [i] (b/u8 (m/sized (read-block i) (min m/max-plaintext-block (- size (* i m/max-plaintext-block))))))
+             n (js/Math.ceil (/ size m/max-plaintext-block))]
+         (cond
+           (zero? size) (js/Uint8Array. 0)
+           (<= size max-inline) (js/Uint8Array.from (block 0))
+           :else
+           (let [refs (mapv #(o/put-chunk! ctx (block %)) (range n))]
+             (if (<= n 8)
+               #js [0 (into-array refs)]
+               #js [1 (into-array (map #(o/put! ctx "list" (js/Buffer.concat (into-array %)))
+                                       (partition-all list-refs refs)))])))))
+
+     (defn- chunk-refs [ctx content]
+       (if (zero? (aget content 0))
+         (seq (aget content 1))
+         (mapcat (fn [ref]
+                   (let [bytes (o/fetch ctx "list" ref)]
+                     (when-not (and (zero? (mod (.-length bytes) o/ref-size))
+                                    (<= 1 (/ (.-length bytes) o/ref-size) list-refs))
+                       (m/reject :invalid-list))
+                     (map #(.subarray bytes (* o/ref-size %) (* o/ref-size (inc %))) (range (/ (.-length bytes) o/ref-size)))))
+                 (aget content 1))))
+
+     (defn- bytes-equal? [a b] (zero? (.compare js/Buffer a b)))
+     (defn- load-commit [ctx ref]
+       (let [value (o/decode (o/fetch ctx "commit" ref))]
+         (when-not (and (array? value) (= 6 (.-length value)) (= 1 (aget value 0))
+                        (every? #(m/bounded-int? (aget value %)) [1 2 5]) (pos? (aget value 1)))
+           (m/reject :invalid-commit))
+         (let [[_ sequence time root parent files] value]
+           (when root (o/admit-ref root))
+           (when parent (o/admit-ref parent))
+           (when-not (and (= (some? root) (pos? files)) (= (some? parent) (> sequence 1))) (m/reject :invalid-commit))
+           {:ref ref :sequence sequence :time time :root root :parent parent :files files})))
+
+     ;; A drive is {:ctx :dir}; a head is a commit map, or nil for an empty drive.
+     (defn- head-name [n] (str "head-" (.padStart (str n) 8 "0")))
+     (defn- head-numbers [dir] (sort (keep #(some-> (re-matches #"head-(\d{8})" %) second js/Number) (fs/readdirSync dir))))
+
+     (defn open-drive
+       "`store` is a block store (normally `batch-store`), `dir` an existing directory for heads."
+       [store dir secret]
+       (when-not (.isDirectory (fs/lstatSync dir)) (m/reject :invalid-store-root))
+       {:ctx (o/context store secret) :dir (fs/realpathSync dir)})
+
+     (defn head
+       "The newest saved commit, or nil. `:min-sequence` is the last sequence the caller saw: anything older is refused."
+       ([drive] (head drive {}))
+       ([{:keys [ctx dir]} {:keys [min-sequence] :or {min-sequence 0}}]
+        (let [n (or (last (head-numbers dir)) 0)]
+          (when (< n min-sequence) (m/reject :head-rollback))
+          (when (pos? n)
+            (let [fd (fs/openSync (path/join dir (head-name n)) (bit-or (.-O_RDONLY fs/constants) (.-O_NOFOLLOW fs/constants)))
+                  bytes (try (fs/readFileSync fd) (finally (fs/closeSync fd)))
+                  commit (load-commit ctx (o/admit-ref (o/open-head ctx (head-name n) bytes)))]
+              (when-not (= n (:sequence commit)) (m/reject :head-sequence))
+              commit)))))
+
+     (def disk-io
+       "Durability steps for heads, replaceable by fault-injection tests."
+       {:write (fn [fd bytes] (fs/writeFileSync fd bytes))
+        :sync (fn [fd] (fs/fsyncSync fd))
+        :publish (fn [temp target] (fs/linkSync temp target))
+        :sync-dir (fn [dir] (let [fd (fs/openSync dir "r")] (try (fs/fsyncSync fd) (finally (fs/closeSync fd)))))})
+
+     (defn- save-head! [{:keys [ctx dir io] :or {io disk-io}} {:keys [ref sequence]}]
+       (let [name (head-name sequence)
+             temp (path/join dir (str ".head-" (crypto/randomUUID)))
+             fd (fs/openSync temp "wx" 384)]
+         (try
+           (try ((:write io) fd (o/seal-head ctx name ref)) ((:sync io) fd) (finally (fs/closeSync fd)))
+           (try ((:publish io) temp (path/join dir name))
+                (catch :default e (if (= "EEXIST" (.-code e)) (m/reject :head-conflict) (throw e))))
+           ((:sync-dir io) dir)
+           (finally (fs/unlinkSync temp)))))
+
+     (defn- ancestors-of [path]
+       (let [parts (str/split path #"/" -1)] (map #(str/join "/" (take % parts)) (range 1 (count parts)))))
+     (defn- refuse-conflicts!
+       "No path may be both a file and a directory."
+       [ctx root edits]
+       (let [added (keys (filter second edits))
+             file? (fn [path] (if (contains? edits path) (some? (get edits path)) (some? (t/lookup ctx root path))))
+             dirs (into #{} (mapcat ancestors-of) added)]
+         (when (some file? dirs) (m/reject :path-conflict))
+         (when root
+           (doseq [path added :when (not (t/lookup ctx root path))]
+             (let [under (str path "/")]
+               (when (some #(not (and (contains? edits %) (nil? (get edits %))))
+                           (take-while #(str/starts-with? % under) (map #(aget % 0) (t/entries ctx root under))))
+                 (m/reject :path-conflict)))))))
+
+     (defn commit!
+       "Saves `changes` (path -> source, or nil to remove) on top of `base` (a head, or nil). Returns the new head once
+  it is durable. Refused with :head-conflict if another commit already followed `base`."
+       [{:keys [ctx dir] :as drive} base changes time]
+       (when-not (and (map? changes) (m/bounded-int? time)) (m/reject :invalid-changes))
+       (doseq [path (keys changes)] (t/admit-path path))
+       (let [root (:root base) sequence (inc (or (:sequence base) 0))
+             ;; Cheap early refusal; publishing the head is what actually decides.
+             _ (when (>= (or (last (head-numbers dir)) 0) sequence) (m/reject :head-conflict))
+             existing (if root (into #{} (filter #(t/lookup ctx root %)) (keys changes)) #{})
+             _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
+             _ (refuse-conflicts! ctx root changes)
+             edits (into (sorted-map)
+                         (map (fn [[path source]]
+                                [path (when source
+                                        #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420)
+                                             (store-content! ctx source)])]))
+                         changes)
+             root (t/edit ctx root edits)
+             files (+ (or (:files base) 0) (- (count (filter second changes)) (count existing)))
+             ref (o/put! ctx "commit" (o/encode #js [1 sequence time root (or (:ref base) nil) files]))]
+         (when-let [commit (:commit (:store ctx))] (commit))
+         (let [saved {:ref ref :sequence sequence :time time :root root :parent (:ref base) :files files}]
+           (save-head! drive saved)
+           saved)))
+
+     (defn parent [{:keys [ctx]} head] (when-let [ref (:parent head)] (load-commit ctx ref)))
+
+     (defn- entry-map [entry] {:path (aget entry 0) :size (aget entry 1) :mtime (aget entry 2) :mode (aget entry 3)})
+     (defn stat [{:keys [ctx]} head path]
+       (some-> (t/lookup ctx (:root head) (t/admit-path path)) entry-map))
+     (defn files
+       "Lazy ordered files; with `dir`, only those below it."
+       ([drive head] (map entry-map (t/entries (:ctx drive) (:root head) "")))
+       ([drive head dir]
+        (let [under (str (t/admit-path dir) "/")]
+          (map entry-map (take-while #(str/starts-with? (aget % 0) under) (t/entries (:ctx drive) (:root head) under))))))
+     (defn read-file
+       "Calls `consume` with each part as it verifies. A caller publishing a whole file must wait until this returns."
+       [{:keys [ctx]} head path consume]
+       (let [entry (or (t/lookup ctx (:root head) (t/admit-path path)) (m/reject :missing-path))
+             size (aget entry 1) content (aget entry 4)]
+         (if (m/u8? content)
+           (when (pos? size) (consume content))
+           (let [total (reduce (fn [total ref]
+                                 (let [data (o/fetch-chunk ctx ref) total (+ total (.-length data))]
+                                   ;; Every chunk but the last is full, and none goes past the recorded size.
+                                   (when-not (or (= total size) (and (< total size) (= m/max-plaintext-block (.-length data))))
+                                     (m/reject :file-size))
+                                   (consume data)
+                                   total))
+                               0 (chunk-refs ctx content))]
+             (when-not (= total size) (m/reject :file-size))))))
+
+     (defn copy-live!
+       "Copies the newest `keep` commits, and every object they use, to `target` (a drive with no heads, same secret).
+  That leaves out unreferenced objects and merges small packs. The source is not changed. Older commits are not
+  reachable in the copy. Returns {:head :objects}."
+       [{:keys [ctx] :as source} target keep]
+       (when-not (and (pos-int? keep) (not= (:dir source) (:dir target)) (empty? (head-numbers (:dir target))))
+         (m/reject :invalid-copy))
+       (let [copied (volatile! #{})
+             copy! (fn [kind ref] ; true when new
+                     (let [k (.toString (js/Buffer.from ref) "latin1")]
+                       (when-not (contains? @copied k)
+                         (vswap! copied conj k)
+                         (when-not (bytes-equal? ref (o/put! (:ctx target) kind (o/fetch ctx kind ref))) (m/reject :copy-mismatch))
+                         true)))
+             newest (head source)
+             commits (take keep (take-while some? (iterate #(parent source %) newest)))]
+         (doseq [{:keys [ref root]} commits]
+           (copy! "commit" ref)
+           (t/walk-nodes ctx root #(copy! "node" %)
+                         (fn [entry]
+                           (let [content (aget entry 4)]
+                             (when-not (m/u8? content)
+                               (when (= 1 (aget content 0)) (doseq [ref (aget content 1)] (copy! "list" ref)))
+                               (doseq [ref (chunk-refs ctx content)] (copy! "chunk" ref)))))))
+         (when-let [commit (:commit (:store (:ctx target)))] (commit))
+         (when newest (save-head! target newest))
+         {:head newest :objects (count @copied)}))))

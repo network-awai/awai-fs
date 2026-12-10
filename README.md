@@ -65,6 +65,10 @@ APIs; use the block source and streaming consumer for larger inputs. Streamed
 plaintext is available to the authorized caller as blocks verify; a caller
 publishing a whole-file export must stage it until verification completes.
 
+- `awai.graph.drive`: the separate `awai-graph-v1` format for one owner's own
+  storage, with partial updates, history and no 1,000-file limit. See
+  `docs/awai-graph-v1.md`. No product uses it yet.
+
 ## Bounds and remaining qualification
 
 This Otehon profile admits raw/DAG-CBOR CIDv1 with BLAKE3-256/SHA-256.
