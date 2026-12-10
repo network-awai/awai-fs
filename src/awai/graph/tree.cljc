@@ -57,8 +57,8 @@
                (let [leaf? (case (aget value 0) 0 true 1 false (m/reject :invalid-node))
                      items (mapv (if leaf? admit-entry admit-child) (aget value 1))
                      node {:leaf? leaf? :items items}]
-                 (when-not (every? (fn [[a b]] (neg? (compare (aget a 0) (aget b 0)))) (partition 2 1 items))
-                   (m/reject :unordered-node))
+                 (dotimes [i (dec (count items))]
+                   (when-not (neg? (compare (aget (nth items i) 0) (aget (nth items (inc i)) 0))) (m/reject :unordered-node)))
                  (remember! nodes ref node))))))
      (defn- load-child
        "A node whose paths must lie in [low, high)."

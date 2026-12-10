@@ -1,6 +1,7 @@
 (ns awai.graph.drive
   "awai-graph-v1 file store: commits of a path tree, and the heads that name them. See docs/awai-graph-v1.md.
-  File sources are those of `awai.wnfs.private-tree` ({:size :read-block}, optionally :mtime and :mode)."
+  File sources are those of `awai.wnfs.private-tree` ({:size :read-block}, optionally :mtime, :mode and :file, the path of
+  a file with the same bytes, which lets threads read it."
   (:require [clojure.string :as str]
             [awai.wnfs.model :as m]
             [awai.wnfs.blocks :as b]
@@ -22,6 +23,11 @@
      (defn- chunk-count [size] (if (<= size max-inline) 0 (js/Math.ceil (/ size m/max-plaintext-block))))
      (defn- read-chunk [{:keys [size read-block]} i]
        (b/u8 (m/sized (read-block i) (min m/max-plaintext-block (- size (* i m/max-plaintext-block))))))
+     (defn- chunk-job
+       "Chunk i, or a file for a thread to read it from. Only a file of one chunk: between two reads by name, another
+  file could take the name."
+       [{:keys [size file] :as source} i]
+       (if (and file (<= size m/max-plaintext-block)) {:file file :size size} (read-chunk source i)))
      (defn- put-all-chunks!
        "The refs of every chunk of `sources`, one after another."
        [ctx sources]
@@ -32,7 +38,7 @@
              (pool/put-chunks! pool ctx n
                                (fn [_]
                                  (loop [] (when (= @chunk (nth counts @file)) (vswap! file inc) (vreset! chunk 0) (recur)))
-                                 (let [i @chunk] (vswap! chunk inc) (read-chunk (nth sources @file) i)))))
+                                 (let [i @chunk] (vswap! chunk inc) (chunk-job (nth sources @file) i)))))
            (vec (mapcat (fn [source n] (mapv #(o/put-chunk! ctx (read-chunk source %)) (range n))) sources counts)))))
      (defn- store-contents!
        "The stored content of each source, in order."
@@ -90,6 +96,10 @@
         (when-not (.isDirectory (fs/lstatSync dir)) (m/reject :invalid-store-root))
         (let [ctx (o/context store secret)]
           {:ctx (if spawn (assoc ctx :pool (delay (pool/start ctx spawn threads timeout-ms))) ctx) :dir (fs/realpathSync dir)})))
+     (defn start-threads!
+       "Starts the drive's threads now, if it has any, for a caller that knows a large save is coming."
+       [{:keys [ctx]}]
+       (some-> (:pool ctx) deref) nil)
      (defn close!
        "Ends the drive's threads. Does not close the block store."
        [{:keys [ctx]}]
@@ -160,7 +170,7 @@
              _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
              _ (refuse-conflicts! ctx root changes)
              added (vec (filter second changes))
-             edits (into (into (sorted-map) (map (fn [[path _]] [path nil])) changes)
+             edits (into (into (sorted-map) (remove second) changes)
                          (map (fn [[path source] content]
                                 [path #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420) content]])
                               added (store-contents! ctx (mapv second added))))
@@ -184,6 +194,11 @@
      (defn- entry-map [entry] {:path (aget entry 0) :size (aget entry 1) :mtime (aget entry 2) :mode (aget entry 3)})
      (defn stat [{:keys [ctx]} head path]
        (some-> (t/lookup ctx (:root head) (t/admit-path path)) entry-map))
+     (defn each-file
+       "Calls (f path size mtime mode) for every file, in order. Faster than `files` for a whole drive."
+       [{:keys [ctx]} head f]
+       (t/walk-nodes ctx (:root head) (constantly true)
+                     (fn [entry] (f (aget entry 0) (aget entry 1) (aget entry 2) (aget entry 3)))))
      (defn files
        "Lazy ordered files; with `dir`, only those below it."
        ([drive head] (map entry-map (t/entries (:ctx drive) (:root head) "")))

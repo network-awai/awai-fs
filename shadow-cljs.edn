@@ -1,6 +1,7 @@
 ;; Compiles the benchmark to JavaScript (bench/compile.sh). Measurement only; no product build depends on it.
+;; One CommonJS file with its libraries inside, so that starting it loads nothing else.
 {:source-paths ["src" "bench"]
- :builds {:graph {:target :esm :runtime :node :output-dir ".agent-output/compiled"
-                  :modules {:graph {:init-fn graph/main}}
-                  :js-options {:js-provider :import}
+ :builds {:graph {:target :node-script :main graph/main :output-to ".agent-output/compiled/graph.cjs"
+                  :js-options {:js-provider :shadow
+                               :keep-as-require #{"node:crypto" "node:fs" "node:os" "node:path" "node:sqlite" "node:worker_threads" "node:zlib"}}
                   :compiler-options {:infer-externs :auto :optimizations :simple}}}}

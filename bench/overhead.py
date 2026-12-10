@@ -11,7 +11,7 @@ def saver():
         if on.is_set():
             # real work to save each time: 20 files changed
             for i in random.sample(range(10000),20): open(f'{P}/d{i%100}/f{i}','wb').write(os.urandom(4096))
-            subprocess.run(['node','.agent-output/compiled/graph.js','save-dir','.agent-output/st',P+'/'+'.'],stdout=D,stderr=D); saves+=1; time.sleep(5)
+            subprocess.run(['node','.agent-output/compiled/graph.cjs','save-dir','.agent-output/st',P+'/'+'.'],stdout=D,stderr=D); saves+=1; time.sleep(5)
         else: time.sleep(.1)
 threading.Thread(target=saver,daemon=True).start()
 res={'git':{0:[],1:[]},'build':{0:[],1:[]}}

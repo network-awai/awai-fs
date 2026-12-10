@@ -16,7 +16,6 @@
   (:require [awai.fs.car :as car]
             [awai.wnfs.model :as m]
             [awai.wnfs.blocks :as b]
-            #?(:cljs ["multiformats/cid" :refer [CID]])
             #?(:cljs ["node:fs" :as fs])
             #?(:cljs ["node:path" :as path])
             #?(:cljs ["node:crypto" :as crypto])))
@@ -69,23 +68,43 @@
              (do (when (or (and (pos? i) (zero? byte)) (not (<= 36 value max-section))) (m/reject :pack-varint))
                  [value (inc i)])))))
 
+     (defn- cid-key
+       "The 36 bytes of an admitted CID, as a string: cheaper than its usual form, which nothing here shows to anyone."
+       [^js cid]
+       (let [bytes (.-bytes cid)] (.toString (js/Buffer.from (.-buffer bytes) (.-byteOffset bytes) (.-length bytes)) "latin1")))
+     (defn- admit-cid-bytes
+       "What `blocks/admit-cid` admits, checked on the 36 bytes at `at`: version 1, raw or dag-cbor, SHA-256 or BLAKE3."
+       [buffer at]
+       (when-not (and (= 1 (aget buffer at)) (#{85 113} (aget buffer (+ at 1)))
+                      (#{18 30} (aget buffer (+ at 2))) (= 32 (aget buffer (+ at 3))))
+         (m/reject :unsupported-cid)))
+
+     (def ^:private window-bytes 65536)
      (defn- index-pack
-       "CID string -> [file offset length] for one pack. Refuses anything but whole sections up to the end of the file."
+       "CID key -> #js [file offset length] for one pack, as a JS Map. Refuses anything but whole sections up to the end
+  of the file."
        [file]
        (let [fd (open-read file)]
          (try
            (let [stat (fs/fstatSync fd) size (.-size stat) start (.-length header-bytes)]
              (when-not (and (.isFile stat) (<= start size (* 256 1024 1024))) (m/reject :pack-byte-bound))
              (when-not (zero? (.compare js/Buffer (read-at fd 0 start) header-bytes)) (m/reject :pack-header))
-             (loop [at start index (transient {})]
+             ;; `window` is the part of the file from `from` on. Small blocks are read past many at a time; after a
+             ;; large one only the next header is.
+             (loop [at start from start window (js/Buffer.alloc 0) wide? true index (js/Map.)]
                (if (= at size)
-                 (persistent! index)
-                 (let [prefix (read-at fd at (min 39 (- size at)))
-                       [length width] (section-length prefix)
-                       _ (when (> (+ at width length) size) (m/reject :truncated-pack))
-                       cid (b/admit-cid (.decode CID (.subarray prefix width (+ width 36))))]
-                   (recur (+ at width length)
-                          (assoc! index (.toString cid) [file (+ at width 36) (- length 36)]))))))
+                 index
+                 (let [need (min 39 (- size at))
+                       inside? (<= (+ at need) (+ from (.-length window)))
+                       from (if inside? from at)
+                       window (if inside? window (read-at fd at (if wide? (min window-bytes (- size at)) need)))
+                       prefix (.subarray window (- at from) (+ (- at from) need))
+                       [length width] (section-length prefix)]
+                   (when (> (+ at width length) size) (m/reject :truncated-pack))
+                   (when (< (.-length prefix) (+ width 36)) (m/reject :truncated-pack))
+                   (admit-cid-bytes prefix width)
+                   (.set index (.toString prefix "latin1" width (+ width 36)) #js [file (+ at width 36) (- length 36)])
+                   (recur (+ at width length) from window (< length 16384) index)))))
            (finally (fs/closeSync fd)))))
 
      (defn batch-store
@@ -97,9 +116,9 @@
         (when-not (fs/existsSync root) (fs/mkdirSync root #js {:mode 448}))
         (when-not (.isDirectory (fs/lstatSync root)) (m/reject :invalid-store-root))
         (let [root (fs/realpathSync root)
-              index (atom {})       ; committed blocks
+              index (js/Map.)       ; committed blocks
               last-pack (atom 0)    ; highest pack number indexed
-              batch (atom nil)      ; {:fd :temp :size :index}
+              batch (atom nil)      ; {:fd :temp :size :index}, the index a JS Map of CID key -> #js [offset length]
               status (atom :open)
               buffer (js/Buffer.allocUnsafe buffer-bytes)
               buffered (atom 0)     ; bytes of the batch that are in `buffer`, not yet in its file
@@ -111,7 +130,7 @@
                            ;; or stopped there). Make it durable before any block in it counts as stored.
                            (when (> (count numbers) @last-pack) ((:sync-dir io) root))
                            (doseq [n (drop @last-pack numbers)]
-                             (swap! index merge (index-pack (path/join root (pack-name n))))
+                             (.forEach (index-pack (path/join root (pack-name n))) (fn [at k] (.set index k at)))
                              (reset! last-pack n))))
               admit! (fn [] (case @status :open nil :failed (m/reject :store-failed) (m/reject :closed-store)))
               ;; Any failure while writing leaves unknown bytes behind, so nothing later may claim to be durable.
@@ -135,12 +154,12 @@
               read-raw (fn [cid]
                          (admit!)
                          (b/admit-cid cid)
-                         (let [k (.toString cid)
-                               pending (get-in @batch [:index k])]
+                         (let [k (cid-key cid)
+                               pending (some-> @batch :index (.get k))]
                            (if pending
-                             (do (flush!) (read-at (:fd @batch) (first pending) (second pending)))
-                             (let [[file at length] (or (get @index k)
-                                                        (do (refresh!) (get @index k)) ; another writer's pack
+                             (do (flush!) (read-at (:fd @batch) (aget pending 0) (aget pending 1)))
+                             (let [[file at length] (or (.get index k)
+                                                        (do (refresh!) (.get index k)) ; another writer's pack
                                                         (m/reject :missing-block))
                                    fd (open-read file)]
                                (try (read-at fd at length) (finally (fs/closeSync fd)))))))
@@ -163,7 +182,7 @@
                                  ;; No other writer got in between, so this batch's own index is the new pack's.
                                  (let [file (path/join root (pack-name n))]
                                    ((:sync-dir io) root)
-                                   (swap! index into (map (fn [[k [at length]]] [k [file at length]])) (:index current))
+                                   (.forEach (:index current) (fn [at k] (.set index k #js [file (aget at 0) (aget at 1)])))
                                    (reset! last-pack n))
                                  (refresh!)))
                              (drop-batch! current))))
@@ -171,11 +190,11 @@
               start-batch! (fn []
                              (let [temp (path/join root (str ".pending-" (crypto/randomUUID)))
                                    fd (fs/openSync temp "wx+" 384)]
-                               (reset! batch {:fd fd :temp temp :size (.-length header-bytes) :index {}})
+                               (reset! batch {:fd fd :temp temp :size (.-length header-bytes) :index (js/Map.)})
                                (append! [header-bytes])))
               store-block! (fn [cid bytes]
-                             (let [k (.toString cid)]
-                               (if (or (get-in @batch [:index k]) (get @index k))
+                             (let [k (cid-key cid)]
+                               (if (or (some-> @batch :index (.has k)) (.has index k))
                                  ;; As in disk-store, existing bytes must still verify.
                                  (read-u8 cid)
                                  (do
@@ -184,8 +203,8 @@
                                       (when-not @batch (start-batch!))
                                       (let [length (append! [(b/u8 (car/encode-uvarint (+ 36 (.-length bytes)))) (.-bytes cid) bytes])
                                             end (+ (:size @batch) length)]
-                                        (swap! batch #(-> % (assoc :size end)
-                                                          (assoc-in [:index k] [(- end (.-length bytes)) (.-length bytes)]))))))
+                                        (swap! batch assoc :size end)
+                                        (.set (:index @batch) k #js [(- end (.-length bytes)) (.-length bytes)]))))
                                    (when (>= (:size @batch) batch-bytes) (commit!))))
                                cid))]
           (refresh!)
@@ -201,7 +220,8 @@
            :put-hashed (fn [cid bytes] (admit!) (store-block! (b/admit-cid cid) bytes))
            :commit commit!
            ;; {:committed blocks, :uncommitted blocks in this writer, :pending-files left by any writer}
-           :status (fn [] {:status @status :committed (count @index) :uncommitted (count (:index @batch))
+           :status (fn [] {:status @status :committed (.-size index)
+                           :uncommitted (if-let [current @batch] (.-size (:index current)) 0)
                            :pending-files (count (filter #(re-find #"^\.pending-" %) (fs/readdirSync root)))})
            ;; Closing does not commit: uncommitted blocks were never reported as saved.
            :close (fn []
