@@ -130,7 +130,7 @@
                            (some (fn [[label cids]]
                                    (when (= hash (host/hash-label label)) {:name label :cids cids}))
                                  entry))))))))]
-         {:modulus modulus :generator generator :lazy true
+         {:modulus modulus :generator generator :lazy true :dir-cache (atom {})
           :lookup-hash lookup-hash
           :lookup (fn [name]
                     (f/label modulus name)

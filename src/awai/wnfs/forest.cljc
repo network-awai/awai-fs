@@ -44,16 +44,16 @@
     (when (bit-test mask slot)
       (count (filter #(bit-test mask %) (range slot))))))
 
-(defn- node [hash-label records depth]
+;; `hashed` holds [hash record] pairs already in hash order, so each name is hashed once and buckets need no sorting.
+(defn- node [hashed depth]
   (when (> depth 63) (m/reject :hamt-hash-collision))
-  (let [groups (sort-by key (group-by #(nibble (hash-label (first %)) depth) records))
+  (let [groups (sort-by key (group-by #(nibble (first %) depth) hashed))
         mask (reduce (fn [bits [slot _]] (bit-set bits slot)) 0 groups)]
     [[(bit-and mask 255) (bit-and (bit-shift-right mask 8) 255)]
      (mapv (fn [[_ entries]]
-             (let [entries (vec (sort #(binary-compare (hash-label (first %1)) (hash-label (first %2))) entries))]
-               (if (<= (count entries) 3)
-                 entries
-                 {:node (node hash-label entries (inc depth))}))) groups)]))
+             (if (<= (count entries) 3)
+               (mapv second entries)
+               {:node (node entries (inc depth))})) groups)]))
 
 (defn build [hash-label modulus records]
   (m/sized modulus 256)
@@ -64,7 +64,8 @@
                          (label modulus name)
                          (update acc name #(cid-set (into (or % []) (cid-set cids)))))
                        {} records)]
-    (node hash-label (mapv identity merged) 0)))
+    ;; Equal-length vectors compare element by element, as `binary-compare` does.
+    (node (vec (sort-by first (map (fn [record] [(m/sized (hash-label (first record)) 32) record]) merged))) 0)))
 
 (defn lookup [hash-label tree name]
   ;; tree is constructed by build, not an unvalidated network decode.
