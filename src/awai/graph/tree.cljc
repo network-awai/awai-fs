@@ -41,6 +41,10 @@
        (o/admit-ref (aget child 1))
        child)
 
+     (defn- remember! [nodes ref node]
+       (when (>= (count @nodes) max-cached-nodes) (reset! nodes {}))
+       (swap! nodes assoc (.toString (js/Buffer.from ref) "latin1") node)
+       node)
      (defn- load-node
        "{:leaf? :items}: items are checked once, then remembered by ref."
        [{:keys [nodes] :as ctx} ref]
@@ -55,9 +59,7 @@
                      node {:leaf? leaf? :items items}]
                  (when-not (every? (fn [[a b]] (neg? (compare (aget a 0) (aget b 0)))) (partition 2 1 items))
                    (m/reject :unordered-node))
-                 (when (>= (count @nodes) max-cached-nodes) (reset! nodes {}))
-                 (swap! nodes assoc k node)
-                 node)))))
+                 (remember! nodes ref node))))))
      (defn- load-child
        "A node whose paths must lie in [low, high)."
        [ctx ref low high depth]
@@ -72,9 +74,10 @@
        "Writes items as one or more nodes; returns [[first-path ref] ...] as JS pairs."
        [ctx leaf? items]
        (mapv (fn [part]
-               (let [part (vec part)]
-                 #js [(aget (first part) 0)
-                      (o/put! ctx "node" (o/encode #js [(if leaf? 0 1) (into-array part)]))]))
+               (let [part (vec part)
+                     ref (o/put! ctx "node" (o/encode #js [(if leaf? 0 1) (into-array part)]))]
+                 (remember! (:nodes ctx) ref {:leaf? leaf? :items part})
+                 #js [(aget (first part) 0) ref]))
              (cond (empty? items) []
                    (<= (count items) max-items) [items]
                    :else (partition-all fill items))))

@@ -116,10 +116,12 @@
   it is durable. Refused with :head-conflict if another commit already followed `base`."
        [{:keys [ctx dir] :as drive} base changes time]
        (when-not (and (map? changes) (m/bounded-int? time)) (m/reject :invalid-changes))
-       (doseq [path (keys changes)] (t/admit-path path))
+       (doseq [[path {:keys [mtime mode] :or {mtime 0 mode 0} :as source}] changes]
+         (t/admit-path path)
+         (when (and source (not (and (m/bounded-int? mtime) (m/bounded-int? mode)))) (m/reject :invalid-changes)))
        (let [root (:root base) sequence (inc (or (:sequence base) 0))
              ;; Cheap early refusal; publishing the head is what actually decides.
-             _ (when (>= (or (last (head-numbers dir)) 0) sequence) (m/reject :head-conflict))
+             _ (when (fs/existsSync (path/join dir (head-name sequence))) (m/reject :head-conflict))
              existing (if root (into #{} (filter #(t/lookup ctx root %)) (keys changes)) #{})
              _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
              _ (refuse-conflicts! ctx root changes)

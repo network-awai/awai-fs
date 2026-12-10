@@ -205,6 +205,8 @@
                          {"a/b" nil "a" (text "x") "a/z" (text "y")}]]
           (is (= :path-conflict (code #(drive/commit! d head changes 0))) (pr-str (keys changes))))
         (is (= :missing-path (code #(drive/commit! d head {"nope" nil} 0))))
+        (doseq [bad [{:mtime -1} {:mode 1.5} {:mtime nil} {:mode "644"}]]
+          (is (= :invalid-changes (code #(drive/commit! d head {"x" (merge (text "x") bad)} 0)))))
         (is (= :missing-path (code #(drive/read-file d head "nope" identity))))
         (is (= :invalid-length (code #(drive/commit! d head {"x" {:size 5 :read-block (fn [_] (js/Uint8Array. 4))}} 0))))
         (is (= ["a" "c"] (paths d (drive/commit! d head {"a/b" nil "a" (text "now a file")} 0))))))))

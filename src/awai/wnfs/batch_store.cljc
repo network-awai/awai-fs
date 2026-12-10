@@ -131,15 +131,21 @@
                            (let [target (path/join root (pack-name n))
                                  taken? (try ((:publish io) temp target) false
                                              (catch :default e (if (= "EEXIST" (.-code e)) true (throw e))))]
-                             (if taken? (recur (inc n)) target))))
+                             (if taken? (recur (inc n)) n))))
               commit! (fn []
                         (admit!)
                         (when-let [{:keys [fd temp] :as current} @batch]
                           (guarded
                            (fn []
                              ((:sync io) fd)
-                             (publish! temp)
-                             (refresh!) ; syncs the directory, then indexes the new pack
+                             (let [before @last-pack n (publish! temp)]
+                               (if (= n (inc before))
+                                 ;; No other writer got in between, so this batch's own index is the new pack's.
+                                 (let [file (path/join root (pack-name n))]
+                                   ((:sync-dir io) root)
+                                   (swap! index into (map (fn [[k [at length]]] [k [file at length]])) (:index current))
+                                   (reset! last-pack n))
+                                 (refresh!)))
                              (drop-batch! current))))
                         nil)
               start-batch! (fn []
