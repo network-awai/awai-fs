@@ -16,25 +16,43 @@
    (do
      (def max-inline 512)
      (def ^:private list-refs 4000)
-     (def ^:private pool-chunks 64) ; smaller files are not worth starting threads for
+     (def ^:private pool-chunks 64) ; fewer are not worth starting threads for
      (defn- pool-for [ctx n] (when (and (:pool ctx) (>= n pool-chunks)) @(:pool ctx)))
 
-     (defn- store-content! [ctx {:keys [size read-block]}]
-       (when-not (and (m/bounded-int? size) (fn? read-block)
-                      (<= size (* 2000 list-refs m/max-plaintext-block)))
-         (m/reject :file-source-bound))
-       (let [block (fn [i] (b/u8 (m/sized (read-block i) (min m/max-plaintext-block (- size (* i m/max-plaintext-block))))))
-             n (js/Math.ceil (/ size m/max-plaintext-block))]
-         (cond
-           (zero? size) (js/Uint8Array. 0)
-           (<= size max-inline) (js/Uint8Array.from (block 0))
-           :else
-           (let [pool (pool-for ctx n)
-                 refs (if pool (pool/put-chunks! pool ctx n block) (mapv #(o/put-chunk! ctx (block %)) (range n)))]
-             (if (<= n 8)
-               #js [0 (into-array refs)]
-               #js [1 (into-array (map #(o/put! ctx "list" (js/Buffer.concat (into-array %)))
-                                       (partition-all list-refs refs)))])))))
+     (defn- chunk-count [size] (if (<= size max-inline) 0 (js/Math.ceil (/ size m/max-plaintext-block))))
+     (defn- read-chunk [{:keys [size read-block]} i]
+       (b/u8 (m/sized (read-block i) (min m/max-plaintext-block (- size (* i m/max-plaintext-block))))))
+     (defn- put-all-chunks!
+       "The refs of every chunk of `sources`, one after another."
+       [ctx sources]
+       (let [counts (mapv #(chunk-count (:size %)) sources) n (reduce + counts) pool (pool-for ctx n)]
+         (if pool
+           ;; Asked for in order, so a cursor is enough.
+           (let [file (volatile! 0) chunk (volatile! 0)]
+             (pool/put-chunks! pool ctx n
+                               (fn [_]
+                                 (loop [] (when (= @chunk (nth counts @file)) (vswap! file inc) (vreset! chunk 0) (recur)))
+                                 (let [i @chunk] (vswap! chunk inc) (read-chunk (nth sources @file) i)))))
+           (vec (mapcat (fn [source n] (mapv #(o/put-chunk! ctx (read-chunk source %)) (range n))) sources counts)))))
+     (defn- store-contents!
+       "The stored content of each source, in order."
+       [ctx sources]
+       (doseq [{:keys [size read-block]} sources]
+         (when-not (and (m/bounded-int? size) (fn? read-block) (<= size (* 2000 list-refs m/max-plaintext-block)))
+           (m/reject :file-source-bound)))
+       (let [refs (put-all-chunks! ctx sources)]
+         (loop [left (seq sources) at 0 done []]
+           (if-not left
+             done
+             (let [source (first left) size (:size source) n (chunk-count size) mine (subvec refs at (+ at n))]
+               (recur (next left) (+ at n)
+                      (conj done
+                            (cond
+                              (zero? size) (js/Uint8Array. 0)
+                              (zero? n) (js/Uint8Array.from (read-chunk source 0))
+                              (<= n 8) #js [0 (into-array mine)]
+                              :else #js [1 (into-array (map #(o/put! ctx "list" (js/Buffer.concat (into-array %)))
+                                                            (partition-all list-refs mine)))]))))))))
 
      (defn- chunk-refs [ctx content]
        (if (zero? (aget content 0))
@@ -68,7 +86,7 @@
        "`store` is a block store (normally `batch-store`), `dir` an existing directory for heads.
   With `:spawn` (see `awai.graph.pool`), large files are sealed and opened on `:threads` threads, started on first use."
        ([store dir secret] (open-drive store dir secret {}))
-       ([store dir secret {:keys [spawn threads timeout-ms] :or {threads 8 timeout-ms pool/default-timeout-ms}}]
+       ([store dir secret {:keys [spawn threads timeout-ms] :or {threads 4 timeout-ms pool/default-timeout-ms}}]
         (when-not (.isDirectory (fs/lstatSync dir)) (m/reject :invalid-store-root))
         (let [ctx (o/context store secret)]
           {:ctx (if spawn (assoc ctx :pool (delay (pool/start ctx spawn threads timeout-ms))) ctx) :dir (fs/realpathSync dir)})))
@@ -141,12 +159,11 @@
              existing (if root (into #{} (filter #(t/lookup ctx root %)) (keys changes)) #{})
              _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
              _ (refuse-conflicts! ctx root changes)
-             edits (into (sorted-map)
-                         (map (fn [[path source]]
-                                [path (when source
-                                        #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420)
-                                             (store-content! ctx source)])]))
-                         changes)
+             added (vec (filter second changes))
+             edits (into (into (sorted-map) (map (fn [[path _]] [path nil])) changes)
+                         (map (fn [[path source] content]
+                                [path #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420) content]])
+                              added (store-contents! ctx (mapv second added))))
              root (if (seq edits) (t/edit ctx root edits) root)
              files (+ (or (:files base) 0) (- (count (filter second changes)) (count existing)))
              cleared (when (:tags base) (for [[path source] changes :when (nil? source)] [path nil false]))

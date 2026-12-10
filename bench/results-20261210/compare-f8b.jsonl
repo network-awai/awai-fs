@@ -1,0 +1,175 @@
+{"run": 1, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 11.9, "ms": 8434, "storedBytes": 268798827}
+{"run": 1, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 11.1, "ms": 4015}
+{"run": 1, "tool": "rs-wnfs", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.1, "ms": 330750, "storedBytes": 60488608}
+{"run": 1, "tool": "rs-wnfs", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 7.3, "ms": 56553}
+{"run": 1, "tool": "rs-wnfs", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 6.6, "ms": 76}
+{"run": 1, "tool": "awai", "data": "one 256 MiB file", "step": "save", "load1": 11.0, "ms": 951, "storedBytes": 268558969}
+{"run": 1, "tool": "awai", "data": "one 256 MiB file", "step": "restore", "load1": 11.6, "ms": 857}
+{"run": 1, "tool": "awai", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 11.6, "ms": 154, "addedBytes": 0}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 11.6, "ms": 1137, "storedBytes": 268493158}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 11.6, "ms": 1160}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 11.0, "ms": 194, "addedBytes": 5408}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 11.0, "ms": 1533, "storedBytes": 268482969}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 11.2, "ms": 967}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 11.2, "ms": 770, "addedBytes": 3937}
+{"run": 1, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 11.2, "ms": 733, "storedBytes": 268665658}
+{"run": 1, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 11.2, "ms": 1473}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 10.7, "ms": 442, "storedBytes": 268507470}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 10.7, "ms": 543}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.7, "ms": 397, "addedBytes": 964}
+{"run": 1, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.7, "ms": 908, "storedBytes": 42487019}
+{"run": 1, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.7, "ms": 1522}
+{"run": 1, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.0, "ms": 376, "addedBytes": 0}
+{"run": 1, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.0, "ms": 236}
+{"run": 1, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.0, "ms": 392}
+{"run": 1, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.0, "ms": 519, "storedBytes": 42460365}
+{"run": 1, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.0, "ms": 48096}
+{"run": 1, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.4, "ms": 334, "addedBytes": 5401}
+{"run": 1, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.4, "ms": 291}
+{"run": 1, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.4, "ms": 1493, "storedBytes": 42773532}
+{"run": 1, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.0, "ms": 2274}
+{"run": 1, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.0, "ms": 1150, "addedBytes": 3931}
+{"run": 1, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.0, "ms": 1159}
+{"run": 1, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.9, "ms": 3511, "storedBytes": 41937390}
+{"run": 1, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.0, "ms": 3542}
+{"run": 1, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 11.2, "ms": 207}
+{"run": 1, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.2, "ms": 3034, "storedBytes": 41562036}
+{"run": 1, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.6, "ms": 2254}
+{"run": 1, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.6, "ms": 3305, "addedBytes": 965}
+{"run": 1, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.7, "ms": 3321}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 11.4, "ms": 1372, "storedBytes": 268493155}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 11.4, "ms": 1355}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.8, "ms": 207, "addedBytes": 5413}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 10.8, "ms": 1480, "storedBytes": 268478086}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 10.7, "ms": 987}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.7, "ms": 814, "addedBytes": 3929}
+{"run": 2, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 10.7, "ms": 692, "storedBytes": 268665658}
+{"run": 2, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 10.7, "ms": 1609}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 10.3, "ms": 394, "storedBytes": 268507468}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 10.3, "ms": 725}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.3, "ms": 411, "addedBytes": 961}
+{"run": 2, "tool": "awai", "data": "one 256 MiB file", "step": "save", "load1": 10.3, "ms": 678, "storedBytes": 268558969}
+{"run": 2, "tool": "awai", "data": "one 256 MiB file", "step": "restore", "load1": 10.3, "ms": 486}
+{"run": 2, "tool": "awai", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.3, "ms": 177, "addedBytes": 0}
+{"run": 2, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.8, "ms": 519, "storedBytes": 42460300}
+{"run": 2, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.8, "ms": 50873}
+{"run": 2, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.6, "ms": 739, "addedBytes": 5410}
+{"run": 2, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.6, "ms": 261}
+{"run": 2, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.7, "ms": 1263, "storedBytes": 42774339}
+{"run": 2, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.7, "ms": 2246}
+{"run": 2, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.7, "ms": 1202, "addedBytes": 3919}
+{"run": 2, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.2, "ms": 1163}
+{"run": 2, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.2, "ms": 3201, "storedBytes": 41937390}
+{"run": 2, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.9, "ms": 3454}
+{"run": 2, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 9.7, "ms": 188}
+{"run": 2, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.7, "ms": 2733, "storedBytes": 41562035}
+{"run": 2, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.8, "ms": 2290}
+{"run": 2, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.8, "ms": 3317, "addedBytes": 962}
+{"run": 2, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.5, "ms": 2990}
+{"run": 2, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.8, "ms": 979, "storedBytes": 42487019}
+{"run": 2, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.8, "ms": 1534}
+{"run": 2, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.8, "ms": 367, "addedBytes": 0}
+{"run": 2, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 9.8, "ms": 223}
+{"run": 2, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.8, "ms": 412}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 10.1, "ms": 1535, "storedBytes": 268479494}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 9.9, "ms": 977}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.9, "ms": 796, "addedBytes": 3919}
+{"run": 3, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 9.9, "ms": 883, "storedBytes": 268665658}
+{"run": 3, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 9.9, "ms": 1576}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 9.4, "ms": 380, "storedBytes": 268507469}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 9.4, "ms": 563}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.4, "ms": 410, "addedBytes": 961}
+{"run": 3, "tool": "awai", "data": "one 256 MiB file", "step": "save", "load1": 9.4, "ms": 573, "storedBytes": 268558969}
+{"run": 3, "tool": "awai", "data": "one 256 MiB file", "step": "restore", "load1": 9.4, "ms": 460}
+{"run": 3, "tool": "awai", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.4, "ms": 151, "addedBytes": 0}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 9.1, "ms": 1101, "storedBytes": 268493110}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 9.1, "ms": 1077}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.1, "ms": 207, "addedBytes": 5421}
+{"run": 3, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.7, "ms": 1301, "storedBytes": 42773432}
+{"run": 3, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 8.7, "ms": 2271}
+{"run": 3, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.6, "ms": 1175, "addedBytes": 3933}
+{"run": 3, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.6, "ms": 1179}
+{"run": 3, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.6, "ms": 3781, "storedBytes": 41937390}
+{"run": 3, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.0, "ms": 3324}
+{"run": 3, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 9.3, "ms": 211}
+{"run": 3, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.1, "ms": 2698, "storedBytes": 41562030}
+{"run": 3, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.1, "ms": 2470}
+{"run": 3, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.7, "ms": 3186, "addedBytes": 964}
+{"run": 3, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.7, "ms": 3004}
+{"run": 3, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.7, "ms": 970, "storedBytes": 42487019}
+{"run": 3, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.7, "ms": 1578}
+{"run": 3, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.5, "ms": 375, "addedBytes": 0}
+{"run": 3, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 9.5, "ms": 232}
+{"run": 3, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.5, "ms": 396}
+{"run": 3, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.5, "ms": 550, "storedBytes": 42449787}
+{"run": 3, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.5, "ms": 47035}
+{"run": 3, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.4, "ms": 323, "addedBytes": 5410}
+{"run": 3, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.4, "ms": 280}
+{"run": 4, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 8.4, "ms": 842, "storedBytes": 268665658}
+{"run": 4, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 1663}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 8.3, "ms": 415, "storedBytes": 268507470}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 540}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.3, "ms": 437, "addedBytes": 964}
+{"run": 4, "tool": "awai", "data": "one 256 MiB file", "step": "save", "load1": 8.3, "ms": 588, "storedBytes": 268558969}
+{"run": 4, "tool": "awai", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 457}
+{"run": 4, "tool": "awai", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.3, "ms": 158, "addedBytes": 0}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 8.3, "ms": 1096, "storedBytes": 268493119}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 1122}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.3, "ms": 199, "addedBytes": 5412}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 7.9, "ms": 1792, "storedBytes": 268485639}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 7.9, "ms": 982}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.6, "ms": 780, "addedBytes": 3924}
+{"run": 4, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save", "load1": 7.6, "ms": 3465, "storedBytes": 41937390}
+{"run": 4, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 8.0, "ms": 3136}
+{"run": 4, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 8.0, "ms": 186}
+{"run": 4, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.1, "ms": 5531, "storedBytes": 41562035}
+{"run": 4, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.8, "ms": 3188}
+{"run": 4, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.1, "ms": 4250, "addedBytes": 964}
+{"run": 4, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.1, "ms": 3292}
+{"run": 4, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.5, "ms": 1013, "storedBytes": 42487019}
+{"run": 4, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.5, "ms": 1703}
+{"run": 4, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.5, "ms": 406, "addedBytes": 0}
+{"run": 4, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.5, "ms": 242}
+{"run": 4, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.5, "ms": 405}
+{"run": 4, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.2, "ms": 562, "storedBytes": 42449996}
+{"run": 4, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.2, "ms": 52001}
+{"run": 4, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.4, "ms": 276, "addedBytes": 5408}
+{"run": 4, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.1, "ms": 261}
+{"run": 4, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.9, "ms": 1289, "storedBytes": 42773362}
+{"run": 4, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 8.9, "ms": 2203}
+{"run": 4, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.9, "ms": 1126, "addedBytes": 3920}
+{"run": 4, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.5, "ms": 1156}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 8.5, "ms": 466, "storedBytes": 268507466}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 8.5, "ms": 744}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.5, "ms": 470, "addedBytes": 962}
+{"run": 5, "tool": "awai", "data": "one 256 MiB file", "step": "save", "load1": 8.5, "ms": 692, "storedBytes": 268558969}
+{"run": 5, "tool": "awai", "data": "one 256 MiB file", "step": "restore", "load1": 8.5, "ms": 562}
+{"run": 5, "tool": "awai", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.2, "ms": 158, "addedBytes": 0}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 8.2, "ms": 1113, "storedBytes": 268493103}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 8.2, "ms": 1143}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.2, "ms": 209, "addedBytes": 5417}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 8.3, "ms": 1639, "storedBytes": 268481710}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 994}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.3, "ms": 793, "addedBytes": 3928}
+{"run": 5, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 8.4, "ms": 730, "storedBytes": 268665658}
+{"run": 5, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 8.4, "ms": 1481}
+{"run": 5, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save", "load1": 7.8, "ms": 2741, "storedBytes": 41562035}
+{"run": 5, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 7.8, "ms": 2351}
+{"run": 5, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.6, "ms": 3269, "addedBytes": 965}
+{"run": 5, "tool": "kubo", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.6, "ms": 3308}
+{"run": 5, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.9, "ms": 1237, "storedBytes": 42487019}
+{"run": 5, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.3, "ms": 1895}
+{"run": 5, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.3, "ms": 440, "addedBytes": 0}
+{"run": 5, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.3, "ms": 246}
+{"run": 5, "tool": "awai", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.3, "ms": 420}
+{"run": 5, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.9, "ms": 663, "storedBytes": 42461438}
+{"run": 5, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.9, "ms": 49063}
+{"run": 5, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.5, "ms": 301, "addedBytes": 5410}
+{"run": 5, "tool": "kopia", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.5, "ms": 269}
+{"run": 5, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.1, "ms": 1264, "storedBytes": 42773789}
+{"run": 5, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.1, "ms": 2236}
+{"run": 5, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.9, "ms": 1201, "addedBytes": 3930}
+{"run": 5, "tool": "restic", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.9, "ms": 1162}
+{"run": 5, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.3, "ms": 3398, "storedBytes": 41937390}
+{"run": 5, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.3, "ms": 3218}
+{"run": 5, "tool": "cryptomator", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.0, "ms": 177}

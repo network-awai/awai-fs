@@ -22,6 +22,11 @@ def quiet():
 def run(cmd, **more):
     return subprocess.run(cmd, env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=LIMIT, check=True, text=True).stdout
 def size(d): return sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs)
+def warm(d):
+    """Reads the data, so that no tool pays for getting it off the disk."""
+    for b, _, fs in os.walk(d):
+        for f in fs:
+            with open(os.path.join(b, f), 'rb') as h: h.read()
 def make(name, files, length):
     root = os.path.join(work, 'data', name)
     if not os.path.isdir(root):
@@ -34,11 +39,12 @@ class Tool:
     """store = this tool's repository; save/restore take a plain directory."""
     def __init__(self, name): self.name, self.store = name, os.path.join(work, 'store')
     def init(self): pass
-    def update(self, src, changed): return self.save(src) # only tools without incremental saves override this
+    def update(self, src, changed): return self.save(src) # tools that can be told which file changed override this
 class Awai(Tool):
     js = os.path.join(here, '..', '.agent-output', 'compiled', 'graph.js')
     def save(self, src): run(['node', '--no-warnings', self.js, 'save-dir', self.store, src])
     def restore(self, to): run(['node', '--no-warnings', self.js, 'restore-dir', self.store, to])
+    def update(self, src, changed): run(['node', '--no-warnings', self.js, 'save-file', self.store, src, changed])
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -74,7 +80,7 @@ os.makedirs(work, exist_ok=True)
 data = {'one 256 MiB file': make('big', 1, 268435456), '10,000 files of 4 KiB': make('small', 10000, 4096)}
 for number in range(runs):
     for dataset, src in data.items():
-        for name in only:
+        for name in only[number % len(only):] + only[:number % len(only)]: # nobody always goes first
             for d in ['store', 'cache', 'restored', 'kopia.config', 'kopia-log', 'one']:
                 p = os.path.join(work, d); shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.path.exists(p) and os.remove(p)
             tool = make_tool[name](name); tool.src = src
@@ -91,6 +97,7 @@ for number in range(runs):
                 print(row, flush=True); return row['ms'] != 'unknown'
             try: tool.init()
             except subprocess.CalledProcessError as e: record({'tool': name, 'step': 'init', 'ms': 'unknown', 'why': ((e.stdout or '') + (e.stderr or ''))[-400:]}); continue
+            warm(src)
             row = step('save', lambda: tool.save(src)); row['storedBytes'] = size(tool.store) if os.path.isdir(tool.store) else 'unknown'
             if not record(row): continue
             row = step('restore', lambda: tool.restore(os.path.join(work, 'restored')))
@@ -102,4 +109,7 @@ for number in range(runs):
             if dataset.startswith('10,000'):
                 changed = 'd7/f507'
                 with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
-                record(step('save, one file changed', lambda: tool.update(src, changed)))
+                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'cryptomator', 'rs-wnfs') else None
+                if name not in ('cryptomator', 'rs-wnfs'):
+                    with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
+                    record(step('find and save one changed file', lambda: tool.save(src)))

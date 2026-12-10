@@ -94,14 +94,14 @@
 ;; Power loss. The store's durability steps go through `io`, so the test knows what had reached the disk:
 ;; file contents only after :sync, a published name only after :sync-dir. It stops at every step, then damages
 ;; everything that was not yet durable, and checks that each commit that returned is still readable.
-(defn crash! [root {:keys [stop-at damage lose-names? honest?]}]
+(defn crash! [root {:keys [stop-at damage lose-names? honest? options]}]
   (let [steps (atom 0) synced (atom #{}) volatile-names (atom #{}) acked (atom [])
         step (fn [f] (when (= stop-at @steps) (throw (js/Error. "power cut"))) (swap! steps inc) (f))
         io {:write (fn [fd buffer] (step #((:write batch/disk-io) fd buffer)))
             :sync (fn [fd] (step #(when honest? ((:sync batch/disk-io) fd) (swap! synced conj (.-ino (fs/fstatSync fd))))))
             :publish (fn [temp target] (step #(do ((:publish batch/disk-io) temp target) (swap! volatile-names conj target))))
             :sync-dir (fn [dir] (step #(do ((:sync-dir batch/disk-io) dir) (reset! volatile-names #{}))))}
-        store (batch/batch-store root {:io io})
+        store (batch/batch-store root (assoc options :io io))
         cut? (refused? #(dotimes [_ 3]
                           (let [pairs (vec (for [_ (range 2)] (let [x (random-block 700)] [((:put store) 85 x) x])))]
                             ((:commit store))
@@ -125,11 +125,13 @@
                    (catch :default _ false))}))
 
 (deftest power-loss-keeps-every-acknowledged-commit
-  (doseq [damage [:truncate :zero :keep] lose-names? [true false]]
+  (doseq [damage [:truncate :zero :keep] lose-names? [true false]
+          ;; One write for each commit; one for each block; and blocks too big to be held back.
+          [options steps] [[{} 12] [{:buffer-bytes 1000} 15] [{:buffer-bytes 100} 18]]]
     (loop [stop-at 0]
-      (let [{:keys [cut? intact? acked]} (with-dir #(crash! % {:stop-at stop-at :damage damage :lose-names? lose-names? :honest? true}))]
+      (let [{:keys [cut? intact? acked]} (with-dir #(crash! % {:stop-at stop-at :damage damage :lose-names? lose-names? :honest? true :options options}))]
         (is intact? (str "stop-at " stop-at " " damage " lose-names " lose-names? " acked " (count acked)))
-        (if cut? (recur (inc stop-at)) (is (= 18 stop-at)))))))
+        (if cut? (recur (inc stop-at)) (is (= steps stop-at)))))))
 
 (deftest power-loss-model-detects-a-store-that-skips-fsync
   (doseq [damage [:truncate :zero]]

@@ -31,11 +31,11 @@
                         {} found)]
     (into sources (map (fn [name] [name nil])) (remove found (keys saved)))))
 (defn random-source [n] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes n))))
-(def threads (js/parseInt (or js/process.env.AWAI_THREADS "8")))
+(def threads (js/parseInt (or js/process.env.AWAI_THREADS "4")))
 ;; A thread loads whatever this process was started from: nbb with the worker file, or the compiled file itself.
 (defn spawn [data]
   (let [nbb? (seq *command-line-args*)]
-    (wt/Worker. (aget js/process.argv 1) (if nbb? #js {:workerData data :argv #js ["-cp" "src" "src/awai/graph/worker.cljs"]} #js {:workerData data}))))
+    (wt/Worker. (aget js/process.argv 1) (if nbb? #js {:workerData data :argv #js ["-cp" "src" "src/awai/graph/worker.cljs"]} #js {:workerData data :execArgv #js []}))))
 (defn run [[stage dir kind x y]]
  (let [
       _ (fs/mkdirSync dir #js {:recursive true})
@@ -51,6 +51,10 @@
     "save-dir" (let [head (drive/head d) changes (changed d head kind)]
                  (when (seq changes) (drive/commit! d head changes 0))
                  (out {:stage "graph-save-dir" :changed (count changes)}))
+    ;; One file the caller knows has changed.
+    "save-file" (let [file (path/join kind x) stat (fs/statSync file)]
+                  (drive/commit! d (drive/head d) {x (lazy-source file (.-size stat) (js/Math.floor (.-mtimeMs stat)))} 0)
+                  (out {:stage "graph-save-file"}))
     "restore-dir" (let [head (drive/head d)]
                     (doseq [{name :path} (drive/files d head)]
                       (let [file (path/join kind name) _ (fs/mkdirSync (path/dirname file) #js {:recursive true}) fd (fs/openSync file "wx")]

@@ -14,7 +14,7 @@
      (def ^:private idle 0) (def ^:private requested 1) (def ^:private done 2) (def ^:private failed 3)
      (def ^:private seal-op 0) (def ^:private open-op 1)
      (def ^:private area (+ 262144 128))
-     (def ^:private depth 2) ; slots per thread, so a thread has its next job ready
+     (def ^:private depth 4) ; slots per thread, so a thread has its next job ready
      (def default-timeout-ms 60000) ; for one job
 
      (defn- views [data slot]
