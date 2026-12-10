@@ -1,11 +1,35 @@
 (ns graph
   "AWAI-4398: awai-graph-v1 speed. One JSON line. nbb -cp src:bench bench/graph.cljs <stage> <dir> ...
     seal <dir> file <source> | small <count> <bytes-each>      read <dir>      update <dir> <times>"
-  (:require [awai.graph.drive :as drive] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree]
-            ["node:fs" :as fs] ["node:crypto" :as crypto] ["node:os" :as os]
+  (:require [awai.graph.drive :as drive] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree] [awai.wnfs.model :as m]
+            ["node:fs" :as fs] ["node:path" :as path] ["node:crypto" :as crypto] ["node:os" :as os]
             [awai.graph.pool :as pool] [awai.graph.tags :as tags] ["node:worker_threads" :as wt]))
 (def now #(js/performance.now))
 (defn out [m] (println (js/JSON.stringify (clj->js (assoc m :load1 (first (os/loadavg)) :rssMiB (js/Math.round (/ (.-maxRSS (js/process.resourceUsage)) 1024)))))))
+;; A directory as files: path -> file name. Sizes and times come from stat, so unchanged files are not read.
+(defn walk [dir under]
+  (mapcat (fn [entry]
+            (let [file (path/join dir (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
+              (cond (.isDirectory entry) (walk file name) (.isFile entry) [[name file]])))
+          (fs/readdirSync dir #js {:withFileTypes true})))
+;; Opened only while it is read, and never more than one at a time.
+(defn lazy-source [file size mtime]
+  (let [opened (atom nil)]
+    {:size size :mtime mtime
+     :read-block (fn [i]
+                   (let [source (or @opened (reset! opened (tree/file-source file)))
+                         _ (when-not (= size (:size source)) (throw (js/Error. "file changed")))
+                         data ((:read-block source) i)]
+                     (when (= i (dec (js/Math.ceil (/ size m/max-plaintext-block)))) ((:close source)) (reset! opened nil))
+                     data))}))
+(defn changed [d head dir]
+  (let [found (into {} (walk dir ""))
+        saved (if head (into {} (map (juxt :path identity)) (drive/files d head)) {})
+        sources (reduce (fn [m [name file]]
+                          (let [stat (fs/statSync file) mtime (js/Math.floor (.-mtimeMs stat)) old (get saved name)]
+                            (if (and old (= mtime (:mtime old)) (= (.-size stat) (:size old))) m (assoc m name (lazy-source file (.-size stat) mtime)))))
+                        {} found)]
+    (into sources (map (fn [name] [name nil])) (remove found (keys saved)))))
 (defn random-source [n] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes n))))
 (def threads (js/parseInt (or js/process.env.AWAI_THREADS "8")))
 ;; A thread loads whatever this process was started from: nbb with the worker file, or the compiled file itself.
@@ -24,6 +48,15 @@
                              (into {} (for [i (range (js/parseInt x))] [(str "d" (mod i 100) "/f" i) (random-source (js/parseInt y))])))
                  t (now) head (drive/commit! d (drive/head d) changes 0) ms (- (now) t)]
              (out {:stage "graph-seal" :bytes (reduce + (map :size (vals changes))) :files (:files head) :ms ms}))
+    "save-dir" (let [head (drive/head d) changes (changed d head kind)]
+                 (when (seq changes) (drive/commit! d head changes 0))
+                 (out {:stage "graph-save-dir" :changed (count changes)}))
+    "restore-dir" (let [head (drive/head d)]
+                    (doseq [{name :path} (drive/files d head)]
+                      (let [file (path/join kind name) _ (fs/mkdirSync (path/dirname file) #js {:recursive true}) fd (fs/openSync file "wx")]
+                        (drive/read-file d head name (fn [part] (fs/writeSync fd part)))
+                        (fs/closeSync fd)))
+                    (out {:stage "graph-restore-dir" :files (:files head)}))
     ;; Tags every file of a saved drive: one of 1,000 rare tags, one of 10 common ones, and one that all have.
     "tag" (let [head (drive/head d) paths (vec (map :path (drive/files d head)))
                 ops (into [] (mapcat (fn [p i] [[p (str "rare" (mod i 1000)) true] [p (str "common" (mod i 10)) true] [p "all" true]]) paths (range)))

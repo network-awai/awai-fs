@@ -1,0 +1,10 @@
+{"stage":"graph-seal","bytes":1073741824,"files":1,"ms":2985.30275,"load1":13.61865234375,"rssMiB":949}
+{"stage":"graph-read","bytes":1073741824,"files":1,"ms":1133.487167,"openMs":47.408958,"sha256":"17aa1d6df8095e709b2c985efca7868149dd637313ed305b6dfa6a72517c069f","load1":11.93603515625,"rssMiB":986}
+{"stage":"graph-seal","bytes":1073741824,"files":1,"ms":1911.661125,"load1":12.10107421875,"rssMiB":1026}
+{"stage":"graph-read","bytes":1073741824,"files":1,"ms":1019.1258330000001,"openMs":41.41541699999999,"sha256":"17aa1d6df8095e709b2c985efca7868149dd637313ed305b6dfa6a72517c069f","load1":11.6123046875,"rssMiB":1009}
+{"stage":"graph-seal","bytes":1073741824,"files":1,"ms":1436.7490420000001,"load1":11.6123046875,"rssMiB":961}
+{"stage":"graph-read","bytes":1073741824,"files":1,"ms":1033.345333,"openMs":41.166833999999994,"sha256":"17aa1d6df8095e709b2c985efca7868149dd637313ed305b6dfa6a72517c069f","load1":11.32275390625,"rssMiB":1075}
+{"stage":"graph-seal","bytes":1073741824,"files":1,"ms":1371.0057909999998,"load1":11.32275390625,"rssMiB":1026}
+{"stage":"graph-read","bytes":1073741824,"files":1,"ms":1027.499334,"openMs":41.89433299999999,"sha256":"17aa1d6df8095e709b2c985efca7868149dd637313ed305b6dfa6a72517c069f","load1":11.32275390625,"rssMiB":1060}
+{"stage":"graph-seal","bytes":1073741824,"files":1,"ms":1371.918458,"load1":10.9765625,"rssMiB":965}
+{"stage":"graph-read","bytes":1073741824,"files":1,"ms":1031.726042,"openMs":42.34162499999999,"sha256":"17aa1d6df8095e709b2c985efca7868149dd637313ed305b6dfa6a72517c069f","load1":10.9765625,"rssMiB":998}
