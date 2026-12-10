@@ -16,6 +16,7 @@
 (defn with-profile [f]
   (with-redefs [pn/shard-name (timed "label" pn/shard-name) pn/revision-name (timed "label" pn/revision-name)
                 a/hash-prime (timed "label" a/hash-prime) a/accumulate (timed "label" a/accumulate)
+                a/accumulate-hash (timed "label" a/accumulate-hash)
                 a/random-element (timed "label" a/random-element)
                 h/seal-block (timed "crypto" h/seal-block) m/open-external (timed "crypto" m/open-external)
                 pn/wrap-content (timed "crypto" pn/wrap-content) pn/open-content (timed "crypto" pn/open-content)

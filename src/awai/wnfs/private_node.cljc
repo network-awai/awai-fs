@@ -34,13 +34,11 @@
                        :medium (bytes (.-medium r) 32) :small (bytes (.-small r) 32)
                        :mediumCounter (.-mediumCounter r) :smallCounter (.-smallCounter r)}))
      (defn revision-name [modulus name r]
-       (a/accumulate modulus name
-                     (:bytes (a/hash-prime h/provider ratchet/revision-context (ratchet/material r) 32))))
+       (a/accumulate-hash modulus name ratchet/revision-context (ratchet/material r)))
      (defn shard-name [modulus base key index]
        (when-not (and (integer? index) (<= 0 index 4294967295)) (m/reject :shard-index))
        (let [le (mapv #(mod (quot index %) 256) [1 256 65536 16777216 4294967296 1099511627776 281474976710656 72057594037927936])]
-         (a/accumulate modulus base
-                       (:bytes (a/hash-prime h/provider "wnfs/1.0/segment derivation for file block" (into key le) 32)))))
+         (a/accumulate-hash modulus base "wnfs/1.0/segment derivation for file block" (into key le))))
      (defn ref-object [parent-key ref]
        #js {:label (b/u8 (:label ref)) :contentCid (raw-link (:content-cid ref))
             :snapshotKey (b/u8 (:snapshot-key ref))
