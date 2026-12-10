@@ -21,7 +21,7 @@
        [store secret]
        (let [secret (b/u8 (m/sized secret 32))
              kind (fn [k] {:key (hmac secret (str prefix k)) :aad (js/Buffer.from (str prefix k))})]
-         {:store store :kinds (into {} (for [k ["chunk" "list" "node" "commit" "head"]] [k (kind k)]))
+         {:store store :kinds (into {} (for [k ["chunk" "list" "node" "commit" "tags" "head"]] [k (kind k)]))
           :nodes (atom {})}))
 
      (defn- encrypt [key nonce aad payload]
