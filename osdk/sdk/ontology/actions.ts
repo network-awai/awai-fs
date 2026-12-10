@@ -1,3 +1,9 @@
+export { advanceStage } from './actions/advanceStage.js';
+export { openBlocker } from './actions/openBlocker.js';
+export { recordBenchRun } from './actions/recordBenchRun.js';
+export { recordPerfMetric } from './actions/recordPerfMetric.js';
 export { registerCiphertextPack } from './actions/registerCiphertextPack.js';
+export { resolveBlocker } from './actions/resolveBlocker.js';
 export { sealCustodyEnvelope } from './actions/sealCustodyEnvelope.js';
 export { sealForestRoot } from './actions/sealForestRoot.js';
+export { setBottleneck } from './actions/setBottleneck.js';
