@@ -41,7 +41,7 @@ class Tool:
     def init(self): pass
     def update(self, src, changed): return self.save(src) # tools that can be told which file changed override this
 class Awai(Tool):
-    js = os.path.join(here, '..', '.agent-output', 'compiled', 'graph.js')
+    js = os.path.join(here, '..', '.agent-output', 'compiled', 'graph.cjs')
     def save(self, src): run(['node', '--no-warnings', self.js, 'save-dir', self.store, src])
     def restore(self, to): run(['node', '--no-warnings', self.js, 'restore-dir', self.store, to])
     def update(self, src, changed): run(['node', '--no-warnings', self.js, 'save-file', self.store, src, changed])

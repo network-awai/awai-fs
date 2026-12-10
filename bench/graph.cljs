@@ -7,15 +7,14 @@
 (def now #(js/performance.now))
 (defn out [m] (println (js/JSON.stringify (clj->js (assoc m :load1 (first (os/loadavg)) :rssMiB (js/Math.round (/ (.-maxRSS (js/process.resourceUsage)) 1024)))))))
 ;; A directory as files: path -> file name. Sizes and times come from stat, so unchanged files are not read.
-(defn walk [dir under]
-  (mapcat (fn [entry]
-            (let [file (path/join dir (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
-              (cond (.isDirectory entry) (walk file name) (.isFile entry) [[name file]])))
-          (fs/readdirSync dir #js {:withFileTypes true})))
+(defn walk [dir under visit]
+  (doseq [entry (fs/readdirSync dir #js {:withFileTypes true})]
+    (let [file (str dir "/" (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
+      (cond (.isDirectory entry) (walk file name visit) (.isFile entry) (visit name file)))))
 ;; Opened only while it is read, and never more than one at a time.
 (defn lazy-source [file size mtime]
   (let [opened (atom nil)]
-    {:size size :mtime mtime
+    {:size size :mtime mtime :file file
      :read-block (fn [i]
                    (let [source (or @opened (reset! opened (tree/file-source file)))
                          _ (when-not (= size (:size source)) (throw (js/Error. "file changed")))
@@ -23,13 +22,16 @@
                      (when (= i (dec (js/Math.ceil (/ size m/max-plaintext-block)))) ((:close source)) (reset! opened nil))
                      data))}))
 (defn changed [d head dir]
-  (let [found (into {} (walk dir ""))
-        saved (if head (into {} (map (juxt :path identity)) (drive/files d head)) {})
-        sources (reduce (fn [m [name file]]
-                          (let [stat (fs/statSync file) mtime (js/Math.floor (.-mtimeMs stat)) old (get saved name)]
-                            (if (and old (= mtime (:mtime old)) (= (.-size stat) (:size old))) m (assoc m name (lazy-source file (.-size stat) mtime)))))
-                        {} found)]
-    (into sources (map (fn [name] [name nil])) (remove found (keys saved)))))
+  (let [saved (js/Map.) changes (volatile! (transient {}))]
+    (when head (drive/each-file d head (fn [p size mtime] (.set saved p #js [size mtime]))))
+    (walk (path/resolve dir) ""
+          (fn [name file]
+            (let [stat (fs/statSync file) mtime (js/Math.floor (.-mtimeMs stat)) old (.get saved name)]
+              (when old (.delete saved name))
+              (when-not (and old (= mtime (aget old 1)) (= (.-size stat) (aget old 0)))
+                (vswap! changes assoc! name (lazy-source file (.-size stat) mtime))))))
+    (.forEach saved (fn [_ name] (vswap! changes assoc! name nil)))
+    (persistent! @changes)))
 (defn random-source [n] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes n))))
 (def threads (js/parseInt (or js/process.env.AWAI_THREADS "4")))
 ;; A thread loads whatever this process was started from: nbb with the worker file, or the compiled file itself.
@@ -48,7 +50,7 @@
                              (into {} (for [i (range (js/parseInt x))] [(str "d" (mod i 100) "/f" i) (random-source (js/parseInt y))])))
                  t (now) head (drive/commit! d (drive/head d) changes 0) ms (- (now) t)]
              (out {:stage "graph-seal" :bytes (reduce + (map :size (vals changes))) :files (:files head) :ms ms}))
-    "save-dir" (let [head (drive/head d) changes (changed d head kind)]
+    "save-dir" (let [head (drive/head d) _ (when-not head (drive/start-threads! d)) changes (changed d head kind)]
                  (when (seq changes) (drive/commit! d head changes 0))
                  (out {:stage "graph-save-dir" :changed (count changes)}))
     ;; One file the caller knows has changed.

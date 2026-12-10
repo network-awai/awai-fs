@@ -67,6 +67,33 @@
           (doseq [store [one two (batch/batch-store root)] cid [a b c s]]
             (is (some? ((:get-u8 store) cid)))))))))
 
+(deftest reopening-finds-every-block
+  ;; Opening reads many small blocks' headers at a time and steps over large blocks' data: mix them, around its 64 KiB.
+  (with-dir
+    (fn [root]
+      (let [store (batch/batch-store root)
+            ;; 63 bytes of data take 100 in the pack, so the 656th header starts 36 bytes before the 64 KiB end.
+            sizes (concat (repeat 700 63) (repeat 40 0) (repeat 60 4000) [16347 16348 16349] (repeat 30 100) [65460 65499 65500 65536 262144]
+                          (for [i (range 80)] (if (zero? (mod i 3)) (rand-int 100000) (rand-int 300))) [1])
+            blocks (mapv random-block sizes)
+            cids (mapv (fn [x codec] ((:put store) codec x)) blocks (cycle [85 113]))]
+        ((:commit store))
+        (let [again (batch/batch-store root)]
+          (is (= (count (set (map str cids))) (:committed ((:status again)))))
+          (doseq [[cid block] (map vector cids blocks)] (when-not (same? block ((:get-u8 again) cid)) (is false (str cid)))))))))
+
+(deftest only-admitted-cids-are-indexed
+  (doseq [offset [0 1 2 3]]
+    (with-dir
+      (fn [root]
+        (let [store (batch/batch-store root)]
+          ((:put store) 85 (random-block 50)) ((:commit store))
+          (let [file (path/join root (first (packs root))) bytes (fs/readFileSync file)
+                at (- (.-length bytes) 50 36)] ; the CID of the only block
+            (aset bytes (+ at offset) 19)
+            (fs/writeFileSync file bytes)
+            (is (= :unsupported-cid (code #(batch/batch-store root))))))))))
+
 (deftest damage-is-refused
   (letfn [(damaged [damage check]
             (with-dir

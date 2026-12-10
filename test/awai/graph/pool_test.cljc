@@ -64,6 +64,40 @@
             (is (= "new" (read-text many h3 "f40")))))
         (drive/close! many)))))
 
+(deftest threads-read-small-files
+  (with-dir
+    (fn [dir]
+      (let [block m/max-plaintext-block
+            data (into {} (map (fn [i n] [(str "f" i) (random n)]) (range) (concat [0 512 513 block (inc block)] (repeat 70 1000))))
+            file #(path/join dir (str "日本-" %))
+            _ (doseq [[p bytes] data] (fs/writeFileSync (file p) bytes))
+            never (fn [p] (fn [i] (if (<= 513 (.-length (get data p)) block) (m/reject :read-by-the-caller) ((:read-block (source (get data p))) i))))
+            sources (into {} (map (fn [[p bytes]] [p (assoc (source bytes) :file (file p) :read-block (never p))])) data)
+            one (open (path/join dir "one")) many (open-threaded (path/join dir "many"))
+            h1 (drive/commit! one nil (update-vals data source) 0) h2 (drive/commit! many nil sources 0)]
+        (is (same? (:ref h1) (:ref h2)) "same objects as when the caller reads")
+        (testing "a file that is not what the caller saw saves nothing"
+          (let [refused (fn [damage]
+                          (let [p "f20" name (file p)]
+                            (damage name)
+                            (let [result (code #(drive/commit! many h2 sources 0))]
+                              (fs/rmSync name #js {:recursive true :force true})
+                              (fs/writeFileSync name (get data p))
+                              result)))]
+            (is (= :source-changed (refused #(fs/appendFileSync % "x"))))
+            (is (= :source-changed (refused #(fs/truncateSync % 999))))
+            (is (= :source-unreadable (refused #(fs/unlinkSync %))))
+            (is (= :source-unreadable (refused #(do (fs/renameSync % (str % ".real")) (fs/symlinkSync (str % ".real") %)))))
+            (is (= :invalid-source-file (refused #(do (fs/unlinkSync %) (fs/mkdirSync %)))))
+            (is (= :file-source-bound (code #(drive/commit! many h2 (assoc-in sources ["f20" :file] (apply str (repeat 300000 "a"))) 0))))
+            (is (= 1 (:sequence (drive/head many))))))
+        (let [h3 (drive/commit! many h2 sources 0) seen (atom [])]
+          (is (same? (:root h1) (:root h3)))
+          (drive/each-file many h3 (fn [path size mtime mode] (swap! seen conj {:path path :size size :mtime mtime :mode mode})))
+          (is (= @seen (vec (drive/files many h3)))))
+        (drive/each-file many nil (fn [& _] (is false "an empty drive has no files")))
+        (drive/close! many)))))
+
 (deftest failures-do-not-break-the-next-job
   (with-dir
     (fn [dir]

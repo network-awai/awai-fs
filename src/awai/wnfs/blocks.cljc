@@ -54,10 +54,10 @@
      (when (> (m/blen bytes) 262144) (m/reject :oversized-block))
      (let [mh (.-multihash cid)
            hash (case (.-code mh)
-                  30 (vec (blake/blake3 (u8 bytes)))
-                  18 (vec (sha256-bytes bytes))
+                  30 (blake/blake3 (u8 bytes))
+                  18 (sha256-bytes bytes)
                   (m/reject :unsupported-multihash))]
-       (when-not (= hash (vec (.-digest mh))) (m/reject :cid-mismatch)))
+       (when-not (zero? (.compare js/Buffer hash (.-digest mh))) (m/reject :cid-mismatch)))
      bytes))
 
 #?(:cljs (defn encode-u8 [value] (cbor/encode value)))
