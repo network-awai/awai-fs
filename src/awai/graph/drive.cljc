@@ -7,6 +7,7 @@
             [awai.graph.object :as o]
             [awai.graph.tree :as t]
             [awai.graph.pool :as pool]
+            [awai.graph.tags :as tags]
             #?(:cljs ["node:crypto" :as crypto])
             #?(:cljs ["node:fs" :as fs])
             #?(:cljs ["node:path" :as path])))
@@ -49,14 +50,15 @@
      (defn- bytes-equal? [a b] (zero? (.compare js/Buffer a b)))
      (defn- load-commit [ctx ref]
        (let [value (o/decode (o/fetch ctx "commit" ref))]
-         (when-not (and (array? value) (= 6 (.-length value)) (= 1 (aget value 0))
+         (when-not (and (array? value) (= 7 (.-length value)) (= 1 (aget value 0))
                         (every? #(m/bounded-int? (aget value %)) [1 2 5]) (pos? (aget value 1)))
            (m/reject :invalid-commit))
-         (let [[_ sequence time root parent files] value]
+         (let [[_ sequence time root parent files log] value]
            (when root (o/admit-ref root))
            (when parent (o/admit-ref parent))
+           (when log (o/admit-ref log))
            (when-not (and (= (some? root) (pos? files)) (= (some? parent) (> sequence 1))) (m/reject :invalid-commit))
-           {:ref ref :sequence sequence :time time :root root :parent parent :files files})))
+           {:ref ref :sequence sequence :time time :root root :parent parent :files files :tags log})))
 
      ;; A drive is {:ctx :dir}; a head is a commit map, or nil for an empty drive.
      (defn- head-name [n] (str "head-" (.padStart (str n) 8 "0")))
@@ -124,8 +126,11 @@
 
      (defn commit!
        "Saves `changes` (path -> source, or nil to remove) on top of `base` (a head, or nil). Returns the new head once
-  it is durable. Refused with :head-conflict if another commit already followed `base`."
-       [{:keys [ctx dir] :as drive} base changes time]
+  it is durable. Refused with :head-conflict if another commit already followed `base`.
+  `:tags` is [[path tag add?] ...], applied in order, for files that exist after the changes. Removing a file removes
+  its tags."
+       ([drive base changes time] (commit! drive base changes time {}))
+       ([{:keys [ctx dir] :as drive} base changes time {tag-changes :tags}]
        (when-not (and (map? changes) (m/bounded-int? time)) (m/reject :invalid-changes))
        (doseq [[path {:keys [mtime mode] :or {mtime 0 mode 0} :as source}] changes]
          (t/admit-path path)
@@ -142,13 +147,20 @@
                                         #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420)
                                              (store-content! ctx source)])]))
                          changes)
-             root (t/edit ctx root edits)
+             root (if (seq edits) (t/edit ctx root edits) root)
              files (+ (or (:files base) 0) (- (count (filter second changes)) (count existing)))
-             ref (o/put! ctx "commit" (o/encode #js [1 sequence time root (or (:ref base) nil) files]))]
+             cleared (when (:tags base) (for [[path source] changes :when (nil? source)] [path nil false]))
+             tagged (mapv (fn [[path tag add?]]
+                            (when-not (if (contains? changes path) (get changes path) (t/lookup ctx root (t/admit-path path)))
+                              (m/reject :missing-path))
+                            [path (tags/admit-tag tag) (boolean add?)])
+                          tag-changes)
+             log (tags/append! ctx (:tags base) (concat cleared tagged))
+             ref (o/put! ctx "commit" (o/encode #js [1 sequence time root (or (:ref base) nil) files (or log nil)]))]
          (when-let [commit (:commit (:store ctx))] (commit))
-         (let [saved {:ref ref :sequence sequence :time time :root root :parent (:ref base) :files files}]
+         (let [saved {:ref ref :sequence sequence :time time :root root :parent (:ref base) :files files :tags log}]
            (save-head! drive saved)
-           saved)))
+           saved))))
 
      (defn parent [{:keys [ctx]} head] (when-let [ref (:parent head)] (load-commit ctx ref)))
 
@@ -195,6 +207,10 @@
                          true)))
              newest (head source)
              commits (take keep (take-while some? (iterate #(parent source %) newest)))]
+         (loop [log (:tags newest)]
+           (when log
+             (copy! "tags" log)
+             (recur (:parent (tags/load-entry ctx log)))))
          (doseq [{:keys [ref root]} commits]
            (copy! "commit" ref)
            (t/walk-nodes ctx root #(copy! "node" %)

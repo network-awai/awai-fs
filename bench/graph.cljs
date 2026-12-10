@@ -3,7 +3,7 @@
     seal <dir> file <source> | small <count> <bytes-each>      read <dir>      update <dir> <times>"
   (:require [awai.graph.drive :as drive] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree]
             ["node:fs" :as fs] ["node:crypto" :as crypto] ["node:os" :as os]
-            [awai.graph.pool :as pool] ["node:worker_threads" :as wt]))
+            [awai.graph.pool :as pool] [awai.graph.tags :as tags] ["node:worker_threads" :as wt]))
 (def now #(js/performance.now))
 (defn out [m] (println (js/JSON.stringify (clj->js (assoc m :load1 (first (os/loadavg)) :rssMiB (js/Math.round (/ (.-maxRSS (js/process.resourceUsage)) 1024)))))))
 (defn random-source [n] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes n))))
@@ -24,6 +24,23 @@
                              (into {} (for [i (range (js/parseInt x))] [(str "d" (mod i 100) "/f" i) (random-source (js/parseInt y))])))
                  t (now) head (drive/commit! d (drive/head d) changes 0) ms (- (now) t)]
              (out {:stage "graph-seal" :bytes (reduce + (map :size (vals changes))) :files (:files head) :ms ms}))
+    ;; Tags every file of a saved drive: one of 1,000 rare tags, one of 10 common ones, and one that all have.
+    "tag" (let [head (drive/head d) paths (vec (map :path (drive/files d head)))
+                ops (into [] (mapcat (fn [p i] [[p (str "rare" (mod i 1000)) true] [p (str "common" (mod i 10)) true] [p "all" true]]) paths (range)))
+                t (now)]
+            (drive/commit! d head {} 2 {:tags ops})
+            (out {:stage "graph-tag" :files (count paths) :operations (count ops) :ms (- (now) t)}))
+    "search" (let [head (drive/head d) t (now) idx (tags/open-index)
+                   _ (tags/sync-index! idx (:ctx d) (:tags head))
+                   rebuild-ms (- (now) t)
+                   queries {:rare #(hash-map :all [(str "rare" (rand-int 1000))])
+                            :common #(hash-map :all [(str "common" (rand-int 10)) "all"])
+                            :without #(hash-map :all ["all"] :none [(str "common" (rand-int 10))] :dir (str "d" (rand-int 100)))
+                            :empty (fn [] {:all [(str "common" (rand-int 5)) (str "common" (+ 5 (rand-int 5)))]})}]
+               (doseq [[kind query] queries]
+                 (let [times (sort (for [_ (range 200)] (let [q (query) t (now)] (tags/search idx q) (- (now) t))))]
+                   (out {:stage "graph-search" :kind kind :files (:files head) :n 200 :rebuildMs rebuild-ms
+                         :p50ms (nth times 100) :p95ms (nth times 190) :maxMs (last times)}))))
     "read" (let [t (now) head (drive/head d) hash (crypto/createHash "sha256") total (atom 0)]
              (doseq [f (drive/files d head)] (drive/read-file d head (:path f) (fn [part] (swap! total + (.-length part)) (.update hash part))))
              (out {:stage "graph-read" :bytes @total :files (:files head) :ms (- (now) t) :openMs open-ms :sha256 (.digest hash "hex")}))
