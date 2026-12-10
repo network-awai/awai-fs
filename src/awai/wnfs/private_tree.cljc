@@ -73,8 +73,7 @@
              (m/sized data size)
              (store-private! ctx header "wnfs/priv/file" #js {:content #js {:inline #js {:data (if (m/u8? data) (js/Array.from data) (clj->js data))}}}))
            (let [key (h/random-key)
-                 base (a/accumulate (:modulus ctx) (:name header)
-                                    (:bytes (a/hash-prime h/provider "wnfs/1.0/hiding segment derivation from content key" key 32)))
+                 base (a/accumulate-hash (:modulus ctx) (:name header) "wnfs/1.0/hiding segment derivation from content key" key)
                  block-count (int (js/Math.ceil (/ size m/max-plaintext-block)))]
              (doseq [i (range block-count)]
                (let [plain ((:read-block source) i)
