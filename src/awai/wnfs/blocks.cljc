@@ -9,7 +9,7 @@
             #?(:cljs ["node:path" :as path])
             #?(:cljs ["node:crypto" :as crypto])))
 
-#?(:cljs (defn u8 [v] (if (m/u8? v) v (js/Uint8Array.from (clj->js (m/octets v))))))
+#?(:cljs (defn u8 [v] (if (m/u8? v) v (js/Uint8Array.from (into-array (m/octets v))))))
 #?(:cljs
    (defn bytes= [a b]
      (and (= (m/blen a) (m/blen b))
@@ -60,12 +60,13 @@
        (when-not (= hash (vec (.-digest mh))) (m/reject :cid-mismatch)))
      bytes))
 
-#?(:cljs (defn encode [value] (vec (cbor/encode value))))
+#?(:cljs (defn encode-u8 [value] (cbor/encode value)))
+#?(:cljs (defn encode [value] (vec (encode-u8 value))))
 #?(:cljs
    (defn decode [bytes]
      (when (> (m/blen (m/octets bytes)) 262144) (m/reject :oversized-block))
      (let [decoded (cbor/decode (u8 bytes))]
-       (when-not (bytes= bytes (encode decoded)) (m/reject :noncanonical-dag-cbor))
+       (when-not (bytes= bytes (encode-u8 decoded)) (m/reject :noncanonical-dag-cbor))
        decoded)))
 
 ;; Synchronous bounded Otehon I/O. Root is an application-owned directory.

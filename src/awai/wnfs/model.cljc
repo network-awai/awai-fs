@@ -26,7 +26,10 @@
 (defn octets [value]
   (when-not (or (u8? value)
                 (and (vector? value)
-                     (every? #(and (integer? %) (<= 0 % 255)) value)))
+                     ;; A value survives conversion to a byte and back only if it is one. This runs in the platform
+                     ;; instead of calling a function per byte.
+                     #?(:cljs (= value (vec (js/Uint8Array.from (into-array value))))
+                        :default (every? #(and (integer? %) (<= 0 % 255)) value))))
     (reject :invalid-bytes))
   value)
 

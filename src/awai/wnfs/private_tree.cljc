@@ -61,7 +61,7 @@
                                          :metadata #js {:created (:time ctx) :modified (:time ctx)}} content)
              wrapper (js/Object.create nil)
              _ (aset wrapper kind body)
-             cid ((:put (:store ctx)) 85 (pn/wrap-content snapshot (b/encode wrapper)))]
+             cid ((:put (:store ctx)) 85 (pn/wrap-content snapshot (b/encode-u8 wrapper)))]
          (add-record! ctx name [header-cid cid])
          {:label (h/hash-label name) :temporal-key temporal :snapshot-key snapshot :content-cid cid}))
      (defn- store-file! [ctx parent-name source]

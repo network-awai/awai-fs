@@ -20,10 +20,14 @@
      (defn same-cid? [a b] (= (vec (.-bytes a)) (vec (.-bytes b))))
      (defn wrap-content [key data]
        (let [nonce (subvec (h/random-key) 0 24)]
-         (into nonce (m/seal-xchacha h/provider (m/sized key 32) nonce data))))
+         (let [sealed (m/seal-xchacha h/provider (m/sized key 32) nonce data)]
+           (if (m/u8? sealed)
+             (js/Uint8Array.from (js/Buffer.concat #js [(b/u8 nonce) sealed]))
+             (into nonce sealed)))))
      (defn open-content [key cipher]
-       (when-not (<= 40 (count cipher) 262144) (m/reject :ciphertext-bound))
-       (m/open-xchacha h/provider (m/sized key 32) (subvec cipher 0 24) (subvec cipher 24)))
+       (when-not (<= 40 (m/blen cipher) 262144) (m/reject :ciphertext-bound))
+       (let [part (fn [from to] (if (m/u8? cipher) (.subarray cipher from to) (subvec cipher from to)))]
+         (m/open-xchacha h/provider (m/sized key 32) (part 0 24) (part 24 (m/blen cipher)))))
      (defn ratchet-object [r]
        (ratchet/admit r)
        #js {:salt (b/u8 (:salt r)) :large (b/u8 (:large r))
@@ -70,11 +74,11 @@
        (if-let [f (:lookup loaded-forest)]
          (f label)
          (forest/lookup h/hash-label (:tree loaded-forest) label)))
-     (defn load-node [store loaded-forest ref]
+     (defn- load-node* [store loaded-forest ref]
        (let [group (lookup-hash loaded-forest (:label ref))
              cid (raw-link (:content-cid ref))]
          (when-not (some #(= % (vec (.-bytes cid))) (:cids group)) (m/reject :unreachable-node))
-         (let [value (b/decode (open-content (:snapshot-key ref) ((:get store) cid)))
+         (let [value (b/decode (open-content (:snapshot-key ref) ((or (:get-u8 store) (:get store)) cid)))
                variants (vec (js/Object.keys value))
                kind (first variants)]
            (when-not (and (= 1 (count variants)) (#{"wnfs/priv/file" "wnfs/priv/dir"} kind))
@@ -108,6 +112,21 @@
                          (m/reject :header-key-name-mismatch))
                        {:ratchet r :name name :inumber (bytes (.-inumber header) 32)}))]
                {:kind kind :body body :header header :ref ref})))))
+     (def ^:private max-cached-dirs 64)
+     (defn load-node
+       "Reads and checks one node. A forest from `wire/open-forest` remembers the directories it has checked, so that
+  each file in a directory does not decrypt and decode all of it again. The key is everything the checks depend on:
+  a different key, label or CID is a different entry. Callers must not change a returned `:body`."
+       [store loaded-forest ref]
+       (if-let [cache (:dir-cache loaded-forest)]
+         (let [k [(:label ref) (.toString (:content-cid ref)) (:snapshot-key ref) (:temporal-key ref)]]
+           (or (get @cache k)
+               (let [node (load-node* store loaded-forest ref)]
+                 (when (= "wnfs/priv/dir" (:kind node))
+                   (when (>= (count @cache) max-cached-dirs) (reset! cache {}))
+                   (swap! cache assoc k node))
+                 node)))
+         (load-node* store loaded-forest ref)))
      (defn resolve-node [store loaded-forest root-ref path]
        (when-not (and (vector? path) (<= (count path) 128)) (m/reject :path-bound))
        (doseq [name path] (admit-segment name))
