@@ -72,7 +72,8 @@
   (with-dir
     (fn [root]
       (let [store (batch/batch-store root)
-            sizes (concat (repeat 40 0) (repeat 60 4000) [16347 16348 16349] (repeat 30 100) [65460 65499 65500 65536 262144]
+            ;; 63 bytes of data take 100 in the pack, so the 656th header starts 36 bytes before the 64 KiB end.
+            sizes (concat (repeat 700 63) (repeat 40 0) (repeat 60 4000) [16347 16348 16349] (repeat 30 100) [65460 65499 65500 65536 262144]
                           (for [i (range 80)] (if (zero? (mod i 3)) (rand-int 100000) (rand-int 300))) [1])
             blocks (mapv random-block sizes)
             cids (mapv (fn [x codec] ((:put store) codec x)) blocks (cycle [85 113]))]
