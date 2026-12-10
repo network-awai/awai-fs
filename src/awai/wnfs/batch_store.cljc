@@ -114,18 +114,19 @@
               guarded (fn [f] (try (f) (catch :default e (reset! status :failed) (throw e))))
               drop-batch! (fn [{:keys [fd temp]}]
                             (fs/closeSync fd) (fs/unlinkSync temp) (reset! batch nil))
-              read-u8 (fn [cid]
-                        (admit!)
-                        (b/admit-cid cid)
-                        (let [k (.toString cid)
-                              pending (get-in @batch [:index k])]
-                          (if pending
-                            (b/verify-block cid (read-at (:fd @batch) (first pending) (second pending)))
-                            (let [[file at length] (or (get @index k)
-                                                       (do (refresh!) (get @index k)) ; another writer's pack
-                                                       (m/reject :missing-block))
-                                  fd (open-read file)]
-                              (try (b/verify-block cid (read-at fd at length)) (finally (fs/closeSync fd)))))))
+              read-raw (fn [cid]
+                         (admit!)
+                         (b/admit-cid cid)
+                         (let [k (.toString cid)
+                               pending (get-in @batch [:index k])]
+                           (if pending
+                             (read-at (:fd @batch) (first pending) (second pending))
+                             (let [[file at length] (or (get @index k)
+                                                        (do (refresh!) (get @index k)) ; another writer's pack
+                                                        (m/reject :missing-block))
+                                   fd (open-read file)]
+                               (try (read-at fd at length) (finally (fs/closeSync fd)))))))
+              read-u8 (fn [cid] (b/verify-block cid (read-raw cid)))
               publish! (fn [temp]
                          (loop [n (inc @last-pack)]
                            (let [target (path/join root (pack-name n))
@@ -152,29 +153,36 @@
                              (let [temp (path/join root (str ".pending-" (crypto/randomUUID)))
                                    fd (fs/openSync temp "wx+" 384)]
                                (reset! batch {:fd fd :temp temp :size (.-length header-bytes) :index {}})
-                               ((:write io) fd header-bytes)))]
+                               ((:write io) fd header-bytes)))
+              store-block! (fn [cid bytes]
+                             (let [k (.toString cid)]
+                               (if (or (get-in @batch [:index k]) (get @index k))
+                                 ;; As in disk-store, existing bytes must still verify.
+                                 (read-u8 cid)
+                                 (do
+                                   (guarded
+                                    (fn []
+                                      (when-not @batch (start-batch!))
+                                      (let [{:keys [fd size]} @batch
+                                            length (+ 36 (.-length bytes))
+                                            section (js/Buffer.concat #js [(b/u8 (car/encode-uvarint length)) (.-bytes cid) bytes])
+                                            end (+ size (.-length section))]
+                                        ((:write io) fd section)
+                                        (swap! batch #(-> % (assoc :size end)
+                                                          (assoc-in [:index k] [(- end (.-length bytes)) (.-length bytes)]))))))
+                                   (when (>= (:size @batch) batch-bytes) (commit!))))
+                               cid))]
           (refresh!)
           {:get (fn [cid] (vec (read-u8 cid)))
            :get-u8 read-u8
+           ;; Not checked against the CID: only for a caller that checks it, as `awai.graph.pool` does on its threads.
+           :get-unverified read-raw
            :put (fn [codec bytes]
                   (admit!)
-                  (let [bytes (b/u8 bytes) cid (b/cid-of codec bytes cid-hash) k (.toString cid)]
-                    (if (or (get-in @batch [:index k]) (get @index k))
-                      ;; As in disk-store, existing bytes must still verify.
-                      (read-u8 cid)
-                      (do
-                        (guarded
-                         (fn []
-                           (when-not @batch (start-batch!))
-                           (let [{:keys [fd size]} @batch
-                                 length (+ 36 (.-length bytes))
-                                 section (js/Buffer.concat #js [(b/u8 (car/encode-uvarint length)) (.-bytes cid) bytes])
-                                 end (+ size (.-length section))]
-                             ((:write io) fd section)
-                             (swap! batch #(-> % (assoc :size end)
-                                               (assoc-in [:index k] [(- end (.-length bytes)) (.-length bytes)]))))))
-                        (when (>= (:size @batch) batch-bytes) (commit!))))
-                    cid))
+                  (let [bytes (b/u8 bytes)] (store-block! (b/cid-of codec bytes cid-hash) bytes)))
+           ;; The CID is taken on trust: only for a caller that computed it from these bytes, as `awai.graph.pool` does
+           ;; on its threads. Reading the block still checks it.
+           :put-hashed (fn [cid bytes] (admit!) (store-block! (b/admit-cid cid) bytes))
            :commit commit!
            ;; {:committed blocks, :uncommitted blocks in this writer, :pending-files left by any writer}
            :status (fn [] {:status @status :committed (count @index) :uncommitted (count (:index @batch))

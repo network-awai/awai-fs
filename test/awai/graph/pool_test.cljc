@@ -1,0 +1,104 @@
+(ns awai.graph.pool-test
+  (:require [cljs.test :refer [deftest is testing]]
+            [awai.graph.drive :as drive]
+            [awai.graph.drive-test :refer [code with-dir open random read-bytes secret source text read-text]]
+            [awai.graph.object :as o]
+            [awai.graph.pool :as pool]
+            [awai.wnfs.batch-store :as batch]
+            [awai.wnfs.blocks :as b]
+            [awai.wnfs.model :as m]
+            ["node:fs" :as fs]
+            ["node:path" :as path]
+            ["node:worker_threads" :as wt]))
+
+(defn spawn [data]
+  (wt/Worker. "./node_modules/nbb/cli.js" #js {:workerData data :argv #js ["-cp" "src" "src/awai/graph/worker.cljs"]}))
+(defn open-threaded
+  ([dir] (open-threaded dir {}))
+  ([dir options]
+   (fs/mkdirSync dir #js {:recursive true})
+   (drive/open-drive (batch/batch-store (path/join dir "blocks")) dir secret (merge {:spawn spawn :threads 3} options))))
+(def size (+ 777 (* 70 m/max-plaintext-block))) ; over the threshold, not whole chunks
+(defn mixed
+  "Random data with compressible chunks in it."
+  []
+  (doto (random size) (.fill 5 (* 3 m/max-plaintext-block) (* 9 m/max-plaintext-block))))
+(defn same? [a b] (zero? (.compare js/Buffer a b)))
+
+(deftest threads-store-the-same-bytes
+  (with-dir
+    (fn [dir]
+      (let [data (mixed) one (open (path/join dir "one")) many (open-threaded (path/join dir "many"))
+            h1 (drive/commit! one nil {"big" (source data) "small" (text "x")} 0)
+            h2 (drive/commit! many nil {"big" (source data) "small" (text "x")} 0)]
+        (is (some? @(:pool (:ctx many))))
+        (is (same? (:ref h1) (:ref h2)) "same root, so the same objects")
+        (is (same? data (read-bytes many h2 "big")))
+        (is (same? data (read-bytes (open (path/join dir "many")) h2 "big")))
+        (testing "more work on the same threads, starting on any slot"
+          (reduce (fn [head i]
+                    (let [data (random (* (+ 64 i) m/max-plaintext-block)) head (drive/commit! many head {"big" (source data)} 0)]
+                      (is (same? data (read-bytes many head "big")))
+                      head))
+                  h2 (range 5)))
+        (drive/close! many)))))
+
+(deftest failures-do-not-break-the-next-job
+  (with-dir
+    (fn [dir]
+      (let [data (mixed) d (open-threaded dir) head (drive/commit! d nil {"big" (source data)} 0)]
+        (testing "a reader that stops half way"
+          (doseq [stop [0 1 5 70]]
+            (let [seen (atom -1)]
+              (is (= :stopped (code #(drive/read-file d head "big" (fn [_] (when (= stop (swap! seen inc)) (m/reject :stopped)))))))
+              (is (same? data (read-bytes d head "big"))))))
+        (testing "a source that fails half way saves nothing"
+          (let [good (source data)
+                bad (update good :read-block (fn [read] (fn [i] (if (= i 40) (m/reject :source-changed) (read i)))))]
+            (is (= :source-changed (code #(drive/commit! d head {"other" bad} 0))))
+            (is (= (:sequence head) (:sequence (drive/head d))))
+            (is (= ["big" "other"] (map :path (drive/files d (drive/commit! d head {"other" good} 0)))))))
+        (drive/close! d)
+        (is (= :closed-pool (code #(read-bytes d head "big"))))))))
+
+(deftest threads-refuse-damage
+  (with-dir
+    (fn [dir]
+      (let [d (open-threaded dir) head (drive/commit! d nil {"big" (source (mixed))} 0)
+            ctx (:ctx d) threads @(:pool ctx)
+            refs (vec (repeatedly 4 #(o/put-chunk! ctx (random 1000))))
+            fetch (fn [ctx refs] (code #(pool/fetch-chunks threads ctx refs identity)))
+            flip (fn [ref i] (let [x (js/Buffer.from ref)] (aset x i (bit-xor 1 (aget x i))) x))
+            answering (fn [f] (assoc-in ctx [:store :get-unverified] (fn [cid] (f ((:get-unverified (:store ctx)) cid)))))]
+        (is (nil? (fetch ctx refs)))
+        (is (= :authentication-failed (fetch ctx (update refs 2 flip 40))))
+        (is (= :missing-block (fetch ctx (update refs 2 flip 4))))
+        (is (= :cid-mismatch (fetch (answering #(doto % (aset 5 (bit-xor 1 (aget % 5))))) refs)))
+        (is (= :cid-mismatch (fetch (answering #(.subarray % 1)) refs)))
+        (is (= :cid-mismatch (fetch (answering (fn [_] (js/Buffer.alloc 0))) refs)))
+        (is (= :object-bound (fetch (answering (fn [_] (js/Buffer.alloc 300000))) refs)))
+        (is (= :authentication-failed (fetch ctx [(o/put! ctx "node" (random 50))])))
+        (is (= :unknown-chunk (fetch ctx [(o/put! ctx "chunk" (js/Buffer.from #js [9 9]))])))
+        (is (nil? (fetch ctx refs)) "and still works")
+        (drive/close! d)))))
+
+(deftest a-dead-thread-is-an-error-not-a-hang
+  (with-dir
+    (fn [dir]
+      (let [spawned (atom 0)
+            d (open-threaded dir {:timeout-ms 1500
+                                  :spawn (fn [data] (if (= 2 (swap! spawned inc)) (wt/Worker. "" #js {:eval true}) (spawn data)))})]
+        (is (= :worker-timeout (code #(drive/commit! d nil {"big" (source (mixed))} 0))))
+        (is (nil? (drive/head d)))
+        (is (= :closed-pool (code #(drive/commit! d nil {"big" (source (mixed))} 0))))
+        (drive/close! d)))))
+
+(deftest a-trusted-hash-is-checked-on-read
+  (with-dir
+    (fn [dir]
+      (let [store (batch/batch-store (path/join dir "blocks")) bytes (random 100) wrong (b/cid-of 85 (random 100))]
+        ((:put-hashed store) wrong bytes)
+        (is (= :cid-mismatch (code #((:get-u8 store) wrong))))
+        ((:commit store))
+        (is (= :cid-mismatch (code #((:get-u8 store) wrong))))
+        (is (= :cid-mismatch (code #((:put-hashed store) wrong bytes))) "existing bytes must verify")))))
