@@ -22,6 +22,11 @@ def quiet():
 def run(cmd, **more):
     return subprocess.run(cmd, env=dict(env, **more), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=LIMIT, check=True, text=True).stdout
 def size(d): return sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs)
+def warm(d):
+    """Reads the data, so that no tool pays for getting it off the disk."""
+    for b, _, fs in os.walk(d):
+        for f in fs:
+            with open(os.path.join(b, f), 'rb') as h: h.read()
 def make(name, files, length):
     root = os.path.join(work, 'data', name)
     if not os.path.isdir(root):
@@ -75,7 +80,7 @@ os.makedirs(work, exist_ok=True)
 data = {'one 256 MiB file': make('big', 1, 268435456), '10,000 files of 4 KiB': make('small', 10000, 4096)}
 for number in range(runs):
     for dataset, src in data.items():
-        for name in only:
+        for name in only[number % len(only):] + only[:number % len(only)]: # nobody always goes first
             for d in ['store', 'cache', 'restored', 'kopia.config', 'kopia-log', 'one']:
                 p = os.path.join(work, d); shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.path.exists(p) and os.remove(p)
             tool = make_tool[name](name); tool.src = src
@@ -92,6 +97,7 @@ for number in range(runs):
                 print(row, flush=True); return row['ms'] != 'unknown'
             try: tool.init()
             except subprocess.CalledProcessError as e: record({'tool': name, 'step': 'init', 'ms': 'unknown', 'why': ((e.stdout or '') + (e.stderr or ''))[-400:]}); continue
+            warm(src)
             row = step('save', lambda: tool.save(src)); row['storedBytes'] = size(tool.store) if os.path.isdir(tool.store) else 'unknown'
             if not record(row): continue
             row = step('restore', lambda: tool.restore(os.path.join(work, 'restored')))
