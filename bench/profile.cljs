@@ -7,7 +7,7 @@
     nbb -cp src:bench bench/profile.cljs read <disk> <store-dir> <state.json>
   Prints one JSON line. All data is synthetic; the accumulator setup is the public test corpus."
   (:require [profile-timer :refer [now self calls state charge! timed]] ; first: it patches node:fs
-            [awai.wnfs.blocks :as b] [awai.wnfs.wire :as wire] [awai.wnfs.private-tree :as tree]
+            [awai.wnfs.blocks :as b] [awai.wnfs.batch-store :as batch] [awai.wnfs.wire :as wire] [awai.wnfs.private-tree :as tree]
             [awai.wnfs.private-node :as pn] [awai.wnfs.model :as m] [awai.wnfs.otehon :as h]
             [awai.wnfs.accumulator :as a] [awai.wnfs.keywrap :as kw]
             ["multiformats/cid" :refer [CID]]
@@ -26,7 +26,7 @@
     (f)))
 
 (defn make-store [kind dir]
-  (case kind "disk" (b/disk-store dir)))
+  (case kind "disk" (b/disk-store dir) "batch" (batch/batch-store dir)))
 (defn finish! [store] (when-let [f (:commit store)] (f)) (when-let [f (:close store)] (f)))
 
 (defn report [stage extra load0 cpu0 t0]

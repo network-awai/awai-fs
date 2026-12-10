@@ -47,6 +47,10 @@ nonces; 12-byte nonces are refused.
   verifies each requested block, and refuses a different trusted root,
   duplicates, invalid extents and unknown hashes. This adapter does not use
   the existing SHA-256-only CARv2 index or alter it to reinterpret BLAKE3 IDs.
+- `batch-store/batch-store`: an alternative to `blocks/disk-store` with the same
+  block bytes and CIDs. It makes up to 64 MiB of blocks durable with 2 fsyncs
+  instead of 2 per block; nothing is durable until `:commit` returns.
+  `seal-tree` commits before it returns. `disk-store` stays the default.
 - Existing Kotoba hybrid owner envelope and sealed identity custody wrap the
   root capability **outside** WNFS bytes (`custody.cljc`). No new identity,
   unlock secret store or consent broker is introduced. The caller supplies
