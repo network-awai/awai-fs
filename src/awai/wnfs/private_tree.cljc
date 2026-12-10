@@ -108,6 +108,8 @@
              ctx {:store store :modulus (:modulus setup) :records (atom []) :time time}
              ref (store-dir! ctx (:generator setup) tree)
              root (wire/store-forest store (:modulus setup) (:generator setup) @(:records ctx))]
+         ;; A batching store is durable only after this; never return a root that could still be lost.
+         (when-let [commit (:commit store)] (commit))
          {:forest root :access ref}))
      (defn access-json [ref]
        #js {"wnfs/share/temporal" #js {:label (clj->js (:label ref))
