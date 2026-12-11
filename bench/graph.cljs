@@ -24,7 +24,7 @@
                              (into {} (for [i (range (js/parseInt x))] [(str "d" (mod i 100) "/f" i) (random-source (js/parseInt y))])))
                  t (now) head (drive/commit! d (drive/head d) changes 0) ms (- (now) t)]
              (out {:stage "graph-seal" :bytes (reduce + (map :size (vals changes))) :files (:files head) :ms ms}))
-    "save-dir" (let [head (drive/head d) _ (when-not head (drive/start-threads! d)) changes (saver/changed d head kind)]
+    "save-dir" (let [head (drive/head d) _ (when-not head (drive/start-threads! d)) changes (saver/changed d head kind identity)]
                  (when (seq changes) (drive/commit! d head changes 0))
                  (out {:stage "graph-save-dir" :changed (count changes)}))
     ;; One file the caller knows has changed.

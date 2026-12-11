@@ -40,8 +40,8 @@
          (let [file (str dir "/" (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
            (cond (.isDirectory entry) (walk file name visit) (.isFile entry) (visit name file)))))
      (defn changed
-       "What differs in `dir` from `head`, as `drive/commit!` takes it."
-       [d head dir]
+       "What differs in `dir` from `head`, as `drive/commit!` takes it. (add! source) may replace each source."
+       [d head dir add!]
        (let [saved (js/Map.) changes (volatile! (transient {}))]
          (when head (drive/each-file d head (fn [p size mtime] (.set saved p #js [size mtime]))))
          (walk (path/resolve dir) ""
@@ -49,7 +49,7 @@
                  (let [stat (fs/lstatSync file) old (.get saved name)]
                    (when old (.delete saved name))
                    (when-not (and old (= (js/Math.floor (.-mtimeMs stat)) (aget old 1)) (= (.-size stat) (aget old 0)))
-                     (vswap! changes assoc! name (source-of file stat))))))
+                     (vswap! changes assoc! name (add! (source-of file stat)))))))
          (.forEach saved (fn [_ name] (vswap! changes assoc! name nil)))
          (persistent! @changes)))
      (defn one-file
@@ -66,7 +66,12 @@
          (when-not (or (= op "save") (and (= op "save-file") (string? name))) (m/reject :invalid-request))
          (loop [left attempts]
            (let [head (drive/head d {:min-sequence min-sequence})
-                 changes (if (= op "save") (changed d head dir) (one-file dir (t/admit-path name)))
+                 sealer (drive/sealer d)
+                 changes (try
+                           (if (= op "save")
+                             (let [found (changed d head dir (:add! sealer))] ((:finish! sealer)) found)
+                             (one-file dir (t/admit-path name)))
+                           (finally ((:close! sealer))))
                  saved (if (empty? changes)
                          (or head {:sequence 0})
                          (try (drive/commit! d head changes (js/Date.now))

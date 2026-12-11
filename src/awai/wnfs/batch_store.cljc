@@ -107,6 +107,13 @@
                    (recur (+ at width length) from window (< length 16384) index)))))
            (finally (fs/closeSync fd)))))
 
+     (defn- uvarint!
+       "Writes `n` to `buffer` as unsigned LEB128. Returns how many bytes that took."
+       [buffer n]
+       (loop [i 0 n n]
+         (if (< n 128)
+           (do (aset buffer i n) (inc i))
+           (do (aset buffer i (bit-or 128 (bit-and n 127))) (recur (inc i) (unsigned-bit-shift-right n 7))))))
      (defn batch-store
        "Options: :cid-hash (as `blocks/disk-store`), :batch-bytes (default 64 MiB), :buffer-bytes (default 4 MiB), :io (tests)."
        ([root] (batch-store root {}))
@@ -121,6 +128,9 @@
               batch (atom nil)      ; {:fd :temp :size :index}, the index a JS Map of CID key -> #js [offset length]
               status (atom :open)
               buffer (js/Buffer.allocUnsafe buffer-bytes)
+              raw-cid (js/Buffer.alloc 36) ; the CID of a raw block, once its hash is in place
+              _ (.set raw-cid #js [1 85 18 32])
+              varint (js/Buffer.alloc 8)
               buffered (atom 0)     ; bytes of the batch that are in `buffer`, not yet in its file
               refresh! (fn []
                          (let [numbers (sort (keep pack-number (fs/readdirSync root)))]
@@ -218,6 +228,32 @@
            ;; The CID is taken on trust: only for a caller that computed it from these bytes, as `awai.graph.pool` does
            ;; on its threads. Reading the block still checks it.
            :put-hashed (fn [cid bytes] (admit!) (store-block! (b/admit-cid cid) bytes))
+           ;; As `:put-hashed`, for a raw block and its SHA-256 hash; (cid) makes its CID, and is only called if the block
+           ;; is here already. Making a CID and several small lists per block was much of the cost of many small files.
+           :put-raw-hashed (fn [^js hash ^js bytes cid]
+                             (admit!)
+                             (.set raw-cid hash 4)
+                             (let [k (.toString raw-cid "latin1") length (.-length bytes)]
+                               (if (or (some-> @batch :index (.has k)) (.has index k))
+                                 (read-u8 (cid))
+                                 (do
+                                   (guarded
+                                    (fn []
+                                      (when-not @batch (start-batch!))
+                                      (let [prefix (uvarint! varint (+ 36 length)) section (+ prefix 36 length)]
+                                        (if (> section buffer-bytes)
+                                          (append! [(.subarray varint 0 prefix) raw-cid bytes])
+                                          (do (when (> (+ @buffered section) buffer-bytes) (flush!))
+                                              (let [at @buffered]
+                                                (.copy varint buffer at 0 prefix)
+                                                (.copy raw-cid buffer (+ at prefix))
+                                                (.set buffer bytes (+ at prefix 36))
+                                                (reset! buffered (+ at section)))))
+                                        (let [current @batch end (+ (:size current) section)]
+                                          (swap! batch assoc :size end)
+                                          (.set (:index current) k #js [(- end length) length])))))
+                                   (when (>= (:size @batch) batch-bytes) (commit!)))))
+                             nil)
            :commit commit!
            ;; {:committed blocks, :uncommitted blocks in this writer, :pending-files left by any writer}
            :status (fn [] {:status @status :committed (.-size index)

@@ -46,14 +46,16 @@
        (doseq [{:keys [size read-block]} sources]
          (when-not (and (m/bounded-int? size) (fn? read-block) (<= size (* 2000 list-refs m/max-plaintext-block)))
            (m/reject :file-source-bound)))
-       (let [refs (put-all-chunks! ctx sources)]
+       (let [sealed-ref (fn [{[refs i] :sealed}] (nth (or @refs (m/reject :unfinished-sealer)) i))
+             refs (put-all-chunks! ctx (remove :sealed sources))]
          (loop [left (seq sources) at 0 done []]
            (if-not left
              done
-             (let [source (first left) size (:size source) n (chunk-count size) mine (subvec refs at (+ at n))]
+             (let [source (first left) size (:size source) n (if (:sealed source) 0 (chunk-count size)) mine (subvec refs at (+ at n))]
                (recur (next left) (+ at n)
                       (conj done
                             (cond
+                              (:sealed source) #js [0 #js [(sealed-ref source)]]
                               (zero? size) (js/Uint8Array. 0)
                               (zero? n) (js/Uint8Array.from (read-chunk source 0))
                               (<= n 8) #js [0 (into-array mine)]
@@ -100,6 +102,30 @@
        "Starts the drive's threads now, if it has any, for a caller that knows a large save is coming."
        [{:keys [ctx]}]
        (some-> (:pool ctx) deref) nil)
+     (defn sealer
+       "Stores small files' contents on the drive's threads while the caller is still finding more. (add! source) gives the
+  source to pass to `commit!` instead; (finish!) comes before that, and (close!) must end it. A caller that never
+  commits leaves only unreferenced objects."
+       [{:keys [ctx]}]
+       (let [waiting (volatile! []) pool-sealer (volatile! nil) count* (volatile! 0) refs (volatile! nil)
+             put! (fn [source] ((:put! @pool-sealer) (select-keys source [:file :size])))]
+         {:add! (fn [{:keys [file size] :as source}]
+                  (if-not (and (:pool ctx) file (< max-inline size (inc m/max-plaintext-block)))
+                    source
+                    (let [i @count*]
+                      (vswap! count* inc)
+                      (if @pool-sealer (put! source) (vswap! waiting conj source))
+                      (when (and (nil? @pool-sealer) (= pool-chunks (count @waiting)))
+                        (vreset! pool-sealer (pool/sealer @(:pool ctx) ctx))
+                        (doseq [source @waiting] (put! source)))
+                      (assoc source :sealed [refs i]))))
+          ;; Too few for threads: one by one, here.
+          :finish! (fn []
+                     (if-let [{:keys [finish! close!]} @pool-sealer]
+                       (do (vreset! refs (finish!)) (close!))
+                       (vreset! refs (mapv #(o/put-chunk! ctx (read-chunk % 0)) @waiting)))
+                     nil)
+          :close! (fn [] (some-> @pool-sealer :close! (apply [])) nil)}))
      (defn close!
        "Ends the drive's threads. Does not close the block store."
        [{:keys [ctx]}]
@@ -138,13 +164,25 @@
 
      (defn- ancestors-of [path]
        (let [parts (str/split path #"/" -1)] (map #(str/join "/" (take % parts)) (range 1 (count parts)))))
+     (defn- directories-of
+       "As `ancestors-of` for many paths, but quickly: a JS Set."
+       [paths]
+       (let [dirs (js/Set.)]
+         (doseq [path paths]
+           (loop [i (.lastIndexOf path "/")]
+             (when (pos? i)
+               (let [dir (.substring path 0 i)]
+                 (when-not (.has dirs dir) ; its own ancestors are in already
+                   (.add dirs dir)
+                   (recur (.lastIndexOf dir "/")))))))
+         dirs))
      (defn- refuse-conflicts!
        "No path may be both a file and a directory."
        [ctx root edits]
        (let [added (keys (filter second edits))
              file? (fn [path] (if (contains? edits path) (some? (get edits path)) (some? (t/lookup ctx root path))))
-             dirs (into #{} (mapcat ancestors-of) added)]
-         (when (some file? dirs) (m/reject :path-conflict))
+             dirs (directories-of added)]
+         (.forEach dirs #(when (file? %) (m/reject :path-conflict)))
          (when root
            (doseq [path added :when (not (t/lookup ctx root path))]
              (let [under (str path "/")]
