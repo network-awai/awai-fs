@@ -95,6 +95,18 @@ for size in range(600, 16000, 400):
     os.remove(SRC + '/b'); put('a', b'other'); save(left, 2); p, t = restored(left)
     check('an unfinished save is not taken for a finished one', p.returncode == 0 and t == tree(SRC), size, p.stderr); put('a', b'small')
 
+# Two histories of one disk that take up the same room: what is left of one is not taken for the other's.
+for f in os.listdir(SRC): os.remove(SRC + '/' + f)
+one, two = W + '/one', W + '/two'
+put('a', b'first'); format_(one, 1); save(one, 1); shutil.copy(one, two)
+put('a', r.randbytes(5000)); save(one, 2); put('a', r.randbytes(5000)); save(one, 3)
+put('a', r.randbytes(5000)); save(two, 2); mine = tree(SRC)
+a, b = open(one, 'rb').read(), open(two, 'rb').read()
+end = max(o for o in range(32768, len(b) - 4096, 4096) if b[o:o + 8] == b'AWAIREC1') + 4096
+check('the histories meet', a[end:end + 8] == b'AWAIREC1' and struct.unpack_from('<q', a, end + 24)[0] == end)
+open(two, 'wb').write(b[:end] + a[end:-4096] + b[-4096:]); p, t = restored(two)
+check('another history is not taken for this one', p.returncode == 0 and t == mine, p.stderr)
+
 # Damage.
 used = max((where + len(d) for op, where, d, _ in ops if op == 1)); ends = [0, 4096, 8192, len(whole) - 4096]
 heads = [at for at in range(32768, used, 4096) if whole[at:at + 8] == b'AWAIREC1']
@@ -113,6 +125,8 @@ for _ in range(100):
     image = bytearray(whole); o = r.choice([r.randrange(8, used // 4096) * 4096, r.choice(heads)]); image[o:o + 4096] = r.choice([bytes(4096), r.randbytes(4096)]); damaged(image, 'one unit')
 for h in heads:
     image = bytearray(whole); image[h:h + 4096] = bytes(4096); check('a lost record is noticed', damaged(image, 'a record').returncode != 0, h)
+for h in heads:
+    for o in (8, 200, 230): image = bytearray(whole); image[h + o] ^= 1; check('a changed record is noticed', run('verify', STATE, KEY).returncode != 0 if open(STATE, 'wb').write(image) else False, h, o)
 image = bytearray(whole); image[0:4096] = bytes(4096); check('the second label serves', damaged(image, 'a label').returncode == 0)
 image[-4096:] = bytes(4096); check('no label', damaged(image, 'both labels').returncode == 1)
 for size in (0, 1, 4096, 1 << 20, used, len(whole) - 1): open(STATE, 'wb').write(whole[:size]); p, t = restored(STATE); check('cut short', p.returncode == 1, size)
