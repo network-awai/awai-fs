@@ -22,7 +22,7 @@ def quiet():
     while os.getloadavg()[0] >= float(os.environ.get('QUIET_LOAD', 8)): time.sleep(5)
 os.makedirs(work, exist_ok=True)
 for number in range(runs):
-    for label, src in (('one 256 MiB file', make('big', 1, 268435456)), ('10,000 files of 4 KiB', make('small', 10000, 4096))):
+    for label, src in ([] if os.environ.get('SMALL_ONLY') else [('one 256 MiB file', make('big', 1, 268435456))]) + [('10,000 files of 4 KiB', make('small', 10000, 4096))]:
         for d in ('store', 'cache', 'kopia-log'): shutil.rmtree(os.path.join(work, d), ignore_errors=True)
         os.makedirs(work + '/store')
         subprocess.run([*base, 'repository', 'create', 'filesystem', '--path', work + '/store'], env=env, check=True, capture_output=True)
