@@ -1,0 +1,70 @@
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.6, "ms": 512}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.6, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.6, "ms": 110}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.9, "ms": 271, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.3, "ms": 922}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.3, "ms": 74, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.3, "ms": 90}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.7, "ms": 305, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.7, "ms": 842}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.7, "ms": 62, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.7, "ms": 87}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.7, "ms": 354}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.7, "ms": 117}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.7, "ms": 129}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.3, "ms": 325}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.3, "ms": 99}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.3, "ms": 101}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.8, "ms": 276, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.8, "ms": 853}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.8, "ms": 63, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.8, "ms": 80}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.3, "ms": 284, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.3, "ms": 919}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.3, "ms": 69, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.3, "ms": 90}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.6, "ms": 459}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.6, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.6, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.0, "ms": 332}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.4, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.4, "ms": 106}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.6, "ms": 261, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.6, "ms": 833}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.6, "ms": 76, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.6, "ms": 134}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.4, "ms": 288, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.4, "ms": 947}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.6, "ms": 61, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.6, "ms": 81}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.7, "ms": 362}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.7, "ms": 92}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.7, "ms": 104}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.4, "ms": 397}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.4, "ms": 101}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.4, "ms": 121}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.4, "ms": 585, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 11.4, "ms": 960}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.7, "ms": 89, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.7, "ms": 93}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.5, "ms": 372, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.5, "ms": 1128}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.5, "ms": 75, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.5, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.7, "ms": 321}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.7, "ms": 91}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.7, "ms": 95}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.5, "ms": 310}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.5, "ms": 91}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.5, "ms": 100}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 7.9, "ms": 286, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 7.9, "ms": 1025}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 7.5, "ms": 67, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 7.5, "ms": 83}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save", "load1": 7.5, "ms": 275, "storedBytes": 42487019}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 7.5, "ms": 868}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.0, "ms": 60, "addedBytes": 0}
+{"run": 1, "tool": "awai-native", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.0, "ms": 79}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 8.1, "ms": 318}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 8.1, "ms": 108}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 8.1, "ms": 102}

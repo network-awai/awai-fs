@@ -6,7 +6,7 @@
 TOOLS holds restic, kopia and wnfsbench; `ipfs` and `clojure` come from PATH, and awai is bench/compile.sh's output.
 Each step is one process, timed from start to exit, except cryptomator (its JVM start is left out) and awai-resident
 (saves go to a process that is already running). A step waits for
-the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. Every restore is compared with
+the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. SMALL_ONLY=1 leaves out the 256 MiB file. Every restore is compared with
 the original, byte for byte. Failures and timeouts are recorded as such, never as 0.
 Kubo does not encrypt. The rs-wnfs and cryptomator programs here never ask for a flush to disk; the others do what they do by default.
 """
@@ -68,6 +68,10 @@ class Native(Tool):
         with open(work + '/native-key', 'wb') as f: f.write(os.urandom(32))
     def save(self, src): self.n('save-dir', src, '0')
     def restore(self, to): self.n('restore', to)
+    def update(self, src, changed):
+        path = os.path.join(src, changed)
+        with open(work + '/native-ops', 'wb') as f: f.write(b'\0'.join([b'A' + changed.encode(), path.encode(), b'%d' % (os.stat(path).st_mtime_ns // 1000000), b'420', b'']))
+        self.n('save', work + '/native-ops', '0')
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -100,7 +104,8 @@ class Cryptomator(Tool):
 make_tool = {'awai': Awai, 'awai-resident': Resident, 'awai-native': Native, 'restic': Restic, 'kopia': Kopia, 'kubo': Kubo, 'rs-wnfs': Wnfs, 'cryptomator': Cryptomator}
 
 os.makedirs(work, exist_ok=True)
-data = {'one 256 MiB file': make('big', 1, 268435456), '10,000 files of 4 KiB': make('small', 10000, 4096)}
+data = {} if os.environ.get('SMALL_ONLY') else {'one 256 MiB file': make('big', 1, 268435456)}
+data['10,000 files of 4 KiB'] = make('small', 10000, 4096)
 for number in range(runs):
     for dataset, src in data.items():
         for name in only[number % len(only):] + only[:number % len(only)]: # nobody always goes first
@@ -132,7 +137,7 @@ for number in range(runs):
             if dataset.startswith('10,000'):
                 changed = 'd7/f507'
                 with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
-                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'awai-resident', 'cryptomator', 'rs-wnfs') else None
+                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'awai-resident', 'awai-native', 'cryptomator', 'rs-wnfs') else None
                 if name not in ('cryptomator', 'rs-wnfs'):
                     with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
                     record(step('find and save one changed file', lambda: tool.save(src)))

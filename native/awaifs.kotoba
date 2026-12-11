@@ -47,7 +47,7 @@
 (def V-RFD 2272) (def V-RFILE 2280) (def V-UNITS 2288) (def V-JOBS 2296) (def V-MODE 2304) (def V-DATA 2312) (def V-PACKED 2320)
 (def V-SFD 2328) (def V-SADD 2336) (def V-OUTFD 2344) (def V-SHA 2352) (def V-LEFT 2360) (def V-PLAIN 2368) (def V-PENDFROM 2376)
 (def V-ZBIT 2384) (def V-ZT 2392) (def V-ZPOS 2400) (def V-R0 2408) (def V-R1 2416) (def V-R2 2424) (def V-OUTDIR 2432) (def V-SEEN 2440)
-(def V-SIGN 2448) (def V-ZLIT 2456) (def V-ZHT 2464) (def V-ZAL 2472) (def V-ZOUT 2480) (def V-SORT 2488) (def V-EDITS 2496) (def V-ROOT 2504)
+(def V-SIGN 2448) (def V-ZLIT 2456) (def V-ZHT 2464) (def V-ZAL 2472) (def V-ZOUT 2480) (def V-SORT 2488) (def V-EDITS 2496) (def V-ROOT 2504) (def V-FROM 1712) (def V-CUT 1720) (def V-CHANGES 1728) (def V-NEXT 1736) (def V-TAKEN 1744) (def V-BASE 1752)
 
 (defn- text-at [h :i64 p :i64 s :string] :i64
   (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
@@ -206,17 +206,17 @@
                     (need h (same? h p (+ (g h V-KEYS) 640) 18) "pack-header")
                     (loop [at 18]
                       (if (= at size) 0
-                        (let [left (- size at) b0 (lb h (+ p at))
-                              b1 (if (and (>= b0 128) (> left 1)) (lb h (+ p at 1)) 0)
-                              b2 (if (and (>= b1 128) (> left 2)) (lb h (+ p at 2)) 0)
+                        (let [left (- size at) three (ld h (+ p at)) b0 (bit-and three 255)
+                              b1 (if (and (>= b0 128) (> left 1)) (bit-and 255 (shr three 8)) 0)
+                              b2 (if (and (>= b1 128) (> left 2)) (bit-and 255 (shr three 16)) 0)
                               width (cond (< b0 128) 1 (< b1 128) 2 :else 3)
                               n2 (+ (bit-and b0 127) (* 128 (bit-and b1 127)) (* 16384 b2))
                               body (+ p at width)]
                           (do (need h (and (and (>= n2 36) (<= n2 262180)) (and (< b2 128) (or (= width 1) (not= 0 (if (= width 2) b1 b2))))) "pack-varint")
                               (need h (<= (+ width n2) left) "truncated-pack")
-                              (need h (and (and (= 1 (lb h body)) (or (= 85 (lb h (+ body 1))) (= 113 (lb h (+ body 1)))))
-                                           (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3))))) "unsupported-cid")
-                              (when (and (= 85 (lb h (+ body 1))) (= 18 (lb h (+ body 2))))
+                              (need h (or (= 538072321 (l32 h body)) (and (and (= 1 (lb h body)) (or (= 85 (lb h (+ body 1))) (= 113 (lb h (+ body 1)))))
+                                           (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3)))))) "unsupported-cid")
+                              (when (= 538072321 (l32 h body)) ; CIDv1, raw, SHA-256
                                 (remember h (+ body 4) n (+ at width 36) (- n2 36)))
                               (recur (+ at width n2))))))
                     (c2 h F-MUNMAP p size) (c1 h F-CLOSE fd) (c1 h F-FREE path))))))))
@@ -832,17 +832,20 @@
                   (recur (+ i 1) start (if (= c 46) (+ dots 1) dots)))))))))
 ;; Order of UTF-16 units: that of the bytes, except that U+E000-U+FFFF comes after everything beyond it.
 (defn- rank [b :i64] :i64 (if (< b 238) b (if (< b 240) (+ b 16) b)))
-(defn- compare-text [h :i64 a :i64 n :i64 b :i64 m :i64] :i64
-  (loop [i 0]
-    (cond (and (= i n) (= i m)) 0 (= i n) -1 (= i m) 1
-          (and (<= (+ i 8) (least n m)) (= (ld h (+ a i)) (ld h (+ b i)))) (recur (+ i 8))
-          :else (let [x (lb h (+ a i)) y (lb h (+ b i))] (if (= x y) (recur (+ i 1)) (- (rank x) (rank y)))))))
+(defn- compare-text [h :i64 a :i64 n :i64 b :i64 m :i64] :i64 ; both are followed by 8 bytes that may be read
+  (let [short (least n m)]
+    (loop [i 0]
+      (if (>= i short) (- n m)
+        (let [t (bit-xor (ld h (+ a i)) (ld h (+ b i)))]
+          (if (= t 0) (recur (+ i 8))
+            (let [k (loop [k i t t] (if (= 0 (bit-and t 255)) (recur (+ k 1) (shr t 8)) k))] ; the first byte that differs
+              (if (>= k short) (- n m) (- (rank (lb h (+ a k))) (rank (lb h (+ b k))))))))))))
 
 ;; ---- tree -----------------------------------------------------------------------------------------------------
-;; An item is an entry or a child: {path, length, encoded, length, child's ref}. An edit that removes has no encoding.
+;; An item is an entry or a child: {path, length, encoded, length, child's ref}; an entry as read has its size and time next. An edit that removes has no encoding.
 ;; A node is {leaf, list of items}. A range bound is an item, or 0.
 (defn- new-item [h :i64 path :i64 n :i64 enc :i64 m :i64 ref :i64] :i64
-  (let [x (alloc h 40)] (do (st h x path) (st h (+ x 8) n) (st h (+ x 16) enc) (st h (+ x 24) m) (st h (+ x 32) ref) x)))
+  (let [x (alloc h 56)] (do (st h x path) (st h (+ x 8) n) (st h (+ x 16) enc) (st h (+ x 24) m) (st h (+ x 32) ref) x)))
 (defn- before [h :i64 a :i64 b :i64] :i64 (compare-text h (ld h a) (ld h (+ a 8)) (ld h b) (ld h (+ b 8))))
 (defn- dec-refs [h :i64 most :i64] :i64
   (let [n (dec-head h 4)]
@@ -851,15 +854,15 @@
   (let [start (g h V-CPOS)
         _ (need h (= (dec-head h 4) (if leaf? 5 2)) "invalid-node")
         n (dec-head h 3) path (dec-skip h n) _ (admit-path h path n)
-        ref (if leaf? 0 (dec-ref h))]
+        ref (if leaf? 0 (dec-ref h)) size (if leaf? (dec-head h 0) 0) mtime (if leaf? (dec-head h 0) 0)]
     (do (when leaf?
-          (let [size (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0) kind (shr (lb h (g h V-CPOS)) 5)]
+          (let [_ (dec-head h 0) kind (shr (lb h (g h V-CPOS)) 5)]
             (if (= kind 2) (let [m (dec-head h 2)] (do (need h (= m size) "invalid-entry") (dec-skip h m) 0))
               (do (need h (and (= 2 (dec-head h 4)) (> size 0)) "invalid-entry")
                   (let [k (dec-head h 0)]
                     (if (= k 0) (need h (= (dec-refs h 8) (quot (+ size (- CHUNK 1)) CHUNK)) "invalid-entry")
                       (do (need h (= k 1) "invalid-entry") (dec-refs h 2000) 0)))))))
-        (new-item h path n start (- (g h V-CPOS) start) ref))))
+        (let [x (new-item h path n start (- (g h V-CPOS) start) ref)] (do (st h (+ x 40) size) (st h (+ x 48) mtime) x)))))
 (def NODE-SLOTS 1048576)
 (defn- node-slot [h :i64 ref :i64] :i64
   (loop [i (bit-and (ld h ref) (- NODE-SLOTS 1))]
@@ -985,7 +988,7 @@
 (defn- read-source [h :i64 source :i64 index :i64 n :i64 to :i64] :i64
   (do (when (not= source (g h V-SADD))
         (do (when (> (g h V-SFD) 0) (c1 h F-CLOSE (g h V-SFD)))
-            (g! h V-SFD (open-read h (ld h source))) (g! h V-SADD source)))
+            (g! h V-SFD (open-read h (+ (ld h source) (g h V-CUT)))) (g! h V-SADD source)))
       (c2 h F-FSTAT (g h V-SFD) (g h V-STAT))
       ;; Opened by name, perhaps more than once: it must still be the file that was found.
       (need h (and (regular? h) (and (= (st-size h) (ld h (+ source 8)))
@@ -1053,7 +1056,7 @@
         _ (loop [i 0] (do (vput h jobs i) (if (>= i n) 0 (recur (job-end h i)))))
         count (- (vlen h jobs) 1) w (if (< n 64) 0 (least threads count))]
     (if (= w 0)
-      (let [slot (alloc h SLOT)] (loop [j 0] (if (= j count) 0
+      (let [_ (when (= 0 (g h V-MODE)) (refuse-conflicts h (g h V-BASE) (g h V-CHANGES))) slot (alloc h SLOT)] (loop [j 0] (if (= j count) 0
                                                (do (do-job h (vat h jobs j) (vat h jobs (+ j 1)) slot)
                                                    (take-job h (vat h jobs j) (vat h jobs (+ j 1)) slot) (recur (+ j 1))))))
       (let [size (* w SLOTS SLOT) base (c6 h F-MMAP 0 size 3 4097 -1 0) at (alloc h 16) pipes (vnew h) pids (vnew h)]
@@ -1071,11 +1074,14 @@
                       (when (= pid 0)
                         (do (loop [k 0] (if (= k (* 4 w)) 0
                                           (do (when (not (or (= k (* 4 i)) (= k (+ 3 (* 4 i))))) (c1 h F-CLOSE (vat h pipes k))) (recur (+ k 1)))))
+                            (when (and (> (g h V-FROM) 0) (= 0 (g h V-MODE)))
+                              (do (need h (= 0 (s32 (c1 h F-CHDIR (g h V-FROM)))) "cannot read a directory") (g! h V-CUT (+ 1 (c1 h F-STRLEN (g h V-FROM))))))
                             (worker h (vat h pipes (* 4 i)) (vat h pipes (+ 3 (* 4 i))) (+ base (* i SLOTS SLOT)) jobs w)))
                       (vput h pids pid) (recur (+ i 1))))))
             (loop [i 0] (if (= i w) 0 (do (c1 h F-CLOSE (vat h pipes (* 4 i))) (c1 h F-CLOSE (vat h pipes (+ 3 (* 4 i)))) (recur (+ i 1)))))
             (loop [j 0] (if (= j (least count (* w SLOTS))) 0
                           (do (st h at j) (need h (message h F-WRITE (vat h pipes (+ 1 (* 4 (rem j w)))) at) "worker-failed") (recur (+ j 1)))))
+            (when (= 0 (g h V-MODE)) (refuse-conflicts h (g h V-BASE) (g h V-CHANGES))) ; while they begin
             (loop [j 0]
               (if (= j count) 0
                 (let [i (rem j w)]
@@ -1084,6 +1090,7 @@
                       (let [next (+ j (* w SLOTS))]
                         (when (< next count)
                           (do (st h at next) (need h (message h F-WRITE (vat h pipes (+ 1 (* 4 i))) at) "worker-failed"))))
+                      (when (= 0 (g h V-MODE)) (encode-ready h (vat h jobs (+ j 1))))
                       (recur (+ j 1))))))
             (loop [i 0] (if (= i w) 0 (do (c1 h F-CLOSE (vat h pipes (+ 1 (* 4 i)))) (c1 h F-CLOSE (vat h pipes (+ 2 (* 4 i))))
                                           (c3 h F-WAITPID (vat h pids i) 0 0) (recur (+ i 1)))))
@@ -1134,8 +1141,9 @@
     (do (st h s file) (st h (+ s 8) (st-size h)) (st h (+ s 16) (l32 h (g h V-STAT))) (st h (+ s 24) (st-ino h)) s)))
 (defn- adds? [h :i64 change :i64] :bool (not= 0 (ld h (+ change 40))))
 (defn- sort-items [h :i64 v :i64] :i64 ; by path, in place
-  (let [n (vlen h v) a (ld h (+ v 16)) b (alloc h (* 8 (+ n 1)))]
-    (loop [w 1]
+  (let [n (vlen h v) a (ld h (+ v 16)) b (alloc h (* 8 (+ n 1)))
+        sorted? (loop [i 1] (if (>= i n) true (if (> (before h (vat h v (- i 1)) (vat h v i)) 0) false (recur (+ i 1)))))]
+    (loop [w (if sorted? n 1)]
       (if (>= w n) v
         (do (loop [lo 0]
               (if (>= lo n) 0
@@ -1191,9 +1199,15 @@
               :else (do (enc-head h 4 2) (enc-head h 0 1) (enc-head h 4 (vlen h lists))
                         (loop [i 0] (if (= i (vlen h lists)) 0 (do (enc-ref h (vat h lists i)) (recur (+ i 1)))))))
         (st h (+ c 16) (dup h (g h V-ENCBUF) (g h V-SIGN))) (st h (+ c 24) (g h V-SIGN)))))
-(defn- store-contents [h :i64 changes :i64 threads :i64] :i64 ; `changes` in path order
+(defn- encode-ready [h :i64 taken :i64] :i64 ; makes the entries whose chunks are all among the first `taken`
+  (let [changes (g h V-CHANGES) n (vlen h changes)]
+    (loop [i (g h V-NEXT) sum (g h V-TAKEN)]
+      (let [after (if (= i n) (+ taken 1) (+ sum (ld h (+ (vat h changes i) 80))))]
+        (if (> after taken) (do (g! h V-NEXT i) (g! h V-TAKEN sum))
+          (do (when (adds? h (vat h changes i)) (encode-entry h (vat h changes i))) (recur (+ i 1) after)))))))
+(defn- store-contents [h :i64 root :i64 changes :i64 threads :i64] :i64 ; `changes` in path order
   (let [n (vlen h changes) units (unit-list h)]
-    (do (g! h V-UNITS units) (g! h V-MODE 0)
+    (do (g! h V-UNITS units) (g! h V-MODE 0) (g! h V-CHANGES changes) (g! h V-NEXT 0) (g! h V-TAKEN 0) (g! h V-BASE root)
         (loop [i 0]
           (if (= i n) 0
             (let [c (vat h changes i) size (ld h (+ c 48)) k (if (<= size 512) 0 (chunks-in size))]
@@ -1204,7 +1218,7 @@
                                         (do (new-unit h units (ld h (+ c 40)) j (least CHUNK (- size (* j CHUNK))) (+ refs (* j 64))) (recur (+ j 1))))))))
                   (recur (+ i 1))))))
         (run-units h threads)
-        (loop [i 0] (if (= i n) 0 (do (when (adds? h (vat h changes i)) (encode-entry h (vat h changes i))) (recur (+ i 1))))))))
+        (encode-ready h (vlen h units)))))
 ;; A tag change is {path, length, tag or 0, length, 1 to add}.
 (defn- append-tags [h :i64 log :i64 ops :i64] :i64 ; the new last entry's ref
   (let [n (vlen h ops)]
@@ -1244,8 +1258,7 @@
                    (if (= i n) e
                      (let [c (vat h changes i) found (if (= 0 (find-item h root c)) 0 1)]
                        (do (st h (+ c 88) found) (need h (or (adds? h c) (= found 1)) "missing-path") (recur (+ i 1) (+ e found))))))
-        _ (refuse-conflicts h root changes)
-        _ (store-contents h changes threads)
+        _ (store-contents h root changes threads)
         added (loop [i 0 a 0] (if (= i n) a (recur (+ i 1) (if (adds? h (vat h changes i)) (+ a 1) a))))
         new-root (if (= n 0) root (edit-tree h root changes))
         files (+ (if (= base 0) 0 (ld h (+ base 40))) (- added existing))
@@ -1298,6 +1311,7 @@
 ;; macOS's own Unicode and SQLite.
 (def F-CF-NEW 1600) (def F-CF-COPY 1608) (def F-CF-NORM 1616) (def F-CF-GET 1624)
 (def F-SQ-OPEN 1632) (def F-SQ-EXEC 1640) (def F-SQ-PREPARE 1648) (def F-SQ-TEXT 1656) (def F-SQ-INT 1664) (def F-SQ-STEP 1672)
+(def F-BULK 1696) (def F-CHDIR 1704)
 (def F-SQ-RESET 1680) (def F-SQ-COLUMN 1688)
 (defn- load-library [h :i64 path :string] :i64 (need h (not= 0 (c2 h F-DLOPEN (cstr h path) 2)) "cannot load a library"))
 (defn- admit-tag [h :i64 p :i64 n :i64] :i64 ; a new, normalised, NUL-ended copy
@@ -1402,29 +1416,48 @@
                           (st h y path) (st h (+ y 8) n) (st h (+ y 16) tag) (st h (+ y 24) (c1 h F-STRLEN tag)) (st h (+ y 32) (if (= op 84) 1 0))
                           (vput h tag-ops y) (recur (+ x 1 tn))))
                     :else (die h "bad operations"))))))))
-(defn- walk [h :i64 dir :i64 from :i64 out :i64] :i64 ; every regular file, as a change; its path starts at `from`
-  (let [d (c1 h F-OPENDIR dir)]
-    (do (need h (not= d 0) "cannot read a directory")
+;; Every regular file, as a change, in path order; its path starts at `from`. getattrlistbulk tells of many files at once:
+;; each is {length, attributes returned (5 words), name's offset and length, device, type, time (16), inode, size}.
+(defn- walk [h :i64 dir :i64 from :i64 out :i64] :i64
+  (let [fd (s32 (c2 h F-OPEN dir (if (= from (+ 1 (c1 h F-STRLEN dir))) 1048576 1048832))) ; O_DIRECTORY; O_NOFOLLOW below the top
+        room (alloc h 262144) want (c2 h F-CALLOC 1 32) found (vnew h)]
+    (do (need h (>= fd 0) "cannot read a directory")
+        (sb h want 5) (st h (+ want 4) 2717910027) (sb h (+ want 17) 2) ; name, device, type, time, inode, errors; size
         (loop [again 0]
-          (let [e (c1 h F-READDIR d)]
-            (if (= e 0) (c1 h F-CLOSEDIR d)
-              (let [type (lb h (+ e 20)) n (l16 h (+ e 18)) name (+ e 21)]
-                (do (when (or (= type 8) (= type 4))
-                      (when (not (or (and (= n 1) (= 46 (lb h name))) (and (= n 2) (= 11822 (l16 h name)))))
-                        (let [file (join h dir name n)]
-                          (if (= type 4) (walk h file from out)
-                            (do (need h (= 0 (s32 (c2 h F-LSTAT file (g h V-STAT)))) "source-changed")
-                                (vput h out (new-change h (+ file from) (- (c1 h F-STRLEN file) from) (source-of h file) (st-mtime h) 420)))))))
-                    (recur 0)))))))))
+          (let [n (s32 (c5 h F-BULK fd want room 262144 0))]
+            (if (= n 0) 0
+              (do (need h (> n 0) "cannot read a directory")
+                  (loop [i 0 e room]
+                    (if (= i n) 0
+                      (let [type (l32 h (+ e 36)) name (+ e 24 (s32 (l32 h (+ e 24)))) k (- (l32 h (+ e 28)) 1)]
+                        (do (need h (= (l32 h (+ e 4)) 2181039115) "cannot read a directory")
+                            (when (or (= type 1) (= type 2))
+                              (let [file (join h dir name k) path (+ file from) m (- (+ (c1 h F-STRLEN dir) 1 k) from)]
+                                (if (= type 2) ; sorts as what is in it does
+                                  (do (sb h (+ path m) 47) (sb h (+ path m 1) 0) (vput h found (new-item h path (+ m 1) 0 0 0)))
+                                  (let [s (alloc h 32)]
+                                    (do (need h (= 512 (l32 h (+ e 16))) "cannot read a directory")
+                                        (st h s file) (st h (+ s 8) (ld h (+ e 64))) (st h (+ s 16) (l32 h (+ e 32))) (st h (+ s 24) (ld h (+ e 56)))
+                                        (vput h found (new-change h path m s (+ (* 1000 (ld h (+ e 40))) (quot (ld h (+ e 48)) 1000000)) 420)))))))
+                            (recur (+ i 1) (+ e (l32 h e)))))))
+                  (recur 0)))))
+        (c1 h F-CLOSE fd) (c1 h F-FREE room) (c1 h F-FREE want) (sort-items h found)
+        (loop [i 0]
+          (if (= i (vlen h found)) 0
+            (let [x (vat h found i) n (ld h (+ x 8)) path (ld h x)]
+              (do (if (and (> n 0) (= 47 (lb h (+ path (- n 1)))))
+                    (do (sb h (+ path (- n 1)) 0) (walk h (- path from) from out))
+                    (vput h out x))
+                  (recur (+ i 1)))))))))
 (defn- changed [h :i64 root :i64 dir :i64] :i64 ; what differs in a directory: files whose size or time is not as saved, and those gone
-  (let [found (vnew h) _ (walk h dir (+ 1 (c1 h F-STRLEN dir)) found) _ (sort-items h found) saved (entries-of h root) out (vnew h) n (vlen h found) m (vlen h saved)]
+  (let [found (vnew h) _ (walk h dir (+ 1 (c1 h F-STRLEN dir)) found) saved (entries-of h root) out (vnew h) n (vlen h found) m (vlen h saved)]
     (loop [i 0 j 0]
       (if (and (= i n) (= j m)) out
         (let [c (cond (= i n) 1 (= j m) -1 :else (before h (vat h found i) (vat h saved j)))]
           (cond (< c 0) (do (vput h out (vat h found i)) (recur (+ i 1) j))
                 (> c 0) (let [e (vat h saved j)] (do (vput h out (new-change h (ld h e) (ld h (+ e 8)) 0 0 0)) (recur i (+ j 1))))
                 :else (let [f (vat h found i) e (vat h saved j)]
-                        (do (when (not (and (= (ld h (+ f 48)) (entry-field h e 0)) (= (ld h (+ f 56)) (entry-field h e 1)))) (vput h out f))
+                        (do (when (not (and (= (ld h (+ f 48)) (ld h (+ e 40))) (= (ld h (+ f 56)) (ld h (+ e 48))))) (vput h out f))
                             (recur (+ i 1) (+ j 1))))))))))
 (defn- open-drive [h :i64 dir :i64 key-file :i64] :i64
   (let [secret (alloc h 64) fd (open-read h key-file)]
@@ -1441,7 +1474,7 @@
   (do (bind h F-EXIT "_exit") (bind h F-MALLOC "malloc") (bind h F-CALLOC "calloc") (bind h F-REALLOC "realloc") (bind h F-FREE "free")
       (bind h F-MEMCPY "memcpy") (bind h F-MEMSET "memset") (bind h F-MEMCMP "memcmp") (bind h F-STRLEN "strlen")
       (bind h F-WRITE "write") (bind h F-READ "read") (bind h F-OPEN "open") (bind h F-CLOSE "close") (bind h F-PREAD "pread")
-      (bind h F-FSTAT "fstat") (bind h F-LSTAT "lstat") (bind h F-MKDIR "mkdir") (bind h F-OPENDIR "opendir") (bind h F-READDIR "readdir")
+      (bind h F-FSTAT "fstat") (bind h F-BULK "getattrlistbulk") (bind h F-CHDIR "chdir") (bind h F-LSTAT "lstat") (bind h F-MKDIR "mkdir") (bind h F-OPENDIR "opendir") (bind h F-READDIR "readdir")
       (bind h F-CLOSEDIR "closedir") (bind h F-LINK "link") (bind h F-UNLINK "unlink") (bind h F-MKSTEMP "mkstemp") (bind h F-FCNTL "fcntl")
       (bind h F-FCHMOD "fchmod") (bind h F-HMAC "CCHmac") (bind h F-SHA "CC_SHA256") (bind h F-SHA-INIT "CC_SHA256_Init")
       (bind h F-SHA-UPDATE "CC_SHA256_Update") (bind h F-SHA-FINAL "CC_SHA256_Final") (bind h F-GCM-INIT "ccgcm_init")
@@ -1470,7 +1503,7 @@
               (let [changes (vnew h) tag-ops (vnew h)]
                 (do (read-ops h (arg h 4) changes tag-ops) (commit h head changes tag-ops (number h (arg h 5)) w)))
               (is? h command "save-dir")
-              (let [changes (changed h root (arg h 4))]
+              (let [_ (g! h V-FROM (arg h 4)) changes (changed h root (arg h 4))]
                 (if (= 0 (vlen h changes)) (print-text h "unchanged\n") (commit h head changes (vnew h) (number h (arg h 5)) w)))
               (is? h command "list")
               (let [all (entries-of h root)]
