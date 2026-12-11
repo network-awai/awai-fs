@@ -84,7 +84,7 @@
              control (js/SharedArrayBuffer. (* 16 slots)) data (js/SharedArrayBuffer. (* 2 area slots))
              {:keys [key aad]} (get kinds "chunk")]
          {:control (js/Int32Array. control) :slots slots :areas (mapv #(views data %) (range slots))
-          :next (atom 0) :status (atom :open) :timeout-ms timeout-ms
+          :next (atom 0) :busy (atom false) :status (atom :open) :timeout-ms timeout-ms
           :threads (mapv (fn [i]
                            (doto (spawn #js {:control control :data data :index i :threads threads
                                              :key (js/Uint8Array.from key) :aad (js/Uint8Array.from aad)})
@@ -94,11 +94,13 @@
        (reset! status :closed)
        (doseq [^js thread threads] (.terminate thread)))
 
-     (defn- run!*
-       "Jobs 0..n-1: (fill! i in) writes the input and returns [operation length file-size]; (take! i out) gets the result, in order.
-  `out` is reused after `take!` returns."
-       [{:keys [^js control slots areas next status timeout-ms]} n fill! take!]
+     (defn- open-jobs
+       "Takes jobs one at a time: (push! fill!) starts one, where (fill! in) writes its input and returns [operation length
+  file-size]. (take! i out) gets the results in order; `out` is reused after it returns. (drain!) waits for all so far,
+  and (close!) must end it. A pool does one such run at a time."
+       [{:keys [^js control slots areas next status busy timeout-ms]} take!]
        (when-not (= :open @status) (m/reject :closed-pool))
+       (when-not (compare-and-set! busy false true) (m/reject :busy-pool))
        (let [first-slot @next
              slot-of #(mod (+ first-slot %) slots)
              wait! (fn [i]
@@ -113,56 +115,69 @@
                              out (.subarray (second (nth areas (slot-of i))) 0 (aget control (+ at 2)))]
                          (js/Atomics.store control at idle)
                          [state out])))
-             submitted (atom 0) taken (atom 0)]
-         (try
-           (loop []
-             (when (< @taken n)
-               (if (and (< @submitted n) (< (- @submitted @taken) slots))
-                 (let [i @submitted at (state-at (slot-of i))]
-                   (let [[op length size] (fill! i (first (nth areas (slot-of i))))]
+             submitted (atom 0) taken (atom 0) open? (atom true)
+             take-one! (fn []
+                         (let [i @taken [state out] (wait! i)]
+                           (swap! taken inc)
+                           (when (= state failed) (m/reject (keyword (.toString out))))
+                           (take! i out)))]
+         {:push! (fn [fill!]
+                   (when-not @open? (m/reject :closed-pool))
+                   (when (= slots (- @submitted @taken)) (take-one!))
+                   (let [slot (slot-of @submitted) at (state-at slot)
+                         [op length size] (fill! (first (nth areas slot)))]
                      (aset control (+ at 1) op)
                      (aset control (+ at 2) length)
-                     (aset control (+ at 3) size))
-                   (js/Atomics.store control at requested)
-                   (js/Atomics.notify control at)
-                   (swap! submitted inc))
-                 (let [i @taken [state out] (wait! i)]
-                   (swap! taken inc)
-                   (when (= state failed) (m/reject (keyword (.toString out))))
-                   (take! i out)))
-               (recur)))
-           (finally
-             ;; Leave every slot idle, and the next job on the slot its thread expects.
-             (doseq [i (range @taken @submitted) :when (= :open @status)] (wait! i))
-             (swap! next + @submitted)))))
+                     (aset control (+ at 3) size)
+                     (js/Atomics.store control at requested)
+                     (js/Atomics.notify control at)
+                     (swap! submitted inc)))
+          :drain! (fn [] (loop [] (when (< @taken @submitted) (take-one!) (recur))))
+          :close! (fn []
+                    (when (compare-and-set! open? true false)
+                      ;; Leave every slot idle, and the next job on the slot its thread expects.
+                      (try (doseq [i (range @taken @submitted) :when (= :open @status)] (wait! i))
+                           (finally (swap! next + @submitted) (reset! busy false)))))}))
 
+     (defn sealer
+       "Stores chunks as they come: (put! data) with a chunk's bytes, or {:file :size} for a thread to read. (finish!) gives
+  the refs of all of them, in order. (close!) must follow, even after a failure."
+       [pool {:keys [store]}]
+       (let [refs (volatile! (transient []))
+             {:keys [push! drain! close!]}
+             (open-jobs pool (fn [_ ^js out]
+                               (let [ref (js/Buffer.from (.subarray out 0 64)) object (.subarray out 64)]
+                                 (if-let [put (:put-raw-hashed store)]
+                                   (put (.subarray ref 0 32) object #(o/ref-cid ref))
+                                   ((:put store) 85 object))
+                                 (vswap! refs conj! ref))))]
+         {:put! (fn [data]
+                  (push! (fn [^js in]
+                           (if-let [file (:file data)]
+                             (do (when-not (<= 1 (js/Buffer.byteLength file) area) (m/reject :file-source-bound))
+                                 (when-not (<= 1 (:size data) m/max-plaintext-block) (m/reject :chunk-bound))
+                                 [seal-file-op (.write in file) (:size data)])
+                             (do (o/admit-chunk data) (.set in data) [seal-op (.-length data) 0])))))
+          :finish! (fn [] (drain!) (persistent! @refs))
+          :close! close!}))
      (defn put-chunks!
-       "Stores n chunks; (chunk i) gives chunk i's bytes, or {:file :size} for the thread to read. Returns their refs."
-       [pool {:keys [store]} n chunk]
-       (let [refs (volatile! (transient []))]
-         (run!* pool n
-                (fn [i ^js in]
-                  (let [data (chunk i)]
-                    (if-let [file (:file data)]
-                      (do (when-not (<= 1 (js/Buffer.byteLength file) area) (m/reject :file-source-bound))
-                          (when-not (<= 1 (:size data) m/max-plaintext-block) (m/reject :chunk-bound))
-                          [seal-file-op (.write in file) (:size data)])
-                      (do (o/admit-chunk data) (.set in data) [seal-op (.-length data) 0]))))
-                (fn [_ ^js out]
-                  (let [ref (js/Buffer.from (.subarray out 0 64)) object (.subarray out 64)]
-                    (if-let [put (:put-hashed store)] (put (o/ref-cid ref) object) ((:put store) 85 object))
-                    (vswap! refs conj! ref))))
-         (persistent! @refs)))
+       "Stores n chunks; (chunk i) gives chunk i as `sealer` takes it. Returns their refs."
+       [pool ctx n chunk]
+       (let [{:keys [put! finish! close!]} (sealer pool ctx)]
+         (try (dotimes [i n] (put! (chunk i))) (finish!) (finally (close!)))))
 
      (defn fetch-chunks
        "Calls (consume bytes) with each chunk in order, after it verifies."
        [pool {:keys [store]} refs consume]
-       (let [read (or (:get-unverified store) (:get-u8 store))]
-         (run!* pool (count refs)
-                (fn [i ^js in]
-                  (let [ref (nth refs i) object (read (o/ref-cid ref))]
-                    (when (> (.-length object) 262144) (m/reject :object-bound))
-                    (.set in ref)
-                    (.set in object 64)
-                    [open-op (+ 64 (.-length object)) 0]))
-                (fn [_ out] (consume (js/Buffer.from out))))))))
+       (let [read (or (:get-unverified store) (:get-u8 store))
+             {:keys [push! drain! close!]} (open-jobs pool (fn [_ out] (consume (js/Buffer.from out))))]
+         (try
+           (doseq [ref refs]
+             (push! (fn [^js in]
+                      (let [object (read (o/ref-cid ref))]
+                        (when (> (.-length object) 262144) (m/reject :object-bound))
+                        (.set in ref)
+                        (.set in object 64)
+                        [open-op (+ 64 (.-length object)) 0]))))
+           (drain!)
+           (finally (close!)))))))

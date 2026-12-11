@@ -4,6 +4,7 @@
             [awai.graph.drive-test :refer [code with-dir open random read-bytes secret source text read-text]]
             [awai.graph.object :as o]
             [awai.graph.pool :as pool]
+            [awai.graph.saver :as saver]
             [awai.wnfs.batch-store :as batch]
             [awai.wnfs.blocks :as b]
             [awai.wnfs.model :as m]
@@ -157,3 +158,63 @@
         ((:commit store))
         (is (= :cid-mismatch (code #((:get-u8 store) wrong))))
         (is (= :cid-mismatch (code #((:put-hashed store) wrong bytes))) "existing bytes must verify")))))
+
+(deftest a-raw-block-is-stored-as-any-other
+  (with-dir
+    (fn [dir]
+      (let [one (batch/batch-store (path/join dir "one")) two (batch/batch-store (path/join dir "two") {:buffer-bytes 5000})
+            blocks (map random [1 91 92 127 128 4096 4900 4957 4958 6000 16347 16348 262144])
+            hash #(.-digest (.-multihash (b/cid-of 85 %)))
+            pack #(fs/readFileSync (path/join dir % "pack-00000001.car"))]
+        (doseq [bytes blocks]
+          ((:put one) 85 bytes)
+          ((:put-raw-hashed two) (hash bytes) bytes #(throw (js/Error. "not needed")))
+          (is (same? bytes ((:get-u8 two) (b/cid-of 85 bytes))) "readable before it is committed"))
+        ((:commit one)) ((:commit two))
+        (is (same? (pack "one") (pack "two")))
+        (is (every? #(same? % ((:get-u8 (batch/batch-store (path/join dir "two"))) (b/cid-of 85 %))) blocks))
+        (testing "once more is no new block, and the stored one must verify"
+          (doseq [bytes blocks] ((:put-raw-hashed two) (hash bytes) bytes #(b/cid-of 85 bytes)))
+          (is (= 0 (:uncommitted ((:status two)))))
+          (let [wrong (b/cid-of 85 (random 9))]
+            ((:put-raw-hashed two) (.-digest (.-multihash wrong)) (random 100) #(do wrong))
+            (is (= :cid-mismatch (code #((:put-raw-hashed two) (.-digest (.-multihash wrong)) (random 100) (fn [] wrong)))))))
+        (testing "a full batch commits by itself"
+          (let [small (batch/batch-store (path/join dir "three") {:batch-bytes 1000}) bytes (random 2000)]
+            ((:put-raw-hashed small) (hash bytes) bytes identity)
+            (is (= 1 (:committed ((:status small)))))))))))
+
+(deftest files-are-sealed-while-more-are-found
+  (with-dir
+    (fn [dir]
+      (let [src (path/join dir "src") file #(path/join src (str "d" (mod % 7)) (str "f" %))
+            save (fn [d] (saver/save! d src #js {:op "save"} 0))
+            many (open-threaded (path/join dir "many"))]
+        (dotimes [i 300]
+          (fs/mkdirSync (path/dirname (file i)) #js {:recursive true})
+          (fs/writeFileSync (file i) (random (nth [0 1 512 513 4096 262127 262128 262129 600000] (if (< i 18) (mod i 9) 4)))))
+        (is (= 300 (:changed (save many)) (:changed (save (open (path/join dir "one"))))))
+        (let [roots (map #(.toString (js/Buffer.from (:root (drive/head %))) "hex") [many (open (path/join dir "one"))])]
+          (is (apply = roots) "the same tree as without threads"))
+        (let [head (drive/head many)]
+          (is (every? #(same? (fs/readFileSync (file %)) (read-bytes many head (path/join (str "d" (mod % 7)) (str "f" %)))) (range 300))))
+        (testing "few changes"
+          (fs/writeFileSync (file 3) "new") (fs/writeFileSync (file 4) (random 5000))
+          (is (= {:sequence 2 :changed 2} (save many)))
+          (is (= "new" (read-text many (drive/head many) "d3/f3"))))
+        (testing "a failure part way leaves the threads usable"
+          (dotimes [i 150] (fs/writeFileSync (file i) (random 4097)))
+          (fs/chmodSync (file 100) 0)
+          (is (= :source-unreadable (code #(save many))))
+          (is (= 2 (:sequence (drive/head many))))
+          (fs/chmodSync (file 100) 384)
+          (is (= {:sequence 3 :changed 150} (save many)))
+          (is (every? #(same? (fs/readFileSync (file %)) (read-bytes many (drive/head many) (path/join (str "d" (mod % 7)) (str "f" %)))) (range 300))))
+        (testing "one at a time"
+          (let [s (drive/sealer many) sources (mapv #((:add! s) {:size 4097 :file (file %) :read-block identity}) (range 70))]
+            (is (= :busy-pool (code #(drive/commit! many (drive/head many) {"big" (source (mixed))} 0))))
+            (is (= :unfinished-sealer (code #(drive/commit! many (drive/head many) {"x" (first sources)} 0))))
+            ((:close! s)) ((:close! s))
+            (is (= 3 (:sequence (drive/head many))))
+            (is (= 4 (:sequence (drive/commit! many (drive/head many) {"big" (source (mixed))} 0))))))
+        (drive/close! many)))))
