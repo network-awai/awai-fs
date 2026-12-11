@@ -28,7 +28,7 @@ export type PerfAction =
       readonly metrics: readonly Metric[];
     }
   | { readonly action: "set-bottleneck"; readonly stageId: string; readonly runId: string; readonly name: string }
-  | { readonly action: "decide"; readonly decisionId: string; readonly summary: string; readonly runId: string; readonly input: DecisionInput; readonly rule: string; readonly outcome: Outcome }
+  | { readonly action: "decide"; readonly decisionId: string; readonly summary: string; readonly runId: string; readonly input: DecisionInput; readonly rule: string; readonly outcome: Outcome; readonly reason?: string }
   | { readonly action: "open-blocker"; readonly blockerId: string; readonly stageId: string; readonly summary: string }
   | { readonly action: "resolve-blocker"; readonly blockerId: string; readonly decisionId: string; readonly summary: string }
   | {
@@ -108,6 +108,7 @@ export function applyPerfAction(state: PerfState, action: PerfAction): void {
     case "decide": {
       if (state.decisions.has(action.decisionId)) refuse("PERF_DUPLICATE_DECISION", action.decisionId);
       if (!state.runs.has(action.runId)) refuse("PERF_UNKNOWN_RUN", action.runId);
+      if (action.input.agent && !action.reason?.trim()) refuse("PERF_REASON_REQUIRED", action.decisionId);
       const { rule, outcome } = decide(action.input);
       if (rule !== action.rule || outcome !== action.outcome) refuse("PERF_NOT_THE_TABLES_DECISION", `${action.decisionId}; the table says ${outcome} (${rule})`);
       state.decisions.set(action.decisionId, outcome);

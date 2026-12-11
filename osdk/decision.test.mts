@@ -37,3 +37,23 @@ test("the ledger takes a decision only as the table makes it, with the run it re
   assert.throws(() => replay(run, { ...line, input: { ...basic, kind: "signing" } }), /PERF_NOT_THE_TABLES_DECISION/);
   assert.throws(() => replay(run, { ...line, rule: "worse" }), /PERF_NOT_THE_TABLES_DECISION/);
 });
+
+test("the agent's judgement settles what is not the owner's", () => {
+  const choice: DecisionInput = { ...basic, kind: "design-choice" };
+  assert.equal(decide(choice).outcome, "ask-owner");
+  assert.equal(decide({ ...choice, agent: "adopt" }).outcome, "proceed");
+  assert.equal(decide({ ...choice, agent: "adopt", tests: "unknown" }).outcome, "do-not-adopt");
+  assert.equal(decide({ ...basic, olderProgramsRead: "no", agent: "reject" }).outcome, "do-not-adopt");
+  for (const change of [{ kind: "signing" }, { userData: "touched" }, { reversible: "no" }, { olderProgramsRead: "no" }, { kind: "something-else" }] as const) {
+    assert.equal(decide({ ...choice, ...change, agent: "adopt" }).outcome, "ask-owner");
+  }
+  for (const kind of CONFIRMATION.rules[0].when.kind) assert.equal(decide({ ...basic, kind, agent: "reject" }).outcome, "ask-owner", kind);
+});
+
+test("the ledger wants the agent's reason", () => {
+  const run = { action: "record-bench-run", runId: "r", stageId: "F8", commitSha: "abcdef1", command: "b", resultPath: "r", measuredAt: "2026-12-11T00:00:00Z", metrics: [] };
+  const line = { action: "decide", decisionId: "d", summary: "s", runId: "r", input: { ...basic, agent: "reject" }, rule: "agent-turns-down", outcome: "do-not-adopt" };
+  const replay = (...actions: unknown[]) => replayPerfLedger(actions.map((a) => JSON.stringify(a)).join("\n"));
+  assert.throws(() => replay(run, line), /PERF_REASON_REQUIRED/);
+  assert.equal(replay(run, { ...line, reason: "why" }).decisions.get("d"), "do-not-adopt");
+});
