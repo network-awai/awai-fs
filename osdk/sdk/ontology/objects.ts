@@ -1,6 +1,8 @@
 export { BenchRun } from './objects/BenchRun.js';
 export { CiphertextPack } from './objects/CiphertextPack.js';
 export { CustodyEnvelope } from './objects/CustodyEnvelope.js';
+export { File } from './objects/File.js';
+export { FileLink } from './objects/FileLink.js';
 export { FormatFeature } from './objects/FormatFeature.js';
 export { PerfBlocker } from './objects/PerfBlocker.js';
 export { PerfBottleneck } from './objects/PerfBottleneck.js';
@@ -9,3 +11,4 @@ export { PerfMetric } from './objects/PerfMetric.js';
 export { PerfStage } from './objects/PerfStage.js';
 export { PrivateForestRoot } from './objects/PrivateForestRoot.js';
 export { StorageFormat } from './objects/StorageFormat.js';
+export { Tag } from './objects/Tag.js';
