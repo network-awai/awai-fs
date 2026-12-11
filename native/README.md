@@ -18,7 +18,7 @@ durable; every failure exits with a status other than 0. `AWAI_THREADS` (default
 
 **What it may do.** It is built with Amu's `amu-program-metal` profile (amu ADR 0405), which lets a program call any
 function of macOS. So it can do whatever its user can: Amu does not hold it to some files, and it is not only file access
-that is open. Jun approved this for F7 on 2026-12-11. Amu's default, which allows none of it, is unchanged.
+that is open. Jun lifted Amu's restriction for F7 on 2026-12-11. Amu's default, which allows none of it, is unchanged.
 
 **What it relies on.** macOS's files, `CCHmac` and `CC_SHA256`, SQLite and Unicode normalisation. AES-256-GCM comes from
 macOS's `ccgcm_*` functions, which Apple does not document, so a macOS update could break it. Zstandard is written in
