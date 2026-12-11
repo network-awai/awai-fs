@@ -15,7 +15,7 @@ awaifs search   DRIVE KEY LIMIT DIR AFTER TAG... [-- TAG...]
 ```
 
 KEY is a file of 32 bytes. OPERATIONS is described at `read-ops`. A save prints its number and commit only once it is
-durable; every failure exits with a status other than 0. `AWAI_THREADS` (default 6) sets how many processes seal and open.
+durable; every failure exits with a status other than 0. `AWAI_THREADS` (default 8) sets how many processes seal and open.
 
 **What it may do.** It is built with Amu's `amu-program-metal` profile (amu ADR 0405), which lets a program call any
 function of macOS. So it can do whatever its user can: Amu does not hold it to some files, and it is not only file access
