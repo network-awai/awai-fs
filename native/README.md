@@ -40,8 +40,12 @@ two ways a save could report success and not be readable; both are fixed. What r
 - Use one key per drive: a key does not say which drive it is for.
 - Do not let a sync service merge one drive written on two machines: their packs and heads would share names.
 - Symbolic links, empty directories and extended attributes are not saved. A directory containing its own drive saves it too.
-- One file that cannot be read, or that changes while it is read, stops the save and is named.
-- A killed save leaves a `.pending-` file that nothing removes.
+- `save-dir` goes past a file or directory that cannot be read, or a file that changes while it is read: it names it, keeps
+  what was saved of it before, saves the rest, and exits with 3.
+- A killed save leaves a `.pending-` file that nothing removes. One that fails, as on a full disk, removes its own.
+- A drive needs a file system with hard links: APFS or HFS+, not exFAT.
+- Where a disk cannot be read, the files there are lost and named. If the list of files is there, the whole commit is lost:
+  nothing is stored twice.
 - `AWAI_SEQUENCE=N` reads commit N instead of the newest, for when the newest is damaged.
 - Damage to the list of files, rather than to their contents, is not repaired by saving again.
 
@@ -49,5 +53,10 @@ two ways a save could report success and not be readable; both are fixed. What r
 attempts at killing a save. Every restore matched its source in content, mode and time, and the first commit was still
 readable at the end of the edits.
 
+**Faults, 2026-12-11.** On disk images with HFS+ and APFS, 16 saves that filled the disk failed, said so and left nothing
+behind; the commit before them verified, and restored exactly. With read errors at 200 places in a 12 MB pack, made by
+failing `pread`, a restore lost one file (182 times) or two (18), always named, and gave no wrong bytes; an error at the
+end of the pack, where the list of files is, lost everything and said so. Not tried: power cuts, and a real failing disk.
+
 **Not here.** Reclaiming space, history and differences between commits, and the Finder service stay in `.cljc`. Not used
-by any product, and not independently reviewed.
+by any product. What changed after the review has not been reviewed.
