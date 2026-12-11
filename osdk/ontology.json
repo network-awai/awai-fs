@@ -2800,6 +2800,502 @@
           "type": "v2",
           "v2": {}
         }
+      },
+      "File": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "A regular file in the newest committed awai-graph-v1 tree, read from the resident index.",
+            "displayName": "File",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Files",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "path"
+          ],
+          "propertyTypes": {
+            "path": {
+              "apiName": "path",
+              "displayMetadata": {
+                "displayName": "Path",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "size": {
+              "apiName": "size",
+              "displayMetadata": {
+                "displayName": "Size",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "long",
+                "long": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "mtime": {
+              "apiName": "mtime",
+              "displayMetadata": {
+                "displayName": "Mtime",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "long",
+                "long": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "mode": {
+              "apiName": "mode",
+              "displayMetadata": {
+                "displayName": "Mode",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "integer",
+                "integer": {}
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "path",
+          "apiName": "File",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "File",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "File",
+                "propertyMapping": {
+                  "path": {
+                    "type": "column",
+                    "column": "path"
+                  },
+                  "size": {
+                    "type": "column",
+                    "column": "size"
+                  },
+                  "mtime": {
+                    "type": "column",
+                    "column": "mtime"
+                  },
+                  "mode": {
+                    "type": "column",
+                    "column": "mode"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "Tag": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "A non-link NFC tag attached to a committed file in the awai-graph-v1 tag log.",
+            "displayName": "Tag",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Tags",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "tagId"
+          ],
+          "propertyTypes": {
+            "tagId": {
+              "apiName": "tagId",
+              "displayMetadata": {
+                "displayName": "TagId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "path": {
+              "apiName": "path",
+              "displayMetadata": {
+                "displayName": "Path",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "tag": {
+              "apiName": "tag",
+              "displayMetadata": {
+                "displayName": "Tag",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "tag",
+          "apiName": "Tag",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "Tag",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "Tag",
+                "propertyMapping": {
+                  "tagId": {
+                    "type": "column",
+                    "column": "tagId"
+                  },
+                  "path": {
+                    "type": "column",
+                    "column": "path"
+                  },
+                  "tag": {
+                    "type": "column",
+                    "column": "tag"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
+      },
+      "FileLink": {
+        "objectType": {
+          "displayMetadata": {
+            "description": "A directed link from a committed file to a target path, stored as a link:PATH tag in the same awai-graph-v1 record (exposed as Link / FileLink in Ontology SQL and Ayatori; @osdk/maker reserves the bare apiName 'Link').",
+            "displayName": "Link",
+            "icon": {
+              "type": "blueprint",
+              "blueprint": {
+                "locator": "cube",
+                "color": "#2D72D2"
+              }
+            },
+            "pluralDisplayName": "Links",
+            "visibility": "NORMAL"
+          },
+          "primaryKeys": [
+            "linkId"
+          ],
+          "propertyTypes": {
+            "linkId": {
+              "apiName": "linkId",
+              "displayMetadata": {
+                "displayName": "LinkId",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "src": {
+              "apiName": "src",
+              "displayMetadata": {
+                "displayName": "Src",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "dst": {
+              "apiName": "dst",
+              "displayMetadata": {
+                "displayName": "Dst",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            }
+          },
+          "titlePropertyTypeRid": "dst",
+          "apiName": "FileLink",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false,
+          "implementsInterfaces2": [],
+          "allImplementsInterfaces": {}
+        },
+        "datasources": [
+          {
+            "datasourceName": "FileLink",
+            "datasource": {
+              "type": "datasetV2",
+              "datasetV2": {
+                "datasetRid": "FileLink",
+                "propertyMapping": {
+                  "linkId": {
+                    "type": "column",
+                    "column": "linkId"
+                  },
+                  "src": {
+                    "type": "column",
+                    "column": "src"
+                  },
+                  "dst": {
+                    "type": "column",
+                    "column": "dst"
+                  }
+                }
+              }
+            },
+            "editsConfiguration": {
+              "onlyAllowPrivilegedEdits": false
+            },
+            "redacted": false
+          }
+        ],
+        "entityMetadata": {
+          "arePatchesEnabled": false,
+          "aliases": []
+        },
+        "propertySecurityGroupPackagingVersion": {
+          "type": "v2",
+          "v2": {}
+        }
       }
     },
     "sharedPropertyTypes": {},
@@ -3280,6 +3776,168 @@
             }
           },
           "id": "storage-format-features",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "file-tags": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "file",
+                "displayMetadata": {
+                  "displayName": "File",
+                  "pluralDisplayName": "Files",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "Tag",
+              "objectTypeRidOneSide": "File",
+              "oneToManyLinkMetadata": {
+                "apiName": "tags",
+                "displayMetadata": {
+                  "displayName": "Tags",
+                  "pluralDisplayName": "Tags",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "path",
+                    "object": "File"
+                  },
+                  "to": {
+                    "apiName": "path",
+                    "object": "Tag"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "file-tags",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "file-outgoing-links": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "sourceFile",
+                "displayMetadata": {
+                  "displayName": "SourceFile",
+                  "pluralDisplayName": "SourceFiles",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "FileLink",
+              "objectTypeRidOneSide": "File",
+              "oneToManyLinkMetadata": {
+                "apiName": "outgoingLinks",
+                "displayMetadata": {
+                  "displayName": "OutgoingLinks",
+                  "pluralDisplayName": "OutgoingLinks",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "path",
+                    "object": "File"
+                  },
+                  "to": {
+                    "apiName": "src",
+                    "object": "FileLink"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "file-outgoing-links",
+          "status": {
+            "type": "active",
+            "active": {}
+          },
+          "redacted": false
+        },
+        "datasources": [],
+        "entityMetadata": {
+          "arePatchesEnabled": false
+        }
+      },
+      "file-incoming-links": {
+        "linkType": {
+          "definition": {
+            "type": "oneToMany",
+            "oneToMany": {
+              "cardinalityHint": "ONE_TO_MANY",
+              "manyToOneLinkMetadata": {
+                "apiName": "targetFile",
+                "displayMetadata": {
+                  "displayName": "TargetFile",
+                  "pluralDisplayName": "TargetFiles",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "objectTypeRidManySide": "FileLink",
+              "objectTypeRidOneSide": "File",
+              "oneToManyLinkMetadata": {
+                "apiName": "incomingLinks",
+                "displayMetadata": {
+                  "displayName": "IncomingLinks",
+                  "pluralDisplayName": "IncomingLinks",
+                  "visibility": "NORMAL",
+                  "groupDisplayName": ""
+                },
+                "typeClasses": []
+              },
+              "oneSidePrimaryKeyToManySidePropertyMapping": [
+                {
+                  "from": {
+                    "apiName": "path",
+                    "object": "File"
+                  },
+                  "to": {
+                    "apiName": "dst",
+                    "object": "FileLink"
+                  }
+                }
+              ]
+            }
+          },
+          "id": "file-incoming-links",
           "status": {
             "type": "active",
             "active": {}

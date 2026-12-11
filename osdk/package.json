@@ -13,9 +13,9 @@
     "build:sdk": "tsc --module NodeNext --target ES2022 --strict --skipLibCheck --declaration --outDir sdk/dist sdk/index.ts",
     "check:sdk": "node generate-sdk.mts",
     "check:types": "pnpm run build:sdk && tsc --noEmit",
-    "test": "pnpm run build:sdk && node --test osdk.test.mts perf-control.test.mts decision.test.mts storage-formats.test.mts",
+    "test": "pnpm run build:sdk && node --test osdk.test.mts perf-control.test.mts decision.test.mts storage-formats.test.mts query.test.mts",
     "perf": "node perf-control.mts",
-    "check": "pnpm run check:sdk && pnpm run check:types && node --test osdk.test.mts perf-control.test.mts decision.test.mts storage-formats.test.mts"
+    "check": "pnpm run check:sdk && pnpm run check:types && node --test osdk.test.mts perf-control.test.mts decision.test.mts storage-formats.test.mts query.test.mts"
   },
   "devDependencies": {
     "@osdk/api": "2.95.0",

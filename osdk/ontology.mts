@@ -2,6 +2,7 @@ import { defineCreateObjectAction, defineLink, defineModifyObjectAction, defineO
 
 const str = () => ({ type: "string" as const });
 const int = () => ({ type: "integer" as const });
+const long = () => ({ type: "long" as const });
 const bool = () => ({ type: "boolean" as const });
 const num = () => ({ type: "double" as const });
 const ts = () => ({ type: "timestamp" as const });
@@ -328,4 +329,74 @@ export const storageFormatFeatures = defineLink({
   one: { object: storageFormat, metadata: { apiName: "features" } },
   toMany: { object: formatFeature, metadata: { apiName: "format" } },
   manyForeignKeyProperty: "formatId",
+});
+
+// Resident index objects read from saved awai-graph-v1 commits (AWAI-4419).
+
+export const fileObject = defineObject({
+  apiName: "File",
+  displayName: "File",
+  pluralDisplayName: "Files",
+  description: "A regular file in the newest committed awai-graph-v1 tree, read from the resident index.",
+  primaryKeyPropertyApiName: "path",
+  titlePropertyApiName: "path",
+  properties: {
+    path: str(),
+    size: long(),
+    mtime: long(),
+    mode: int(),
+  },
+});
+
+export const tagObject = defineObject({
+  apiName: "Tag",
+  displayName: "Tag",
+  pluralDisplayName: "Tags",
+  description: "A non-link NFC tag attached to a committed file in the awai-graph-v1 tag log.",
+  primaryKeyPropertyApiName: "tagId",
+  titlePropertyApiName: "tag",
+  properties: {
+    tagId: str(),
+    path: str(),
+    tag: str(),
+  },
+});
+
+export const fileLink = defineObject({
+  apiName: "FileLink",
+  displayName: "Link",
+  pluralDisplayName: "Links",
+  description: "A directed link from a committed file to a target path, stored as a link:PATH tag in the same awai-graph-v1 record (exposed as Link / FileLink in Ontology SQL and Ayatori; @osdk/maker reserves the bare apiName 'Link').",
+  primaryKeyPropertyApiName: "linkId",
+  titlePropertyApiName: "dst",
+  properties: {
+    linkId: str(),
+    src: str(),
+    dst: str(),
+  },
+});
+
+export const File = fileObject;
+export const Tag = tagObject;
+export const Link = fileLink;
+
+export const fileTags = defineLink({
+  apiName: "file-tags",
+  one: { object: fileObject, metadata: { apiName: "tags" } },
+  toMany: { object: tagObject, metadata: { apiName: "file" } },
+  manyForeignKeyProperty: "path",
+});
+
+export const fileOutgoingLinks = defineLink({
+  apiName: "file-outgoing-links",
+  one: { object: fileObject, metadata: { apiName: "outgoingLinks" } },
+  toMany: { object: fileLink, metadata: { apiName: "sourceFile" } },
+  manyForeignKeyProperty: "src",
+});
+
+export const fileIncomingLinks = defineLink({
+  apiName: "file-incoming-links",
+  one: { object: fileObject, metadata: { apiName: "incomingLinks" } },
+  toMany: { object: fileLink, metadata: { apiName: "targetFile" } },
+  manyForeignKeyProperty: "dst",
 });

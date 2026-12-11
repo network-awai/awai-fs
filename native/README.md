@@ -15,15 +15,18 @@ awaifs search   DRIVE KEY LIMIT DIR AFTER TAG... [-- TAG...]
 awaifs find     DRIVE KEY TEXT                  the paths that hold it
 awaifs links    DRIVE KEY PATH out|in|both STEPS   what can be reached from a file, and in how many steps
 awaifs grep     DRIVE KEY names|lines TEXT      the files that hold it, or PATH:NUMBER:LINE; a plain text, not a pattern
+awaifs sql      DRIVE KEY QUERY                 read-only Ontology SQL over File, Tag, and Link (JSON output)
 awaifs serve    DRIVE KEY SOCKET                stays, and answers `ask` from memory, until `ask SOCKET stop`
-awaifs ask      SOCKET COMMAND ...              list, cat, hash, search, find, links, grep or stop, without DRIVE and KEY
+awaifs ask      SOCKET COMMAND ...              list, cat, hash, search, find, links, grep, sql, session or stop, without DRIVE and KEY
 ```
 
 KEY is a file of 32 bytes. OPERATIONS is described at `read-ops`. A save prints its number and commit only once it is
 durable; every failure exits with a status other than 0. `AWAI_THREADS` (default 8) sets how many processes seal and open.
 
 **Staying.** `serve` decrypts the newest commit's names, tags and texts into memory, and writes none of it to a disk itself; macOS may
-swap it out, encrypted. It sees each later save before it answers. Up to `AWAI_CACHE_MIB` (default 512) of text is kept; the
+swap it out, encrypted. It sees each later save before it answers. `ask SOCKET session` keeps a forked read-only SQL session open
+(reading NUL-terminated queries on stdin and writing one JSON line per query on stdout, refreshing on newer saves); `osdk/query.mts`
+uses it to serve both read-only Ontology SQL and Ayatori Datalog over `File`, `Tag`, and `Link` from the same saved record. Up to `AWAI_CACHE_MIB` (default 512) of text is kept; the
 rest is read again when asked. Only the same user can reach its socket, and whoever can may read everything. It exits 70 to
 an asker if an answer broke off.
 

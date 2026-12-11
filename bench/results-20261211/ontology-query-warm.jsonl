@@ -1,0 +1,144 @@
+{"tool": "awaifs-sql-folder", "what": "one tag", "first_ms": 4.2735, "warm_ms": 0.1727, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "two tags", "first_ms": 0.9267, "warm_ms": 0.589, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "name", "first_ms": 0.8151, "warm_ms": 0.6582, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "links out, 1 step", "first_ms": 0.2067, "warm_ms": 0.0384, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "links out, 3 steps", "first_ms": 0.5265, "warm_ms": 0.2104, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "links out, all", "first_ms": 4.5765, "warm_ms": 3.6798, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "links in, 3 steps", "first_ms": 2.372, "warm_ms": 1.9298, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-folder", "what": "links in, all", "first_ms": 69.3834, "warm_ms": 63.0703, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "one tag", "first_ms": 1.4335, "warm_ms": 0.1716, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "two tags", "first_ms": 0.7414, "warm_ms": 0.6114, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "name", "first_ms": 0.842, "warm_ms": 0.49, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "links out, 1 step", "first_ms": 0.2285, "warm_ms": 0.0379, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "links out, 3 steps", "first_ms": 0.8342, "warm_ms": 0.1589, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "links out, all", "first_ms": 2.3062, "warm_ms": 1.789, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "links in, 3 steps", "first_ms": 1.8972, "warm_ms": 1.6429, "right": true, "load": 5.05}
+{"tool": "awaifs-datalog-folder", "what": "links in, all", "first_ms": 36.7166, "warm_ms": 36.5264, "right": true, "load": 5.05}
+{"tool": "awaifs-sql-disk", "what": "one tag", "first_ms": 4.3256, "warm_ms": 0.1719, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "two tags", "first_ms": 1.0301, "warm_ms": 0.5873, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "name", "first_ms": 0.8255, "warm_ms": 0.6622, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "links out, 1 step", "first_ms": 0.1478, "warm_ms": 0.0388, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "links out, 3 steps", "first_ms": 0.5831, "warm_ms": 0.2054, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "links out, all", "first_ms": 4.2119, "warm_ms": 3.7116, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "links in, 3 steps", "first_ms": 2.2251, "warm_ms": 1.987, "right": true, "load": 5.14}
+{"tool": "awaifs-sql-disk", "what": "links in, all", "first_ms": 68.9136, "warm_ms": 62.4571, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "one tag", "first_ms": 1.4665, "warm_ms": 0.1691, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "two tags", "first_ms": 0.736, "warm_ms": 0.6297, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "name", "first_ms": 0.8599, "warm_ms": 0.4892, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "links out, 1 step", "first_ms": 0.1846, "warm_ms": 0.0399, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "links out, 3 steps", "first_ms": 0.7467, "warm_ms": 0.1583, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "links out, all", "first_ms": 2.3263, "warm_ms": 1.7925, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "links in, 3 steps", "first_ms": 1.9599, "warm_ms": 1.6972, "right": true, "load": 5.14}
+{"tool": "awaifs-datalog-disk", "what": "links in, all", "first_ms": 37.858, "warm_ms": 36.5812, "right": true, "load": 5.14}
+{"tool": "yataverse-sql", "what": "one tag", "first_ms": 7.9283, "warm_ms": 0.0859, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "two tags", "first_ms": 2.7392, "warm_ms": 0.3673, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "name", "first_ms": 6.3054, "warm_ms": 3.5, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "links out, 1 step", "first_ms": 4.124, "warm_ms": 0.0118, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "links out, 3 steps", "first_ms": 0.6269, "warm_ms": 0.0766, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "links out, all", "first_ms": 4.1601, "warm_ms": 2.1205, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "links in, 3 steps", "first_ms": 5.3533, "warm_ms": 1.142, "right": true, "load": 5.05}
+{"tool": "yataverse-sql", "what": "links in, all", "first_ms": 50.2988, "warm_ms": 40.8197, "right": true, "load": 5.05}
+{"tool": "ayatori", "what": "one tag", "first_ms": 70.7717, "warm_ms": 0.2207, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "two tags", "first_ms": 33.0084, "warm_ms": 1.3999, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "name", "first_ms": 103.8578, "warm_ms": 10.3753, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "links out, 1 step", "first_ms": 20.7653, "warm_ms": 0.0503, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "links out, 3 steps", "first_ms": 0.4082, "warm_ms": 0.2422, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "links out, all", "first_ms": 19.7638, "warm_ms": 5.788, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "links in, 3 steps", "first_ms": 24.341, "warm_ms": 1.4313, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "links in, all", "first_ms": 336.4958, "warm_ms": 278.9118, "right": true, "load": 5.27}
+{"tool": "ayatori", "what": "one tag", "first_ms": 73.3821, "warm_ms": 0.2155, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "two tags", "first_ms": 31.6574, "warm_ms": 1.3897, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "name", "first_ms": 100.5243, "warm_ms": 11.0678, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "links out, 1 step", "first_ms": 23.2872, "warm_ms": 0.0506, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "links out, 3 steps", "first_ms": 2.64, "warm_ms": 0.2507, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "links out, all", "first_ms": 20.8628, "warm_ms": 6.4322, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "links in, 3 steps", "first_ms": 29.888, "warm_ms": 1.4, "right": true, "load": 4.76}
+{"tool": "ayatori", "what": "links in, all", "first_ms": 328.2688, "warm_ms": 274.7496, "right": true, "load": 4.76}
+{"tool": "yataverse-sql", "what": "one tag", "first_ms": 7.9165, "warm_ms": 0.0867, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "two tags", "first_ms": 2.6973, "warm_ms": 0.3535, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "name", "first_ms": 6.359, "warm_ms": 3.5155, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "links out, 1 step", "first_ms": 3.9741, "warm_ms": 0.0118, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "links out, 3 steps", "first_ms": 0.6391, "warm_ms": 0.0787, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "links out, all", "first_ms": 5.7018, "warm_ms": 2.0859, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "links in, 3 steps", "first_ms": 5.366, "warm_ms": 1.1381, "right": true, "load": 4.86}
+{"tool": "yataverse-sql", "what": "links in, all", "first_ms": 49.0216, "warm_ms": 39.5494, "right": true, "load": 4.86}
+{"tool": "awaifs-sql-disk", "what": "one tag", "first_ms": 4.6988, "warm_ms": 0.175, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "two tags", "first_ms": 0.92, "warm_ms": 0.588, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "name", "first_ms": 0.897, "warm_ms": 0.6555, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "links out, 1 step", "first_ms": 0.1559, "warm_ms": 0.0368, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "links out, 3 steps", "first_ms": 0.6068, "warm_ms": 0.2045, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "links out, all", "first_ms": 4.525, "warm_ms": 3.7667, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "links in, 3 steps", "first_ms": 2.3145, "warm_ms": 1.904, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-disk", "what": "links in, all", "first_ms": 65.1184, "warm_ms": 62.9715, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "one tag", "first_ms": 1.3973, "warm_ms": 0.1718, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "two tags", "first_ms": 0.789, "warm_ms": 0.6123, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "name", "first_ms": 0.7887, "warm_ms": 0.4905, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "links out, 1 step", "first_ms": 0.1938, "warm_ms": 0.0403, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "links out, 3 steps", "first_ms": 0.8332, "warm_ms": 0.1646, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "links out, all", "first_ms": 2.3507, "warm_ms": 1.774, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "links in, 3 steps", "first_ms": 2.0281, "warm_ms": 1.6467, "right": true, "load": 5.2}
+{"tool": "awaifs-datalog-disk", "what": "links in, all", "first_ms": 38.1139, "warm_ms": 36.7976, "right": true, "load": 5.2}
+{"tool": "awaifs-sql-folder", "what": "one tag", "first_ms": 7.8079, "warm_ms": 0.173, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "two tags", "first_ms": 0.8854, "warm_ms": 0.5868, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "name", "first_ms": 0.7987, "warm_ms": 0.6622, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "links out, 1 step", "first_ms": 0.1573, "warm_ms": 0.0481, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "links out, 3 steps", "first_ms": 0.6908, "warm_ms": 0.1888, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "links out, all", "first_ms": 4.6733, "warm_ms": 3.8131, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "links in, 3 steps", "first_ms": 2.2546, "warm_ms": 1.89, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "links in, all", "first_ms": 65.7282, "warm_ms": 63.2443, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "one tag", "first_ms": 1.4444, "warm_ms": 0.1737, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "two tags", "first_ms": 0.7388, "warm_ms": 0.6098, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "name", "first_ms": 0.8265, "warm_ms": 0.484, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "links out, 1 step", "first_ms": 0.1764, "warm_ms": 0.0401, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "links out, 3 steps", "first_ms": 0.7948, "warm_ms": 0.1569, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "links out, all", "first_ms": 2.1925, "warm_ms": 1.783, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "links in, 3 steps", "first_ms": 1.907, "warm_ms": 1.6379, "right": true, "load": 5.09}
+{"tool": "awaifs-datalog-folder", "what": "links in, all", "first_ms": 36.8708, "warm_ms": 37.7203, "right": true, "load": 5.09}
+{"tool": "awaifs-sql-folder", "what": "one tag", "first_ms": 4.5793, "warm_ms": 0.1803, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "two tags", "first_ms": 1.0025, "warm_ms": 0.6279, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "name", "first_ms": 0.801, "warm_ms": 0.6779, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "links out, 1 step", "first_ms": 0.1588, "warm_ms": 0.0396, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "links out, 3 steps", "first_ms": 0.6115, "warm_ms": 0.2069, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "links out, all", "first_ms": 4.487, "warm_ms": 4.1094, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "links in, 3 steps", "first_ms": 2.5744, "warm_ms": 2.0332, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-folder", "what": "links in, all", "first_ms": 67.1614, "warm_ms": 64.5026, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "one tag", "first_ms": 1.7472, "warm_ms": 0.1903, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "two tags", "first_ms": 0.8503, "warm_ms": 0.649, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "name", "first_ms": 0.9017, "warm_ms": 0.5032, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "links out, 1 step", "first_ms": 0.2588, "warm_ms": 0.0448, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "links out, 3 steps", "first_ms": 0.8383, "warm_ms": 0.1643, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "links out, all", "first_ms": 2.4701, "warm_ms": 2.0284, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "links in, 3 steps", "first_ms": 2.1182, "warm_ms": 1.6584, "right": true, "load": 4.77}
+{"tool": "awaifs-datalog-folder", "what": "links in, all", "first_ms": 38.8387, "warm_ms": 38.6724, "right": true, "load": 4.77}
+{"tool": "awaifs-sql-disk", "what": "one tag", "first_ms": 4.3534, "warm_ms": 0.1714, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "two tags", "first_ms": 1.0053, "warm_ms": 0.6072, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "name", "first_ms": 0.8665, "warm_ms": 0.6738, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "links out, 1 step", "first_ms": 0.2331, "warm_ms": 0.0413, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "links out, 3 steps", "first_ms": 0.5581, "warm_ms": 0.2174, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "links out, all", "first_ms": 4.3032, "warm_ms": 3.8831, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "links in, 3 steps", "first_ms": 2.5405, "warm_ms": 1.9182, "right": true, "load": 4.73}
+{"tool": "awaifs-sql-disk", "what": "links in, all", "first_ms": 67.3902, "warm_ms": 63.2242, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "one tag", "first_ms": 1.4542, "warm_ms": 0.1746, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "two tags", "first_ms": 0.7654, "warm_ms": 0.6163, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "name", "first_ms": 0.8086, "warm_ms": 0.4874, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "links out, 1 step", "first_ms": 0.1843, "warm_ms": 0.0405, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "links out, 3 steps", "first_ms": 0.7916, "warm_ms": 0.1649, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "links out, all", "first_ms": 2.4025, "warm_ms": 1.8077, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "links in, 3 steps", "first_ms": 2.0278, "warm_ms": 1.6307, "right": true, "load": 4.73}
+{"tool": "awaifs-datalog-disk", "what": "links in, all", "first_ms": 37.329, "warm_ms": 36.8415, "right": true, "load": 4.73}
+{"tool": "yataverse-sql", "what": "one tag", "first_ms": 8.7131, "warm_ms": 0.0905, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "two tags", "first_ms": 2.7533, "warm_ms": 0.3618, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "name", "first_ms": 6.4493, "warm_ms": 3.556, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "links out, 1 step", "first_ms": 4.0716, "warm_ms": 0.0118, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "links out, 3 steps", "first_ms": 0.6778, "warm_ms": 0.075, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "links out, all", "first_ms": 4.4267, "warm_ms": 2.1016, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "links in, 3 steps", "first_ms": 5.4677, "warm_ms": 1.139, "right": true, "load": 4.67}
+{"tool": "yataverse-sql", "what": "links in, all", "first_ms": 50.1281, "warm_ms": 40.6394, "right": true, "load": 4.67}
+{"tool": "ayatori", "what": "one tag", "first_ms": 75.513, "warm_ms": 0.2045, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "two tags", "first_ms": 37.7638, "warm_ms": 1.4818, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "name", "first_ms": 107.9283, "warm_ms": 11.1615, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "links out, 1 step", "first_ms": 20.3801, "warm_ms": 0.0503, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "links out, 3 steps", "first_ms": 0.8512, "warm_ms": 0.252, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "links out, all", "first_ms": 22.7829, "warm_ms": 6.2859, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "links in, 3 steps", "first_ms": 24.347, "warm_ms": 1.4071, "right": true, "load": 5.47}
+{"tool": "ayatori", "what": "links in, all", "first_ms": 398.2055, "warm_ms": 284.0903, "right": true, "load": 5.47}
