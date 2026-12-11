@@ -1,39 +1,13 @@
 (ns graph
   "AWAI-4398: awai-graph-v1 speed. One JSON line. nbb -cp src:bench bench/graph.cljs <stage> <dir> ...
     seal <dir> file <source> | small <count> <bytes-each>      read <dir>      update <dir> <times>"
-  (:require [awai.graph.drive :as drive] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree] [awai.wnfs.model :as m]
+  (:require [awai.graph.drive :as drive] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree]
             ["node:fs" :as fs] ["node:path" :as path] ["node:crypto" :as crypto] ["node:os" :as os]
-            [awai.graph.pool :as pool] [awai.graph.tags :as tags] ["node:worker_threads" :as wt]))
+            [awai.graph.pool :as pool] [awai.graph.tags :as tags] [awai.graph.saver :as saver] ["node:worker_threads" :as wt]))
 (def now #(js/performance.now))
 (defn out [m] (println (js/JSON.stringify (clj->js (assoc m :load1 (first (os/loadavg)) :rssMiB (js/Math.round (/ (.-maxRSS (js/process.resourceUsage)) 1024)))))))
-;; A directory as files: path -> file name. Sizes and times come from stat, so unchanged files are not read.
-(defn walk [dir under visit]
-  (doseq [entry (fs/readdirSync dir #js {:withFileTypes true})]
-    (let [file (str dir "/" (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
-      (cond (.isDirectory entry) (walk file name visit) (.isFile entry) (visit name file)))))
-;; Opened only while it is read, and never more than one at a time.
-(defn lazy-source [file size mtime]
-  (let [opened (atom nil)]
-    {:size size :mtime mtime :file file
-     :read-block (fn [i]
-                   (let [source (or @opened (reset! opened (tree/file-source file)))
-                         _ (when-not (= size (:size source)) (throw (js/Error. "file changed")))
-                         data ((:read-block source) i)]
-                     (when (= i (dec (js/Math.ceil (/ size m/max-plaintext-block)))) ((:close source)) (reset! opened nil))
-                     data))}))
-(defn changed [d head dir]
-  (let [saved (js/Map.) changes (volatile! (transient {}))]
-    (when head (drive/each-file d head (fn [p size mtime] (.set saved p #js [size mtime]))))
-    (walk (path/resolve dir) ""
-          (fn [name file]
-            (let [stat (fs/statSync file) mtime (js/Math.floor (.-mtimeMs stat)) old (.get saved name)]
-              (when old (.delete saved name))
-              (when-not (and old (= mtime (aget old 1)) (= (.-size stat) (aget old 0)))
-                (vswap! changes assoc! name (lazy-source file (.-size stat) mtime))))))
-    (.forEach saved (fn [_ name] (vswap! changes assoc! name nil)))
-    (persistent! @changes)))
 (defn random-source [n] (tree/u8-source (js/Uint8Array.from (crypto/randomBytes n))))
-(def threads (js/parseInt (or js/process.env.AWAI_THREADS "4")))
+(def threads (js/parseInt (or js/process.env.AWAI_THREADS "6")))
 ;; A thread loads whatever this process was started from: nbb with the worker file, or the compiled file itself.
 (defn spawn [data]
   (let [nbb? (seq *command-line-args*)]
@@ -50,13 +24,15 @@
                              (into {} (for [i (range (js/parseInt x))] [(str "d" (mod i 100) "/f" i) (random-source (js/parseInt y))])))
                  t (now) head (drive/commit! d (drive/head d) changes 0) ms (- (now) t)]
              (out {:stage "graph-seal" :bytes (reduce + (map :size (vals changes))) :files (:files head) :ms ms}))
-    "save-dir" (let [head (drive/head d) _ (when-not head (drive/start-threads! d)) changes (changed d head kind)]
+    "save-dir" (let [head (drive/head d) _ (when-not head (drive/start-threads! d)) changes (saver/changed d head kind)]
                  (when (seq changes) (drive/commit! d head changes 0))
                  (out {:stage "graph-save-dir" :changed (count changes)}))
     ;; One file the caller knows has changed.
-    "save-file" (let [file (path/join kind x) stat (fs/statSync file)]
-                  (drive/commit! d (drive/head d) {x (lazy-source file (.-size stat) (js/Math.floor (.-mtimeMs stat)))} 0)
-                  (out {:stage "graph-save-file"}))
+    "save-file" (do (drive/commit! d (drive/head d) (saver/one-file kind x) 0)
+                    (out {:stage "graph-save-file"}))
+    ;; Stays running, to be asked to save the directory `kind` through the socket `x`.
+    "serve" (saver/start #(drive/open-drive (batch/batch-store (str dir "/blocks")) dir (js/Uint8Array.from (js/Buffer.alloc 32 9)) {:spawn spawn :threads threads})
+                         kind x #(println "ready"))
     "restore-dir" (let [head (drive/head d)]
                     (doseq [{name :path} (drive/files d head)]
                       (let [file (path/join kind name) _ (fs/mkdirSync (path/dirname file) #js {:recursive true}) fd (fs/openSync file "wx")]

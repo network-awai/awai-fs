@@ -4,12 +4,13 @@
   bench/compare.py TOOLS WORK RUNS OUT.jsonl [TOOL ...]
 
 TOOLS holds restic, kopia and wnfsbench; `ipfs` and `clojure` come from PATH, and awai is bench/compile.sh's output.
-Each step is one process, timed from start to exit, except cryptomator (its JVM start is left out). A step waits for
+Each step is one process, timed from start to exit, except cryptomator (its JVM start is left out) and awai-resident
+(saves go to a process that is already running). A step waits for
 the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. Every restore is compared with
 the original, byte for byte. Failures and timeouts are recorded as such, never as 0.
 Kubo does not encrypt. The rs-wnfs and cryptomator programs here never ask for a flush to disk; the others do what they do by default.
 """
-import json, os, shutil, subprocess, sys, time
+import json, os, shutil, subprocess, sys, tempfile, time
 tools, work, runs, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
 only = sys.argv[5:] or ['awai', 'restic', 'kopia', 'kubo', 'cryptomator', 'rs-wnfs']
 here = os.path.dirname(os.path.abspath(__file__))
@@ -39,12 +40,27 @@ class Tool:
     """store = this tool's repository; save/restore take a plain directory."""
     def __init__(self, name): self.name, self.store = name, os.path.join(work, 'store')
     def init(self): pass
+    def end(self): pass
     def update(self, src, changed): return self.save(src) # tools that can be told which file changed override this
 class Awai(Tool):
     js = os.path.join(here, '..', '.agent-output', 'compiled', 'graph.cjs')
     def save(self, src): run(['node', '--no-warnings', self.js, 'save-dir', self.store, src])
     def restore(self, to): run(['node', '--no-warnings', self.js, 'restore-dir', self.store, to])
     def update(self, src, changed): run(['node', '--no-warnings', self.js, 'save-file', self.store, src, changed])
+class Resident(Awai):
+    """awai already running, as a user would leave it: its start is not timed, but reported by itself. curl asks it."""
+    process = None
+    def init(self):
+        self.private = tempfile.mkdtemp(dir='/tmp'); self.socket = self.private + '/s'; start = time.monotonic()
+        self.process = subprocess.Popen(['node', '--no-warnings', self.js, 'serve', self.store, self.src, self.socket], stdout=subprocess.PIPE, text=True)
+        if not self.process.stdout.readline(): raise subprocess.CalledProcessError(1, 'serve')
+        print({'resident started in ms': round((time.monotonic() - start) * 1000)}, flush=True)
+    def ask(self, **what):
+        return json.loads(run(['curl', '-sS', '--fail-with-body', '--unix-socket', self.socket, 'http://localhost/', '-d', json.dumps(what)]))['changed']
+    def save(self, src): self.ask(op='save')
+    def update(self, src, changed): assert self.ask(op='save-file', path=changed) == 1
+    def end(self):
+        if self.process: self.process.kill(); self.process.wait(); shutil.rmtree(self.private)
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -74,7 +90,7 @@ class Cryptomator(Tool):
     def update(self, src, changed):
         one = os.path.join(work, 'one'); shutil.rmtree(one, ignore_errors=True); os.makedirs(os.path.dirname(os.path.join(one, changed)))
         shutil.copy2(os.path.join(src, changed), os.path.join(one, changed)); return self.c('save', one)
-make_tool = {'awai': Awai, 'restic': Restic, 'kopia': Kopia, 'kubo': Kubo, 'rs-wnfs': Wnfs, 'cryptomator': Cryptomator}
+make_tool = {'awai': Awai, 'awai-resident': Resident, 'restic': Restic, 'kopia': Kopia, 'kubo': Kubo, 'rs-wnfs': Wnfs, 'cryptomator': Cryptomator}
 
 os.makedirs(work, exist_ok=True)
 data = {'one 256 MiB file': make('big', 1, 268435456), '10,000 files of 4 KiB': make('small', 10000, 4096)}
@@ -96,10 +112,10 @@ for number in range(runs):
                 with open(out, 'a') as f: f.write(json.dumps(row) + '\n')
                 print(row, flush=True); return row['ms'] != 'unknown'
             try: tool.init()
-            except subprocess.CalledProcessError as e: record({'tool': name, 'step': 'init', 'ms': 'unknown', 'why': ((e.stdout or '') + (e.stderr or ''))[-400:]}); continue
+            except subprocess.CalledProcessError as e: tool.end(); record({'tool': name, 'step': 'init', 'ms': 'unknown', 'why': ((e.stdout or '') + (e.stderr or ''))[-400:]}); continue
             warm(src)
             row = step('save', lambda: tool.save(src)); row['storedBytes'] = size(tool.store) if os.path.isdir(tool.store) else 'unknown'
-            if not record(row): continue
+            if not record(row): tool.end(); continue
             row = step('restore', lambda: tool.restore(os.path.join(work, 'restored')))
             if row['ms'] != 'unknown' and subprocess.run(['diff', '-rq', src, os.path.join(work, 'restored')], stdout=subprocess.DEVNULL).returncode:
                 row.update(ms='unknown', why='restored data differs')
@@ -109,7 +125,8 @@ for number in range(runs):
             if dataset.startswith('10,000'):
                 changed = 'd7/f507'
                 with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
-                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'cryptomator', 'rs-wnfs') else None
+                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'awai-resident', 'cryptomator', 'rs-wnfs') else None
                 if name not in ('cryptomator', 'rs-wnfs'):
                     with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
                     record(step('find and save one changed file', lambda: tool.save(src)))
+            tool.end()
