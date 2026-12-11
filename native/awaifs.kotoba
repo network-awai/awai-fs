@@ -62,7 +62,7 @@
   (let [p (alloc h (* 4 (+ 1 (string-length s))))] (do (text-at h p s) p)))
 ;; Ends the process, taking away a file that was not finished: on a full disk it would keep its space.
 (defn- leave [h :i64] :i64
-  (do (when (not= 0 (g h V-TEMP)) (c1 h F-UNLINK (g h V-TEMP))) (c1 h F-EXIT 1)))
+  (do (when (not= 0 (g h V-TEMP)) (c1 h F-UNLINK (g h V-TEMP))) (if (= 0 (g h V-CONN)) (c1 h F-EXIT 1) (answered h 1))))
 (defn- die [h :i64 s :string] :i64
   (let [p (cstr h (string-concat "awaifs: " (string-concat s "\n")))]
     (do (say-end h) (c3 h F-WRITE 2 p (c1 h F-STRLEN p)) (leave h))))
@@ -236,8 +236,8 @@
                        (if (> i 2) most
                          (recur (+ i 1) (if (and (and (read-unit? h p (* i UNIT)) (unit-good? h p DISK-MARK)) (and (same? h (+ p 32) (g h V-DID) 16) (> (ld h (+ p 8)) most))) (ld h (+ p 8)) most))))]
           (read-log h p marked)))))
-(defn- read-log [h :i64 p :i64 marked :i64] :i64 ; every record. The log ends at the first unit that is not one, but not before the mark
-  (loop [at DISK-START lost 0]
+(defn- read-log [h :i64 p :i64 marked :i64] :i64 ; every record from V-END on. The log ends at the first unit that is not one, but not before the mark
+  (loop [at (g h V-END) lost 0]
     (let [room? (<= (+ at UNIT) (- (g h V-DSIZE) UNIT))
           good? (and room? (and (read-unit? h p at) (and (unit-good? h p DISK-RECORD) (same? h (+ p 32) (g h V-DID) 16))))
           next (if good? (and (or (= lost 1) (same? h (+ p 48) (g h V-CHAIN) 32)) (and (= (ld h (+ p 24)) at) (>= (ld h (+ p 16)) 0))) false)]
@@ -1185,7 +1185,7 @@
 ;; A unit is one chunk, 64 bytes: {source or 0, index, length, ref, ...}. A source is an edit's {file, size, device, inode, time (16)}.
 ;; A job is up to 64 units in a row. Job j goes to worker j mod W and comes back in order, through memory they share;
 ;; each pipe message is one job number, and is what orders the two processes' use of that memory.
-(def SLOT 327680) (def SLOTS 3)
+(def SLOT 524288) (def SLOTS 3)
 (defn- unit-at [h :i64 i :i64] :i64 (+ (ld h (+ (g h V-UNITS) 16)) (* i 64)))
 (defn- new-unit [h :i64 v :i64 source :i64 index :i64 n :i64 ref :i64] :i64 ; a list whose items are 64 bytes
   (let [k (ld h (+ v 8)) cap (ld h v)]
@@ -1233,7 +1233,7 @@
           (do (need h (and (>= n 1) (<= n CHUNK)) "chunk-bound")
               (if (= tag 0) (do (need h (= (- m 1) n) "file-size") (copy h (+ to 8) (+ data 1) n))
                 (do (need h (= tag 1) "unknown-chunk") (need h (= n (unzstd h (+ data 1) (- m 1) (+ to 8) n)) "file-size")))
-              (st h to n) (+ 8 n)))))))
+              (st h to n) (if (= 5 (g h V-MODE)) (+ 8 n (make-filter h (+ to 8) n)) (+ 8 n))))))))
 (defn- job-end [h :i64 from :i64] :i64 ; a job's last unit, plus one
   (let [n (vlen h (g h V-UNITS))]
     (loop [i from sum 0]
@@ -1245,6 +1245,7 @@
   (cond (= 1 (g h V-MODE)) (write-all h 1 p n)
         (= 2 (g h V-MODE)) (c3 h F-SHA-UPDATE (g h V-SHA) p n)
         (or (= 4 (g h V-MODE)) (= file (g h V-BADFILE))) 0 ; 4: only checks
+        (> (g h V-MODE) 4) (keep-text h p n file end)
         :else (do (when (= 0 (g h V-OUTFD)) (out-file h file))
                   (when (> (g h V-OUTFD) 0)
                     (do (write-all h (g h V-OUTFD) p n)
@@ -1255,7 +1256,7 @@
                                 (need h (= 0 (s32 (c1 h F-CLOSE fd))) "write failed") (g! h V-OUTFD 0)))))))))
 (defn- give-up [h :i64 file :i64] :i64 ; a file that cannot be restored whole is not left in part
   (when (not= file (g h V-BADFILE))
-    (do (report h (if (= 4 (g h V-MODE)) "damaged: " "not restored: ") (ld h file) (ld h (+ file 8))) (g! h V-BADFILE file)
+    (do (report h (if (>= (g h V-MODE) 4) "damaged: " "not restored: ") (ld h file) (ld h (+ file 8))) (g! h V-BADFILE file) (when (> (g h V-MODE) 4) (st h (+ file 72) 1))
         (when (> (g h V-OUTFD) 0)
           (let [path (join h (g h V-OUTDIR) (ld h file) (ld h (+ file 8)))]
             (do (c1 h F-CLOSE (g h V-OUTFD)) (g! h V-OUTFD 0) (c1 h F-UNLINK path)))))))
@@ -1277,7 +1278,8 @@
       (if (= n 0) (do (lose h (ld h unit)) 72)
        (do (store-block h (+ from 8) (+ from 72) n) (copy h (ld h (+ unit 24)) (+ from 8) 64) (+ 72 n)))
       (do (if (= n 0) (give-up h (ld h unit)) 0)
-          (when (> n 0) (deliver h (+ from 8) n (ld h unit) (ld h (+ unit 8)))) (+ 8 n)))))
+          (when (> n 0) (deliver h (+ from 8) n (ld h unit) (ld h (+ unit 8))))
+          (if (= 5 (g h V-MODE)) (do (keep-filter h (ld h unit) (+ from 8 n) n) (+ 8 n (filter-size n))) (+ 8 n))))))
 (defn- take-job [h :i64 from :i64 to :i64 slot :i64] :i64
   (loop [i from at 0] (if (= i to) at (recur (+ i 1) (+ at (take-unit h (unit-at h i) (+ slot at)))))))
 (defn- message [h :i64 fn :i64 fd :i64 at :i64] :bool (= 8 (c3 h fn fd at 8)))
@@ -1501,6 +1503,9 @@
     (do (sb h (+ p 23) 32)
         (loop [i 22 x x] (do (sb h (+ p i) (+ 48 (rem x 10))) (if (< x 10) (say h (+ p i) (- 24 i)) (recur (- i 1) (quot x 10))))))))
 (def V-DIGITS 2696)
+(defn- say-digits [h :i64 x :i64] :i64 ; without the space
+  (let [p (alloc-digits h)]
+    (loop [i 22 x x] (do (sb h (+ p i) (+ 48 (rem x 10))) (if (< x 10) (say h (+ p i) (- 23 i)) (recur (- i 1) (quot x 10)))))))
 (defn- alloc-digits [h :i64] :i64 (do (when (= 0 (g h V-DIGITS)) (g! h V-DIGITS (alloc h 32))) (g h V-DIGITS)))
 (defn- print-hex [h :i64 p :i64 n :i64] :i64
   (let [out (alloc h (* 2 n)) digit (cstr h "0123456789abcdef")]
@@ -1569,6 +1574,93 @@
   (let [units (unit-list h) inline (entry-units h entry units)]
     (do (g! h V-UNITS units) (g! h V-MODE mode)
         (if (not= inline 0) (deliver h inline (entry-field h entry 0) entry 1) (run-units h threads)))))
+;; Every file, kept in memory to be searched: an entry's first 32 bytes, then {size, text or 0, filter or 0, its bits - 1, length so
+;; far, 1 if damaged, 1 if found, 1 if the text was allocated}. A filter says which three bytes in a row are not in a text:
+;; a bit for each of their hashes. Only files of one chunk, of at most 65,536 bytes, have one.
+(def V-FILES 2704) (def V-DB 2712) (def V-CACHED 2720) (def V-ROOM 2728) (def V-WANTED 2736) (def V-WANTEDN 2744) (def V-CONN 2752)
+(def V-NEXTHEAD 2760) (def V-LOG 2768) (def V-SEQ 2776) (def V-CHANGED 2784) (def V-LISTEN 2792) (def V-PARENT 2800)
+(defn- filter-size [n :i64] :i64 (if (or (= n 0) (> n 65536)) 0 (loop [f 32] (if (>= (* 2 f) n) f (recur (* 2 f))))))
+(defn- gram [w :i64] :i64 (shr (* (bit-and w 16777215) 2654435761) 16))
+(defn- make-filter [h :i64 p :i64 n :i64] :i64 ; after the text
+  (let [f (filter-size n) at (+ p n) most (- (* 8 f) 1) mem (memory h)]
+    (do (when (> f 0) (do (c3 h F-MEMSET at 0 f)
+          (loop [i 0] (if (> (+ i 3) n) 0
+                        (let [b (bit-and most (gram (mem 0 (+ p i) 0))) w (+ at (bit-and (shr b 3) -8))]
+                          (do (mem 1 w (bit-or (mem 0 w 0) (shl 1 (bit-and b 63)))) (recur (+ i 1))))))))
+        f)))
+(defn- keep-filter [h :i64 file :i64 at :i64 n :i64] :i64
+  (let [f (filter-size n)]
+    (when (and (> f 0) (= n (ld h (+ file 32)))) (do (st h (+ file 48) (dup h at f)) (st h (+ file 56) (- (* 8 f) 1))))))
+(defn- possible? [h :i64 file :i64 p :i64 n :i64] :bool ; may the text be in the file?
+  (let [bits (ld h (+ file 48)) most (ld h (+ file 56))]
+    (cond (> n (ld h (+ file 32))) false
+          (= bits 0) true
+          :else (loop [i 0] (if (> (+ i 3) n) true
+                              (let [b (bit-and most (gram (ld h (+ p i))))]
+                                (if (= 1 (bit-and 1 (shr (ld h (+ bits (bit-and (shr b 3) -8))) (bit-and b 63)))) (recur (+ i 1)) false)))))))
+(defn- in-text? [h :i64 file :i64 text :i64] :bool (not= 0 (c5 h F-MEMMEM text (ld h (+ file 32)) (g h V-WANTED) (g h V-WANTEDN) 0)))
+(defn- keep-text [h :i64 p :i64 n :i64 file :i64 end :i64] :i64 ; mode 5: keeps it. Mode 6: looks in it
+  (let [size (ld h (+ file 32))]
+    (when (not (and (= 5 (g h V-MODE)) (> (+ size (g h V-CACHED)) (g h V-ROOM))))
+      (do (when (= 0 (ld h (+ file 40))) (do (st h (+ file 40) (alloc h size)) (st h (+ file 88) 1)))
+          (copy h (+ (ld h (+ file 40)) (ld h (+ file 64))) p n) (st h (+ file 64) (+ n (ld h (+ file 64))))
+          (when (= end 1)
+            (if (= 5 (g h V-MODE)) (g! h V-CACHED (+ size (g h V-CACHED)))
+              (do (when (in-text? h file (ld h (+ file 40))) (st h (+ file 80) 1)) (drop-text h file))))))))
+(defn- drop-text [h :i64 file :i64] :i64
+  (do (when (= 1 (ld h (+ file 88))) (c1 h F-FREE (ld h (+ file 40)))) (st h (+ file 40) 0) (st h (+ file 64) 0) (st h (+ file 88) 0)))
+(defn- new-file [h :i64 e :i64 units :i64] :i64
+  (let [f (c2 h F-CALLOC 1 96)]
+    (do (copy h f e 32) (st h (+ f 32) (entry-field h e 0)) (st h (+ f 40) (entry-units h f units)) f)))
+(defn- forget-file [h :i64 f :i64] :i64
+  (do (when (and (= 1 (ld h (+ f 88))) (= (ld h (+ f 64)) (ld h (+ f 32)))) (g! h V-CACHED (- (g h V-CACHED) (ld h (+ f 32)))))
+      (drop-text h f) (when (not= 0 (ld h (+ f 48))) (c1 h F-FREE (ld h (+ f 48)))) (c1 h F-FREE f)))
+(defn- load-files [h :i64 root :i64 threads :i64] :i64 ; what did not change since the last time is kept
+  (let [new (entries-of h root) old (g h V-FILES) m (if (= old 0) 0 (vlen h old)) out (vnew h) units (unit-list h)]
+    (do (g! h V-MODE 5) (g! h V-SOFT 1)
+        (loop [i 0 j 0]
+          (let [c (cond (= i (vlen h new)) 1 (= j m) -1 :else (before h (vat h new i) (vat h old j)))]
+            (cond (and (= i (vlen h new)) (= j m)) 0
+                  (< c 0) (do (vput h out (new-file h (vat h new i) units)) (recur (+ i 1) j))
+                  (> c 0) (do (forget-file h (vat h old j)) (recur i (+ j 1)))
+                  :else (let [e (vat h new i) f (vat h old j) k (ld h (+ e 24))]
+                          (if (and (= k (ld h (+ f 24))) (same? h (ld h (+ e 16)) (ld h (+ f 16)) k)) (vput h out f)
+                            (do (forget-file h f) (vput h out (new-file h e units))))
+                          (recur (+ i 1) (+ j 1))))))
+        (g! h V-UNITS units) (run-units h threads)
+        (loop [i 0] (if (= i (vlen h out)) 0 (do (when (= 1 (ld h (+ (vat h out i) 72))) (drop-text h (vat h out i))) (recur (+ i 1)))))
+        (g! h V-FILES out))))
+(defn- files-of [h :i64 root :i64] :i64 (if (= 0 (g h V-FILES)) (entries-of h root) (g h V-FILES)))
+;; The files that hold a text, or the lines that do. What cannot be read ends it, after the rest, as a failure.
+(defn- grep [h :i64 root :i64 threads :i64] :i64
+  (let [names? (is? h (arg h 4) "names") _ (need h (or names? (is? h (arg h 4) "lines")) "invalid-search") text (arg h 5) n (c1 h F-STRLEN text) _ (need h (> n 0) "invalid-search")
+        _ (do (bind h F-MEMCHR "memchr") (g! h V-WANTED text) (g! h V-WANTEDN n) (when (= 0 (g h V-FILES)) (do (g! h V-ROOM (room h)) (load-files h root threads))))
+        files (g h V-FILES) units (unit-list h)]
+    (do (loop [i 0] ; those that are not in memory
+          (if (= i (vlen h files)) 0
+            (let [f (vat h files i)]
+              (do (when (and (and (= 0 (ld h (+ f 40))) (= 0 (ld h (+ f 72)))) (possible? h f text n)) (entry-units h f units)) (recur (+ i 1))))))
+        (g! h V-MODE 6) (g! h V-UNITS units) (g! h V-SOFT 1) (g! h V-BADFILE 0) (run-units h threads)
+        (loop [i 0 damaged 0]
+          (if (= i (vlen h files)) (need h (= damaged 0) "damaged: not everything was searched")
+            (let [f (vat h files i) p (ld h (+ f 40))]
+              (do (when (or (= 1 (ld h (+ f 80))) (and (not= p 0) (and (possible? h f text n) (in-text? h f p))))
+                    (if (or names? (= p 0)) (say-line h (ld h f) (ld h (+ f 8))) (say-matches h f p)))
+                  (recur (+ i 1) (+ damaged (ld h (+ f 72)))))))))))
+(def F-MEMCHR 2808)
+(defn- say-matches [h :i64 f :i64 p :i64] :i64 ; path:number:line
+  (let [end (+ p (ld h (+ f 32))) n (g h V-WANTEDN)]
+    (if (not= 0 (c3 h F-MEMCHR p 0 (- end p))) (do (say h (ld h f) (ld h (+ f 8))) (say h (cstr h ": binary\n") 9))
+      (loop [line p number 1]
+        (let [hit (if (>= line end) 0 (c5 h F-MEMMEM line (- end line) (g h V-WANTED) n 0))]
+          (if (= hit 0) 0
+            (let [start (loop [a line b line] (let [x (c3 h F-MEMCHR b 10 (- hit b))] (if (= x 0) a (recur (+ x 1) (+ x 1)))))
+                  k (loop [b line k number] (if (= b start) k (recur (+ 1 (c3 h F-MEMCHR b 10 (- hit b))) (+ k 1))))
+                  x (c3 h F-MEMCHR hit 10 (- end hit)) stop (if (= x 0) end x)]
+              (do (say h (ld h f) (ld h (+ f 8))) (say h (text-byte h 58) 1) (say-digits h k) (say h (text-byte h 58) 1) (say-line h start (- stop start))
+                  (recur (+ stop 1) (+ k 1))))))))))
+(defn- room [h :i64] :i64 ; how much text may stay in memory
+  (let [p (c1 h F-GETENV (cstr h "AWAI_CACHE_MIB"))] (* 1048576 (if (= p 0) 512 (least 65536 (number h p))))))
 (defn- restore [h :i64 root :i64 mode :i64 threads :i64] :i64 ; mode 3, or 4 to check that it could be
   (let [entries (entries-of h root) units (unit-list h)]
     (do (g! h V-MODE mode) (when (= mode 3) (need h (= 0 (s32 (c2 h F-MKDIR (g h V-OUTDIR) 448))) "cannot create the directory"))
@@ -1606,19 +1698,26 @@
 (defn- tag-in? [h :i64 tags :i64 p :i64 n :i64] :bool
   (let [k (vlen h tags)]
     (loop [i 0] (if (= i k) false (let [x (vat h tags i)] (if (and (= n (c1 h F-STRLEN x)) (same? h x p n)) true (recur (+ i 1))))))))
-(defn- tag-index [h :i64 log :i64 tags :i64] :i64 ; an SQLite database in memory, of some tags only; of links if `tags` is 0
+;; An SQLite database in memory: of some tags only, of links if `tags` is 0, of all if it is -1. Given a database of all up to
+;; the entry `known` of the log, it adds what is newer.
+(defn- tag-index [h :i64 log :i64 tags :i64 db :i64 known :i64] :i64
+  (if (= db 0) (tag-changes h log 0 tags (new-tag-index h)) (do (run-sql h db "BEGIN") (tag-changes h log known tags db))))
+(defn- new-tag-index [h :i64] :i64
   (let [_ (load-library h "/usr/lib/libsqlite3.dylib")
         _ (do (bind h F-SQ-OPEN "sqlite3_open") (bind h F-SQ-EXEC "sqlite3_exec") (bind h F-SQ-PREPARE "sqlite3_prepare_v2")
               (bind h F-SQ-TEXT "sqlite3_bind_text") (bind h F-SQ-INT "sqlite3_bind_int64") (bind h F-SQ-STEP "sqlite3_step")
               (bind h F-SQ-RESET "sqlite3_reset") (bind h F-SQ-COLUMN "sqlite3_column_text"))
         at (alloc h 8) _ (need h (= 0 (s32 (c2 h F-SQ-OPEN (cstr h ":memory:") at))) "invalid-search") db (ld h at)
-        _ (run-sql h db "CREATE TABLE tags (tag TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (tag, path)) STRICT, WITHOUT ROWID; CREATE INDEX by_path ON tags (path); BEGIN")
-        add (prepare h db (cstr h "INSERT OR IGNORE INTO tags VALUES (?, ?)"))
+        _ (run-sql h db "CREATE TABLE tags (tag TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY (tag, path)) STRICT, WITHOUT ROWID; CREATE INDEX by_path ON tags (path); BEGIN")]
+    db))
+(defn- tags-of [h :i64 log :i64 tags :i64] :i64 (if (= 0 (g h V-DB)) (tag-index h log tags 0 0) (g h V-DB)))
+(defn- tag-changes [h :i64 log :i64 known :i64 tags :i64 db :i64] :i64
+  (let [add (prepare h db (cstr h "INSERT OR IGNORE INTO tags VALUES (?, ?)"))
         drop (prepare h db (cstr h "DELETE FROM tags WHERE tag = ? AND path = ?"))
         clear (prepare h db (cstr h "DELETE FROM tags WHERE path = ?"))
         refs (vnew h)
         _ (loop [ref log] ; newest first
-            (when (not= ref 0)
+            (when (not (or (= ref 0) (and (not= known 0) (same? h ref known 64))))
               (do (let [n (fetch h K-TAGS ref (g h V-PLAIN)) p (dup h (g h V-PLAIN) n) _ (dec-start h p n) _ (vput h refs p) _ (vput h refs n) _ (need h (= 2 (dec-head h 4)) "invalid-tag-log")]
                     (recur (dec-maybe-ref h))))))
         _ (loop [r (- (vlen h refs) 2)]
@@ -1631,13 +1730,13 @@
                               none? (dec-null? h) tn (if none? 0 (dec-head h 3)) tag (if none? 0 (dec-skip h tn)) op (dec-head h 0)
                               stmt (cond none? clear (= op 1) add :else drop)]
                           (do (need h (or (= op 0) (and (= op 1) (not none?))) "invalid-tag-log")
-                              (when (or none? (if (= tags 0) (link? h tag tn) (tag-in? h tags tag tn)))
+                              (when (or none? (cond (= tags -1) true (= tags 0) (link? h tag tn) :else (tag-in? h tags tag tn)))
                                 (do (admit-path h path pn) (when (not none?) (bind-text h stmt 1 tag tn))
                                     (bind-text h stmt (if none? 1 2) path pn)
                                     (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search") (c1 h F-SQ-RESET stmt)))
                               (recur (+ i 1))))))
                     (recur (- r 2))))))]
-    db))
+    (do (run-sql h db "COMMIT") db)))
 (defn- arg [h :i64 i :i64] :i64 (do (need h (< i (g h V-ARGC)) "missing argument") (ld h (+ (g h V-ARGV) (* i 8)))))
 (defn- number [h :i64 p :i64] :i64
   (let [k (c1 h F-STRLEN p) n (c3 h F-STRTOLL p 0 10) digits? (loop [i 0] (if (= i k) (> k 0) (let [c (lb h (+ p i))] (if (and (>= c 48) (<= c 57)) (recur (+ i 1)) false))))]
@@ -1651,7 +1750,7 @@
         tags (vnew h)
         _ (loop [i 7] (if (>= i argc) 0
                         (do (when (not= i split) (do (vput h tags (admit-tag h (arg h i) (c1 h F-STRLEN (arg h i)))) 0)) (recur (+ i 1)))))
-        db (tag-index h log tags) sql (alloc h 20000)
+        db (tags-of h log tags) sql (alloc h 20000)
         n0 (text-at h sql "SELECT t.path FROM tags t WHERE t.tag = ?")
         n1 (loop [i 8 n n0] (if (>= i argc) n
                               (if (= i split) (recur (+ i 1) n)
@@ -1679,11 +1778,11 @@
   (let [path (arg h 4) n (c1 h F-STRLEN path) _ (admit-path h path n) out? (is? h (arg h 5) "out") in? (is? h (arg h 5) "in") both? (is? h (arg h 5) "both")
         steps (number h (arg h 6))
         _ (need h (and (or out? (or in? both?)) (and (>= steps 1) (<= steps 1000))) "invalid-search")
-        db (tag-index h log 0)
+        db (tags-of h log 0)
         _ (run-sql h db "CREATE TEMP TABLE found (path TEXT PRIMARY KEY, step INTEGER) WITHOUT ROWID; CREATE INDEX temp.by_step ON found (step)")
         first (prepare h db (cstr h "INSERT INTO found VALUES (?, 0)"))
         _ (bind-text h first 1 path n) _ (need h (= 101 (s32 (c1 h F-SQ-STEP first))) "invalid-search")
-        to (prepare h db (cstr h "INSERT OR IGNORE INTO found SELECT substr(t.tag, 6), f.step + 1 FROM found f CROSS JOIN tags t ON t.path = f.path WHERE f.step = ?"))
+        to (prepare h db (cstr h "INSERT OR IGNORE INTO found SELECT substr(t.tag, 6), f.step + 1 FROM found f CROSS JOIN tags t ON t.path = f.path WHERE f.step = ? AND substr(t.tag, 1, 5) = 'link:' AND t.tag <> 'link:'"))
         from (prepare h db (cstr h "INSERT OR IGNORE INTO found SELECT t.path, f.step + 1 FROM found f CROSS JOIN tags t ON t.tag = 'link:' || f.path WHERE f.step = ?"))
         all (prepare h db (cstr h "SELECT step || ' ' || path FROM found WHERE step > 0 ORDER BY step, path"))]
     (do (loop [i 0] ; a step at a time
@@ -1828,6 +1927,8 @@
 (defn- run [h :i64] :i64
   (let [command (arg h 1) w (threads h)]
     (cond (is? h command "zstd-test") (zstd-test h)
+          (is? h command "ask") (ask h)
+          (is? h command "serve") (serve h w)
           (is? h command "format") (let [p (arg h 3)] (do (format-disk h (arg h 2) (number h p)) (print-text h "formatted\n")))
           :else
       (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
@@ -1838,6 +1939,7 @@
             least-sequence (c1 h F-GETENV (cstr h "AWAI_MIN_SEQUENCE"))
             _ (when (not= least-sequence 0) (need h (and (not= head 0) (>= (ld h (+ head 8)) (number h least-sequence))) "older than expected"))
             root (if (= head 0) 0 (ld h (+ head 24)))]
+        (if (not save?) (answer h command head root w)
         (cond (is? h command "save")
               (let [changes (vnew h) tag-ops (vnew h)]
                 (do (read-ops h (arg h 4) changes tag-ops) (commit h head changes tag-ops (number h (arg h 5)) w)))
@@ -1845,8 +1947,10 @@
               (let [_ (do (g! h V-FROM (arg h 4)) (g! h V-GO-ON 1) (g! h V-KEEP (vnew h))) changes (changed h root (arg h 4) (and (> (g h V-ARGC) 6) (is? h (arg h 6) "--remove")))]
                 (do (if (= 0 (vlen h changes)) (print-text h "unchanged\n") (commit h head changes (vnew h) (number h (arg h 5)) w))
                     (when (> (g h V-BAD) 0) (c1 h F-EXIT 3))))
-              (is? h command "list")
-              (let [all (entries-of h root)]
+              :else 0))))))
+(defn- answer [h :i64 command :i64 head :i64 root :i64 w :i64] :i64 ; a question of the commit `head`
+        (cond (is? h command "list")
+              (let [all (files-of h root)]
                 (loop [i 0] (if (= i (vlen h all)) 0
                               (let [e (vat h all i)]
                                 (do (say-number h (entry-field h e 0)) (say-number h (entry-field h e 1)) (say-number h (entry-field h e 2))
@@ -1863,13 +1967,100 @@
                   (print-text h (string-concat "commit " (string-concat (string-from-i64 (ld h (+ head 8))) (string-concat ", " (string-concat (string-from-i64 (ld h (+ head 40))) " files\n"))))))
               (is? h command "search") (search h (if (= head 0) 0 (ld h (+ head 48))))
               (is? h command "find") ; the paths that hold a text
-              (let [all (entries-of h root) text (arg h 4) n (c1 h F-STRLEN text) _ (need h (> n 0) "invalid-search")]
+              (let [all (files-of h root) text (arg h 4) n (c1 h F-STRLEN text) _ (need h (> n 0) "invalid-search")]
                 (loop [i 0] (if (= i (vlen h all)) 0
                               (let [e (vat h all i)]
                                 (do (when (not= 0 (c5 h F-MEMMEM (ld h e) (ld h (+ e 8)) text n 0)) (say-line h (ld h e) (ld h (+ e 8))))
                                     (recur (+ i 1)))))))
               (is? h command "links") (links h (if (= head 0) 0 (ld h (+ head 48))))
-              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | find | search | links  DRIVE KEY ..."))))))
+              (is? h command "grep") (grep h root w)
+              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | find | search | links | grep | serve  DRIVE KEY ... | ask SOCKET COMMAND ...")))
+
+;; ---- a process that stays -------------------------------------------------------------------------------------------
+;; `serve` starts a holder, and starts it again if it ends. The holder keeps the newest commit in memory, with all names, tags
+;; and texts, and answers each question in a copy of itself: one that fails takes nothing with it. A question is its words,
+;; each ended by a NUL, sent with the asker's own output and error output; the answer is written there, then one byte here: 0 if it succeeded.
+(def F-SOCKET 2816) (def F-BIND 2824) (def F-LISTEN 2832) (def F-ACCEPT 2840) (def F-CONNECT 2848) (def F-SENDMSG 2856) (def F-RECVMSG 2864)
+(def F-SHUTDOWN 2872) (def F-POLL 2880) (def F-GETPPID 2888) (def F-GETPID 2896) (def F-KILL 2904) (def F-DUP2 2912) (def F-SIGNAL 2920)
+(def V-SOCKET 2952) (def V-READY 2960) (def F-UMASK 2928) (def F-PEER 2936) (def F-GETEUID 2944)
+(defn- bind-sockets [h :i64] :i64
+  (do (bind h F-SOCKET "socket") (bind h F-BIND "bind") (bind h F-LISTEN "listen") (bind h F-ACCEPT "accept") (bind h F-CONNECT "connect")
+      (bind h F-SENDMSG "sendmsg") (bind h F-RECVMSG "recvmsg") (bind h F-SHUTDOWN "shutdown") (bind h F-POLL "poll") (bind h F-GETPPID "getppid")
+      (bind h F-GETPID "getpid") (bind h F-KILL "kill") (bind h F-DUP2 "dup2") (bind h F-SIGNAL "signal") (bind h F-UMASK "umask")
+      (bind h F-PEER "getpeereid") (bind h F-GETEUID "geteuid")))
+(defn- socket-name [h :i64 path :i64] :i64 ; struct sockaddr_un, 106 bytes
+  (let [n (c1 h F-STRLEN path) p (c2 h F-CALLOC 1 128)]
+    (do (need h (and (> n 0) (<= n 103)) "the socket's path is too long") (sb h p 106) (sb h (+ p 1) 1) (copy h (+ p 2) path n) p)))
+(defn- new-socket [h :i64] :i64 (let [fd (s32 (c3 h F-SOCKET 1 1 0))] (do (need h (>= fd 0) "cannot make a socket") fd)))
+(defn- message-of [h :i64 p :i64 n :i64 control :i64] :i64 ; struct msghdr, with room for two descriptors (20 bytes)
+  (let [m (c2 h F-CALLOC 1 64) v (alloc h 16)]
+    (do (st h v p) (st h (+ v 8) n) (st h (+ m 16) v) (st h (+ m 24) 1) (st h (+ m 32) control) (st h (+ m 40) 20) m)))
+(defn- ask [h :i64] :i64
+  (let [_ (bind-sockets h) _ (c2 h F-SIGNAL 13 1) name (socket-name h (arg h 2)) fd (new-socket h) argc (g h V-ARGC) p (alloc h 65536) control (c2 h F-CALLOC 1 32)
+        n (loop [i 3 n 0] (if (= i argc) n (let [k (+ 1 (c1 h F-STRLEN (arg h i)))] (do (need h (<= (+ n k) 65536) "the question is too long") (copy h (+ p n) (arg h i) k) (recur (+ i 1) (+ n k))))))]
+    (do (need h (> n 0) "missing argument") (need h (= 0 (s32 (c3 h F-CONNECT fd name 106))) "no one answers there")
+        (st h control (bit-or 20 (shl 65535 32))) (st h (+ control 8) (bit-or 1 (shl 1 32))) (st h (+ control 16) 2) ; SCM_RIGHTS: 1 and 2
+        (let [sent (c3 h F-SENDMSG fd (message-of h p n control) 0)]
+          (do (need h (> sent 0) "no one answers there") (write-all h fd (+ p sent) (- n sent)) (c2 h F-SHUTDOWN fd 1)
+              (let [k (c3 h F-READ fd p 1)] (c1 h F-EXIT (if (= k 1) (lb h p) 70))))))))
+(defn- answered [h :i64 status :i64] :i64 ; says how it went, and ends the copy
+  (do (when (not= 0 (g h V-CONN)) (let [p (alloc h 8)] (do (sb h p status) (c3 h F-WRITE (g h V-CONN) p 1)))) (c1 h F-EXIT status)))
+(defn- reply [h :i64 fd :i64 head :i64 w :i64] :i64 ; in a copy of the holder
+  (let [uid (alloc h 16) _ (c1 h F-CLOSE (g h V-LISTEN)) _ (c2 h F-SIGNAL 20 0)
+        _ (when (or (not= 0 (s32 (c3 h F-PEER fd uid (+ uid 8)))) (not= (l32 h uid) (l32-of (c1 h F-GETEUID 0)))) (c1 h F-EXIT 1))
+        p (c2 h F-CALLOC 1 65552) control (c2 h F-CALLOC 1 32) m (message-of h p 65536 control) k (c3 h F-RECVMSG fd m 0)
+        _ (when (or (<= k 0) (or (not= 20 (l32 h (+ m 40))) (or (not= (ld h control) (bit-or 20 (shl 65535 32))) (not= 1 (l32 h (+ control 8)))))) (c1 h F-EXIT 1))
+        _ (do (c2 h F-DUP2 (l32 h (+ control 12)) 1) (c2 h F-DUP2 (l32 h (+ control 16)) 2) (g! h V-CONN fd))
+        n (loop [n k] (if (= n 65536) n (let [k (c3 h F-READ fd (+ p n) (- 65536 n))] (if (<= k 0) n (recur (+ n k))))))
+        words (vnew h)
+        _ (do (need h (= 0 (lb h (+ p n -1))) "bad question") (vput h words 0)
+              (loop [at 0] (if (>= at n) 0 (do (vput h words (+ p at)) (when (= at 0) (do (vput h words 0) (vput h words 0))) (recur (+ at 1 (c1 h F-STRLEN (+ p at)))))))
+              (g! h V-ARGV (ld h (+ words 16))) (g! h V-ARGC (vlen h words)))
+        command (arg h 1) root (ld h (+ head 24))
+        allowed? (or (is? h command "list") (or (is? h command "cat") (or (is? h command "hash") (or (is? h command "search") (or (is? h command "find")
+                 (or (is? h command "links") (is? h command "grep")))))))]
+    (do (if (is? h command "stop") (do (c1 h F-UNLINK (g h V-SOCKET)) (c2 h F-KILL (g h V-PARENT) 15) (c2 h F-KILL (l32-of (c1 h F-GETPPID 0)) 15))
+          (do (need h allowed? "list | cat | hash | search | find | links | grep | stop") (answer h command head root w)))
+        (say-end h) (answered h 0))))
+(defn- l32-of [x :i64] :i64 (bit-and x 4294967295))
+(defn- changed-at [h :i64] :i64 (do (c2 h F-FSTAT (g h V-DISK) (g h V-STAT)) (+ (* 1000000000 (ld h (+ (g h V-STAT) 48))) (ld h (+ (g h V-STAT) 56)))))
+(defn- newer? [h :i64] :bool ; has there been a save?
+  (if (disk? h) (not= (changed-at h) (g h V-CHANGED)) (= 0 (s32 (c2 h F-LSTAT (g h V-NEXTHEAD) (g h V-STAT))))))
+(defn- hold [h :i64 w :i64] :i64 ; reads the newest commit into memory
+  (let [head (load-head h 0) _ (need h (not= head 0) "nothing is saved here") name (numbered-name h "head-" (+ 1 (ld h (+ head 8))) "") log (ld h (+ head 48))]
+    (do (load-files h (ld h (+ head 24)) w)
+        (g! h V-SOFT 0)
+        (g! h V-DB (tag-index h log -1 (g h V-DB) (g h V-LOG))) (g! h V-LOG log)
+        (g! h V-NEXTHEAD (join h (g h V-DIR) name 13))
+        head)))
+(defn- holder [h :i64 w :i64] :i64
+  (let [_ (g! h V-ROOM (room h)) at (c2 h F-CALLOC 1 16) _ (st h at (bit-or (g h V-LISTEN) (shl 1 32)))] ; struct pollfd: POLLIN
+    (do (open-drive h (arg h 2) (arg h 3) false)
+        (when (disk? h) (do (g! h V-CHANGED (changed-at h)) (g! h V-SOFT 0)))
+        (loop [head (let [head (hold h w)] (do (st h (g h V-READY) 1) head)) updates 0]
+          (let [ready? (do (c2 h F-SIGNAL 20 1) (c3 h F-MEMSET (+ at 6) 0 2) (= 1 (s32 (c3 h F-POLL at 1 500))))]
+            (cond (not= (g h V-PARENT) (l32-of (c1 h F-GETPPID 0))) (c1 h F-EXIT 0)
+                  (not ready?) (recur head updates)
+                  :else
+                  (let [new? (newer? h) ; looked at before the question is taken: who starts again leaves it waiting
+                        _ (when (and new? (> updates 10000)) (c1 h F-EXIT 75))
+                        head (if new? (do (c2 h F-SIGNAL 20 0) (if (disk? h) (do (g! h V-CHANGED (changed-at h)) (read-log h (alloc h UNIT) 0)) (refresh h)) (hold h w)) head) updates (if new? (+ updates 1) updates)
+                        fd (s32 (c3 h F-ACCEPT (g h V-LISTEN) 0 0))]
+                    (if (< fd 0) (recur head updates)
+                      (do (when (= 0 (s32 (c1 h F-FORK 0))) (reply h fd head w))
+                          (c1 h F-CLOSE fd) (recur head updates))))))))))
+(defn- serve [h :i64 w :i64] :i64 ; DRIVE KEY SOCKET
+  (let [_ (bind-sockets h) path (arg h 4) name (socket-name h path) fd (new-socket h) status (alloc h 8)
+        _ (when (and (= 0 (s32 (c2 h F-LSTAT path (g h V-STAT)))) (= 49152 (bit-and (st-mode h) 61440))) ; a socket: of one that still runs?
+            (do (need h (not= 0 (s32 (c3 h F-CONNECT (new-socket h) name 106))) "it runs already") (c1 h F-UNLINK path)))]
+    (do (c1 h F-UMASK 63) (need h (= 0 (s32 (c3 h F-BIND fd name 106))) "cannot make a socket there") (need h (= 0 (s32 (c2 h F-LISTEN fd 64))) "cannot make a socket there")
+        (g! h V-LISTEN fd) (g! h V-SOCKET path) (g! h V-READY (c6 h F-MMAP 0 16384 3 4097 -1 0)) (need h (not= -1 (g h V-READY)) "out of memory") (g! h V-PARENT (l32-of (c1 h F-GETPID 0)))
+        (loop [failed 0]
+          (let [pid (s32 (c1 h F-FORK 0)) _ (need h (>= pid 0) "cannot start")]
+            (do (when (= pid 0) (holder h w))
+                (c3 h F-WAITPID pid status 0)
+                (let [failed (if (= 1 (ld h (g h V-READY))) 0 (+ failed 1)) _ (st h (g h V-READY) 0)]
+                  (if (< failed 3) (recur failed) (do (c1 h F-UNLINK path) (die h "it stopped again and again"))))))))))
 (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
   (let [fd (open-read h (arg h 2)) _ (c2 h F-FSTAT fd (g h V-STAT)) n (st-size h) _ (need h (and (> n 0) (<= n 262400)) "chunk-bound")
         in (alloc h 300000) _ (pread-all h fd in n 0)]
