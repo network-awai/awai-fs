@@ -1543,13 +1543,13 @@
             (text-at h (+ p 10) "version") (sb h (+ p 17) 1)))
       (cipher-test h)
       (zstd-tables h)))
-(defn- cipher-test [h :i64] :i64 ; NIST's AES-256-GCM test case 14: macOS does not document the functions used
-  (let [p (c2 h F-CALLOC 1 128)]
-    (do (gcm-seal h p p (+ p 32) p 16 (+ p 64))
-        (need h (and (and (= (ld h (+ p 64)) 7956559051536508878) (= (ld h (+ p 72)) 1773841811996233223))
-                     (and (= (ld h (+ p 80)) -1122634796874804784) (= (ld h (+ p 88)) 1853665367824030502))) "cipher failed")
-        (st h (+ p 32) 3) (gcm-seal h p p (+ p 32) (+ p 8) 16 (+ p 64)) (gcm-open h p p (+ p 32) (+ p 64) 32 (+ p 96))
-        (need h (same? h (+ p 8) (+ p 96) 16) "cipher failed"))))
+(defn- cipher-test [h :i64] :i64 ; a known answer, made by Node's OpenSSL: macOS does not document the functions used
+  (let [p (c2 h F-CALLOC 1 192) nonce (+ p 32) aad (+ p 48) plain (+ p 64) out (+ p 80) back (+ p 112)]
+    (do (c3 h F-MEMSET p 7 32) (c3 h F-MEMSET nonce 9 12) (st h aad 3) (text-at h (+ aad 8) "abc") (c3 h F-MEMSET plain 5 16)
+        (gcm-seal h p nonce aad plain 16 out)
+        (need h (and (and (= (ld h out) 7261198685176954914) (= (ld h (+ out 8)) -2691199968033740891))
+                     (and (= (ld h (+ out 16)) -8273435971617563858) (= (ld h (+ out 24)) 6119177106784773524))) "cipher failed")
+        (gcm-open h p nonce aad out 32 back) (need h (same? h plain back 16) "cipher failed"))))
 (defn- is? [h :i64 p :i64 s :string] :bool
   (let [q (cstr h s) n (c1 h F-STRLEN q)] (and (= n (c1 h F-STRLEN p)) (same? h p q n))))
 (defn- threads [h :i64] :i64
@@ -1560,7 +1560,7 @@
       (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
             save? (or (is? h command "save") (is? h command "save-dir"))
             _ (open-drive h (arg h 2) (arg h 3) save?) older (c1 h F-GETENV (cstr h "AWAI_SEQUENCE")) _ (need h (or (= older 0) (not save?)) "a save follows the newest commit")
-            head (load-head h (if (= older 0) 0 (number h older)))
+            head (load-head h (if (= older 0) 0 (let [n (number h older)] (do (need h (> n 0) "bad number") n))))
             _ (need h (or save? (not= head 0)) "nothing is saved here")
             least-sequence (c1 h F-GETENV (cstr h "AWAI_MIN_SEQUENCE"))
             _ (when (not= least-sequence 0) (need h (and (not= head 0) (>= (ld h (+ head 8)) (number h least-sequence))) "older than expected"))
@@ -1584,7 +1584,9 @@
                       (let [sum (alloc h 32)]
                         (do (c1 h F-SHA-INIT (g h V-SHA)) (read-entry h e 2 w) (c2 h F-SHA-FINAL sum (g h V-SHA)) (print-hex h sum 32) (print-text h "\n"))))))
               (is? h command "restore") (do (g! h V-OUTDIR (arg h 4)) (restore h root 3 w))
-              (is? h command "verify") (restore h root 4 w)
+              (is? h command "verify")
+              (do (restore h root 4 w)
+                  (print-text h (string-concat "commit " (string-concat (string-from-i64 (ld h (+ head 8))) (string-concat ", " (string-concat (string-from-i64 (ld h (+ head 40))) " files\n"))))))
               (is? h command "search") (search h (if (= head 0) 0 (ld h (+ head 48))))
               :else (die h "save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
 (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
