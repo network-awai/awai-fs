@@ -52,7 +52,7 @@
 (def V-SIGN 2448) (def V-ZLIT 2456) (def V-ZHT 2464) (def V-ZAL 2472) (def V-ZOUT 2480) (def V-SORT 2488) (def V-EDITS 2496) (def V-ROOT 2504) (def V-FROM 1712) (def V-CUT 1720) (def V-CHANGES 1728) (def V-NEXT 1736) (def V-TAKEN 1744) (def V-BASE 1752) (def F-FUTIMENS 1760) (def V-SOFT 1768) (def V-BAD 1776) (def V-BADFILE 1784) (def V-GO-ON 1792) (def V-KEEP 1800)
 
 (def V-DISK 2568) (def V-END 2576) (def V-DSIZE 2584) (def V-HEADS 2592) (def V-PSTART 2600) (def V-DID 2608) (def V-CHAIN 2616)
-(def V-NREAD 2624) (def F-PWRITE 2640) (def F-LSEEK 2648) (def F-FTRUNCATE 2656)
+(def V-NREAD 2624) (def F-PWRITE 2640) (def F-LSEEK 2648) (def F-FTRUNCATE 2656) (def F-MEMMEM 2664)
 (defn- text-at [h :i64 p :i64 s :string] :i64
   (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
     (loop [i 0] (if (= i n) (do (sb h (+ p n) 0) n) (do (sb h (+ p i) (vector-at v i)) (recur (+ i 1)))))))
@@ -65,7 +65,7 @@
   (do (when (not= 0 (g h V-TEMP)) (c1 h F-UNLINK (g h V-TEMP))) (c1 h F-EXIT 1)))
 (defn- die [h :i64 s :string] :i64
   (let [p (cstr h (string-concat "awaifs: " (string-concat s "\n")))]
-    (do (c3 h F-WRITE 2 p (c1 h F-STRLEN p)) (leave h))))
+    (do (say-end h) (c3 h F-WRITE 2 p (c1 h F-STRLEN p)) (leave h))))
 (defn- need [h :i64 ok :bool s :string] :i64 (if ok 0 (die h s)))
 (defn- copy [h :i64 to :i64 from :i64 n :i64] :i64
   (let [p (page h) s (+ p 64)] (do (st h s to) (st h (+ s 8) from) (st h (+ s 16) n) (boot h 3 (ld h (+ p F-MEMCPY)) s))))
@@ -1485,6 +1485,23 @@
               (recur to (put-object h K-TAGS (g h V-ENCBUF) (g h V-SIGN)))))))))
 (defn- print [h :i64 p :i64 n :i64] :i64 (write-all h 1 p n))
 (defn- print-text [h :i64 s :string] :i64 (let [p (cstr h s)] (print h p (c1 h F-STRLEN p))))
+;; Many lines, written together; say-end writes what is left.
+(def V-SAY 2672) (def V-SAYN 2680)
+(defn- say [h :i64 p :i64 n :i64] :i64
+  (do (when (= 0 (g h V-SAY)) (g! h V-SAY (alloc h 65536)))
+      (when (> (+ n (g h V-SAYN)) 65536) (say-end h))
+      (if (> n 65536) (print h p n) (do (copy h (+ (g h V-SAY) (g h V-SAYN)) p n) (g! h V-SAYN (+ n (g h V-SAYN)))))))
+(defn- say-end [h :i64] :i64 (let [n (g h V-SAYN)] (do (g! h V-SAYN 0) (when (> n 0) (print h (g h V-SAY) n)))))
+(defn- say-line [h :i64 p :i64 n :i64] :i64 (do (say h p n) (say h (text-byte h 10) 1)))
+(def V-BYTES 2688)
+(defn- text-byte [h :i64 b :i64] :i64 ; where that byte is
+  (do (when (= 0 (g h V-BYTES)) (let [p (alloc h 264)] (loop [i 0] (if (= i 256) (g! h V-BYTES p) (do (sb h (+ p i) i) (recur (+ i 1))))))) (+ b (g h V-BYTES))))
+(defn- say-number [h :i64 x :i64] :i64 ; not negative; then a space
+  (let [p (alloc-digits h)]
+    (do (sb h (+ p 23) 32)
+        (loop [i 22 x x] (do (sb h (+ p i) (+ 48 (rem x 10))) (if (< x 10) (say h (+ p i) (- 24 i)) (recur (- i 1) (quot x 10))))))))
+(def V-DIGITS 2696)
+(defn- alloc-digits [h :i64] :i64 (do (when (= 0 (g h V-DIGITS)) (g! h V-DIGITS (alloc h 32))) (g h V-DIGITS)))
 (defn- print-hex [h :i64 p :i64 n :i64] :i64
   (let [out (alloc h (* 2 n)) digit (cstr h "0123456789abcdef")]
     (do (loop [i 0] (if (= i n) 0 (let [b (lb h (+ p i))] (do (sb h (+ out i i) (lb h (+ digit (shr b 4)))) (sb h (+ out i i 1) (lb h (+ digit (bit-and b 15)))) (recur (+ i 1))))))
@@ -1585,7 +1602,11 @@
   (let [at (alloc h 8)] (do (need h (= 0 (s32 (c5 h F-SQ-PREPARE db sql -1 at 0))) "invalid-search") (ld h at))))
 (defn- bind-text [h :i64 stmt :i64 i :i64 p :i64 n :i64] :i64 (need h (= 0 (s32 (c5 h F-SQ-TEXT stmt i p n -1))) "invalid-search"))
 (defn- run-sql [h :i64 db :i64 sql :string] :i64 (need h (= 0 (s32 (c5 h F-SQ-EXEC db (cstr h sql) 0 0 0))) "invalid-search"))
-(defn- tag-index [h :i64 log :i64] :i64 ; an SQLite database in memory
+(defn- link? [h :i64 p :i64 n :i64] :bool (and (> n 5) (= 250910501228 (bit-and 1099511627775 (ld h p))))) ; begins with "link:"
+(defn- tag-in? [h :i64 tags :i64 p :i64 n :i64] :bool
+  (let [k (vlen h tags)]
+    (loop [i 0] (if (= i k) false (let [x (vat h tags i)] (if (and (= n (c1 h F-STRLEN x)) (same? h x p n)) true (recur (+ i 1))))))))
+(defn- tag-index [h :i64 log :i64 tags :i64] :i64 ; an SQLite database in memory, of some tags only; of links if `tags` is 0
   (let [_ (load-library h "/usr/lib/libsqlite3.dylib")
         _ (do (bind h F-SQ-OPEN "sqlite3_open") (bind h F-SQ-EXEC "sqlite3_exec") (bind h F-SQ-PREPARE "sqlite3_prepare_v2")
               (bind h F-SQ-TEXT "sqlite3_bind_text") (bind h F-SQ-INT "sqlite3_bind_int64") (bind h F-SQ-STEP "sqlite3_step")
@@ -1598,24 +1619,24 @@
         refs (vnew h)
         _ (loop [ref log] ; newest first
             (when (not= ref 0)
-              (do (vput h refs ref)
-                  (let [n (fetch h K-TAGS ref (g h V-PLAIN)) p (dup h (g h V-PLAIN) n) _ (dec-start h p n) _ (need h (= 2 (dec-head h 4)) "invalid-tag-log")]
+              (do (let [n (fetch h K-TAGS ref (g h V-PLAIN)) p (dup h (g h V-PLAIN) n) _ (dec-start h p n) _ (vput h refs p) _ (vput h refs n) _ (need h (= 2 (dec-head h 4)) "invalid-tag-log")]
                     (recur (dec-maybe-ref h))))))
-        _ (loop [r (- (vlen h refs) 1)]
+        _ (loop [r (- (vlen h refs) 2)]
             (if (< r 0) 0
-              (let [n (fetch h K-TAGS (vat h refs r) (g h V-PLAIN)) _ (dec-start h (g h V-PLAIN) n) _ (dec-head h 4) _ (dec-maybe-ref h) count (dec-head h 4)]
+              (let [_ (dec-start h (vat h refs r) (vat h refs (+ r 1))) _ (dec-head h 4) _ (dec-maybe-ref h) count (dec-head h 4)]
                 (do (need h (> count 0) "invalid-tag-log")
                     (loop [i 0]
                       (if (= i count) (dec-end h)
-                        (let [_ (need h (= 3 (dec-head h 4)) "invalid-tag-log") pn (dec-head h 3) path (dec-skip h pn) _ (admit-path h path pn)
+                        (let [_ (need h (= 3 (dec-head h 4)) "invalid-tag-log") pn (dec-head h 3) path (dec-skip h pn)
                               none? (dec-null? h) tn (if none? 0 (dec-head h 3)) tag (if none? 0 (dec-skip h tn)) op (dec-head h 0)
                               stmt (cond none? clear (= op 1) add :else drop)]
                           (do (need h (or (= op 0) (and (= op 1) (not none?))) "invalid-tag-log")
-                              (when (not none?) (bind-text h stmt 1 tag tn))
-                              (bind-text h stmt (if none? 1 2) path pn)
-                              (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search") (c1 h F-SQ-RESET stmt)
+                              (when (or none? (if (= tags 0) (link? h tag tn) (tag-in? h tags tag tn)))
+                                (do (admit-path h path pn) (when (not none?) (bind-text h stmt 1 tag tn))
+                                    (bind-text h stmt (if none? 1 2) path pn)
+                                    (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search") (c1 h F-SQ-RESET stmt)))
                               (recur (+ i 1))))))
-                    (recur (- r 1))))))]
+                    (recur (- r 2))))))]
     db))
 (defn- arg [h :i64 i :i64] :i64 (do (need h (< i (g h V-ARGC)) "missing argument") (ld h (+ (g h V-ARGV) (* i 8)))))
 (defn- number [h :i64 p :i64] :i64
@@ -1627,7 +1648,10 @@
         split (loop [i 7] (if (or (= i argc) (is? h (arg h i) "--")) i (recur (+ i 1))))
         _ (need h (and (and (> split 7) (<= (- argc 7) 33)) (and (> limit 0) (<= limit 10000))) "invalid-search")
         _ (when (> dn 0) (admit-path h dir dn)) _ (when (> an 0) (admit-path h after an))
-        db (tag-index h log) sql (alloc h 20000)
+        tags (vnew h)
+        _ (loop [i 7] (if (>= i argc) 0
+                        (do (when (not= i split) (do (vput h tags (admit-tag h (arg h i) (c1 h F-STRLEN (arg h i)))) 0)) (recur (+ i 1)))))
+        db (tag-index h log tags) sql (alloc h 20000)
         n0 (text-at h sql "SELECT t.path FROM tags t WHERE t.tag = ?")
         n1 (loop [i 8 n n0] (if (>= i argc) n
                               (if (= i split) (recur (+ i 1) n)
@@ -1639,7 +1663,7 @@
         stmt (prepare h db sql)
         b0 (loop [i 7 b 1] (if (>= i argc) b
                             (if (= i split) (recur (+ i 1) b)
-                              (let [tag (admit-tag h (arg h i) (c1 h F-STRLEN (arg h i)))]
+                              (let [tag (vat h tags (- b 1))]
                                 (do (bind-text h stmt b tag (c1 h F-STRLEN tag)) (recur (+ i 1) (+ b 1)))))))
         low (alloc h (+ dn 2)) _ (do (copy h low dir dn) (sb h (+ low dn) 47))
         b1 (if (> dn 0) (do (bind-text h stmt b0 low (+ dn 1)) (sb h (+ low dn) 48) (bind-text h stmt (+ b0 1) low (+ dn 1)) (+ b0 2)) b0)
@@ -1647,8 +1671,30 @@
     (do (c3 h F-SQ-INT stmt b2 limit)
         (loop [again 0]
           (if (= 100 (s32 (c1 h F-SQ-STEP stmt)))
-            (let [p (c2 h F-SQ-COLUMN stmt 0)] (do (print h p (c1 h F-STRLEN p)) (print-text h "\n") (recur 0)))
+            (let [p (c2 h F-SQ-COLUMN stmt 0)] (do (say-line h p (c1 h F-STRLEN p)) (recur 0)))
             0)))))
+
+;; A tag "link:PATH" on a file is a link from it to PATH. What can be reached: arguments: path, out|in|both, most steps.
+(defn- links [h :i64 log :i64] :i64
+  (let [path (arg h 4) n (c1 h F-STRLEN path) _ (admit-path h path n) out? (is? h (arg h 5) "out") in? (is? h (arg h 5) "in") both? (is? h (arg h 5) "both")
+        steps (number h (arg h 6))
+        _ (need h (and (or out? (or in? both?)) (and (>= steps 1) (<= steps 1000))) "invalid-search")
+        db (tag-index h log 0)
+        _ (run-sql h db "CREATE TEMP TABLE found (path TEXT PRIMARY KEY, step INTEGER) WITHOUT ROWID; CREATE INDEX temp.by_step ON found (step)")
+        first (prepare h db (cstr h "INSERT INTO found VALUES (?, 0)"))
+        _ (bind-text h first 1 path n) _ (need h (= 101 (s32 (c1 h F-SQ-STEP first))) "invalid-search")
+        to (prepare h db (cstr h "INSERT OR IGNORE INTO found SELECT substr(t.tag, 6), f.step + 1 FROM found f CROSS JOIN tags t ON t.path = f.path WHERE f.step = ?"))
+        from (prepare h db (cstr h "INSERT OR IGNORE INTO found SELECT t.path, f.step + 1 FROM found f CROSS JOIN tags t ON t.tag = 'link:' || f.path WHERE f.step = ?"))
+        all (prepare h db (cstr h "SELECT step || ' ' || path FROM found WHERE step > 0 ORDER BY step, path"))]
+    (do (loop [i 0] ; a step at a time
+          (if (= i steps) 0
+            (do (when (not in?) (link-step h to i)) (when (not out?) (link-step h from i)) (recur (+ i 1)))))
+        (loop [again 0]
+          (if (= 100 (s32 (c1 h F-SQ-STEP all)))
+            (let [p (c2 h F-SQ-COLUMN all 0)] (do (say-line h p (c1 h F-STRLEN p)) (recur 0)))
+            0)))))
+(defn- link-step [h :i64 stmt :i64 i :i64] :i64
+  (do (c3 h F-SQ-INT stmt 1 i) (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search") (c1 h F-SQ-RESET stmt)))
 
 ;; ---- commands -------------------------------------------------------------------------------------------------
 (defn- read-ops [h :i64 file :i64 changes :i64 tag-ops :i64] :i64
@@ -1751,7 +1797,7 @@
       (bind h F-WRITE "write") (bind h F-READ "read") (bind h F-OPEN "open") (bind h F-CLOSE "close") (bind h F-PREAD "pread")
       (bind h F-FSTAT "fstat") (bind h F-BULK "getattrlistbulk") (bind h F-CHDIR "chdir") (bind h F-FUTIMENS "futimens") (bind h F-LSTAT "lstat") (bind h F-MKDIR "mkdir") (bind h F-OPENDIR "opendir") (bind h F-READDIR "readdir")
       (bind h F-CLOSEDIR "closedir") (bind h F-LINK "link") (bind h F-UNLINK "unlink") (bind h F-MKSTEMP "mkstemp") (bind h F-FCNTL "fcntl")
-      (bind h F-FCHMOD "fchmod") (bind h F-PWRITE "pwrite") (bind h F-LSEEK "lseek") (bind h F-FTRUNCATE "ftruncate") (bind h F-HMAC "CCHmac") (bind h F-SHA "CC_SHA256") (bind h F-SHA-INIT "CC_SHA256_Init")
+      (bind h F-FCHMOD "fchmod") (bind h F-MEMMEM "memmem") (bind h F-PWRITE "pwrite") (bind h F-LSEEK "lseek") (bind h F-FTRUNCATE "ftruncate") (bind h F-HMAC "CCHmac") (bind h F-SHA "CC_SHA256") (bind h F-SHA-INIT "CC_SHA256_Init")
       (bind h F-SHA-UPDATE "CC_SHA256_Update") (bind h F-SHA-FINAL "CC_SHA256_Final") (bind h F-GCM-INIT "ccgcm_init")
       (bind h F-GCM-IV "ccgcm_set_iv") (bind h F-GCM-AAD "ccgcm_aad") (bind h F-GCM-UPDATE "ccgcm_update") (bind h F-GCM-FINAL "ccgcm_finalize")
       (bind h F-MMAP "mmap") (bind h F-MUNMAP "munmap") (bind h F-PIPE "pipe") (bind h F-FORK "fork") (bind h F-WAITPID "waitpid")
@@ -1803,8 +1849,8 @@
               (let [all (entries-of h root)]
                 (loop [i 0] (if (= i (vlen h all)) 0
                               (let [e (vat h all i)]
-                                (do (print-text h (string-concat (string-from-i64 (entry-field h e 0)) (string-concat " " (string-concat (string-from-i64 (entry-field h e 1)) (string-concat " " (string-concat (string-from-i64 (entry-field h e 2)) " "))))))
-                                    (print h (ld h e) (ld h (+ e 8))) (print-text h "\n") (recur (+ i 1)))))))
+                                (do (say-number h (entry-field h e 0)) (say-number h (entry-field h e 1)) (say-number h (entry-field h e 2))
+                                    (say-line h (ld h e) (ld h (+ e 8))) (recur (+ i 1)))))))
               (or (is? h command "cat") (is? h command "hash"))
               (let [key (alloc h 40) path (arg h 4) n (c1 h F-STRLEN path) _ (admit-path h path n) _ (st h key path) _ (st h (+ key 8) n) e (find-item h root key)]
                 (do (need h (not= e 0) "missing-path")
@@ -1816,7 +1862,14 @@
               (do (restore h root 4 w)
                   (print-text h (string-concat "commit " (string-concat (string-from-i64 (ld h (+ head 8))) (string-concat ", " (string-concat (string-from-i64 (ld h (+ head 40))) " files\n"))))))
               (is? h command "search") (search h (if (= head 0) 0 (ld h (+ head 48))))
-              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
+              (is? h command "find") ; the paths that hold a text
+              (let [all (entries-of h root) text (arg h 4) n (c1 h F-STRLEN text) _ (need h (> n 0) "invalid-search")]
+                (loop [i 0] (if (= i (vlen h all)) 0
+                              (let [e (vat h all i)]
+                                (do (when (not= 0 (c5 h F-MEMMEM (ld h e) (ld h (+ e 8)) text n 0)) (say-line h (ld h e) (ld h (+ e 8))))
+                                    (recur (+ i 1)))))))
+              (is? h command "links") (links h (if (= head 0) 0 (ld h (+ head 48))))
+              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | find | search | links  DRIVE KEY ..."))))))
 (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
   (let [fd (open-read h (arg h 2)) _ (c2 h F-FSTAT fd (g h V-STAT)) n (st-size h) _ (need h (and (> n 0) (<= n 262400)) "chunk-bound")
         in (alloc h 300000) _ (pread-all h fd in n 0)]
@@ -1824,4 +1877,4 @@
       (let [out (alloc h 300000)] (print h out (unzstd h in n out CHUNK))))))
 (defn main [] :i64
   (let [h (__r6-as :i64 (typed-cap-call :gpu/compute :string :string ""))]
-    (do (start h) (zstd-tables h (vector-alloc Z-ALL) (vector-alloc (+ 64 (shr Z-ROOM 3))) (vector-alloc (* 2 Z-H5))) (run h) (c1 h F-EXIT 0))))
+    (do (start h) (zstd-tables h (vector-alloc Z-ALL) (vector-alloc (+ 64 (shr Z-ROOM 3))) (vector-alloc (* 2 Z-H5))) (run h) (say-end h) (c1 h F-EXIT 0))))

@@ -1,0 +1,263 @@
+{"tool": "awaifs-folder", "what": "add all", "ms": 358.3, "right": true, "load": 15.4}
+{"tool": "awaifs-folder", "what": "add one", "ms": 31.2, "right": true, "load": 15.4}
+{"tool": "awaifs-folder", "what": "add one", "ms": 29.3, "right": true, "load": 15.4}
+{"tool": "awaifs-folder", "what": "add one", "ms": 29.1, "right": true, "load": 15.4}
+{"tool": "awaifs-disk", "what": "add all", "ms": 340.0, "right": true, "load": 15.4}
+{"tool": "awaifs-disk", "what": "add one", "ms": 20.4, "right": true, "load": 15.4}
+{"tool": "awaifs-disk", "what": "add one", "ms": 16.0, "right": true, "load": 15.4}
+{"tool": "awaifs-disk", "what": "add one", "ms": 15.0, "right": true, "load": 15.4}
+{"tool": "sqlite", "what": "add all", "ms": 197.0, "right": true, "load": 16.9}
+{"tool": "sqlite", "what": "add one", "ms": 9.7, "right": true, "load": 16.9}
+{"tool": "sqlite", "what": "add one", "ms": 9.0, "right": true, "load": 16.9}
+{"tool": "sqlite", "what": "add one", "ms": 7.7, "right": true, "load": 16.9}
+{"tool": "attributes", "what": "add all", "ms": 361.0, "right": true, "load": 16.9}
+{"tool": "attributes", "what": "add one", "ms": 3.9, "right": true, "load": 16.9}
+{"tool": "attributes", "what": "add one", "ms": 6.4, "right": true, "load": 16.9}
+{"tool": "attributes", "what": "add one", "ms": 6.2, "right": true, "load": 16.9}
+{"tool": "kubo", "what": "add all", "ms": 2146.2, "right": true, "load": 16.9}
+{"tool": "kubo", "what": "add one", "ms": 51.9, "right": true, "load": 16.9}
+{"tool": "kubo", "what": "add one", "ms": 53.2, "right": true, "load": 16.9}
+{"tool": "kubo", "what": "add one", "ms": 49.8, "right": true, "load": 16.9}
+{"tool": "awaifs-folder", "what": "one tag", "ms": 40.0, "right": true, "load": 17.9}
+{"tool": "awaifs-folder", "what": "two tags", "ms": 49.1, "right": true, "load": 17.9}
+{"tool": "awaifs-folder", "what": "name", "ms": 27.8, "right": true, "load": 17.9}
+{"tool": "awaifs-folder", "what": "links out, 1 step", "ms": 94.1, "right": true, "load": 19.0}
+{"tool": "awaifs-folder", "what": "links out, 3 steps", "ms": 99.6, "right": true, "load": 19.0}
+{"tool": "awaifs-folder", "what": "links out, all", "ms": 129.8, "right": true, "load": 19.0}
+{"tool": "awaifs-folder", "what": "links in, 3 steps", "ms": 115.1, "right": true, "load": 19.0}
+{"tool": "awaifs-folder", "what": "links in, all", "ms": 125.8, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "one tag", "ms": 35.6, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "two tags", "ms": 44.7, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "name", "ms": 22.7, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "links out, 1 step", "ms": 94.1, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "links out, 3 steps", "ms": 124.8, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "links out, all", "ms": 115.4, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "links in, 3 steps", "ms": 136.4, "right": true, "load": 19.0}
+{"tool": "awaifs-disk", "what": "links in, all", "ms": 127.5, "right": true, "load": 19.0}
+{"tool": "awaifs-before", "what": "one tag", "ms": 181.9, "right": true, "load": 19.0}
+{"tool": "awaifs-before", "what": "two tags", "ms": 159.3, "right": true, "load": 19.0}
+{"tool": "awaifs-before", "what": "name", "ms": 84.4, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "one tag", "ms": 7.4, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "two tags", "ms": 8.2, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "name", "ms": 7.8, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "links out, 1 step", "ms": 6.5, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "links out, 3 steps", "ms": 5.9, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "links out, all", "ms": 11.5, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "links in, 3 steps", "ms": 10.9, "right": true, "load": 19.0}
+{"tool": "sqlite", "what": "links in, all", "ms": 31.6, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "one tag", "ms": 216.3, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "two tags", "ms": 222.2, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "links out, 1 step", "ms": 0.1, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "links out, 3 steps", "ms": 0.4, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "links out, all", "ms": 13.8, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "links in, 3 steps", "ms": 231.7, "right": true, "load": 19.0}
+{"tool": "attributes", "what": "links in, all", "ms": 241.6, "right": true, "load": 19.0}
+{"tool": "find", "what": "name", "ms": 23.6, "right": true, "load": 19.0}
+{"tool": "fd", "what": "name", "ms": 31.2, "right": true, "load": 19.0}
+{"tool": "ayatori", "what": "one tag", "ms": 2125.1, "right": true, "load": 19.0}
+{"tool": "ayatori", "what": "two tags", "ms": 2179.3, "right": true, "load": 19.1}
+{"tool": "ayatori", "what": "name", "ms": 2269.7, "right": true, "load": 19.1}
+{"tool": "ayatori", "what": "links out, 1 step", "ms": 2171.6, "right": true, "load": 18.9}
+{"tool": "ayatori", "what": "links out, 3 steps", "ms": 2171.7, "right": true, "load": 18.9}
+{"tool": "ayatori", "what": "links out, all", "ms": 2141.7, "right": true, "load": 18.4}
+{"tool": "ayatori", "what": "links in, 3 steps", "ms": 2251.0, "right": true, "load": 18.4}
+{"tool": "ayatori", "what": "links in, all", "ms": 2633.6, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "one tag", "ms": 202.4, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "two tags", "ms": 204.2, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "name", "ms": 218.2, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "links out, 1 step", "ms": 203.8, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "links out, 3 steps", "ms": 198.9, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "links out, all", "ms": 199.4, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "links in, 3 steps", "ms": 201.7, "right": true, "load": 18.6}
+{"tool": "ontology-sql", "what": "links in, all", "ms": 263.3, "right": true, "load": 18.6}
+{"tool": "kubo", "what": "name", "ms": 382.3, "right": true, "load": 18.6}
+{"tool": "kubo", "what": "links out, 1 step", "ms": 52.6, "right": true, "load": 18.6}
+{"tool": "kubo", "what": "links out, 3 steps", "ms": 46.7, "right": true, "load": 18.6}
+{"tool": "kubo", "what": "links out, all", "ms": 96.3, "right": true, "load": 18.6}
+{"tool": "restic", "what": "name", "ms": 836.4, "right": true, "load": 18.6}
+{"tool": "restic", "what": "name", "ms": 875.3, "right": true, "load": 18.6}
+{"tool": "kubo", "what": "name", "ms": 359.9, "right": true, "load": 17.7}
+{"tool": "kubo", "what": "links out, 1 step", "ms": 48.7, "right": true, "load": 17.7}
+{"tool": "kubo", "what": "links out, 3 steps", "ms": 52.0, "right": true, "load": 17.7}
+{"tool": "kubo", "what": "links out, all", "ms": 94.4, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "one tag", "ms": 194.0, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "two tags", "ms": 195.9, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "name", "ms": 198.6, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "links out, 1 step", "ms": 197.2, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "links out, 3 steps", "ms": 192.8, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "links out, all", "ms": 198.4, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "links in, 3 steps", "ms": 199.1, "right": true, "load": 17.7}
+{"tool": "ontology-sql", "what": "links in, all", "ms": 259.0, "right": true, "load": 17.7}
+{"tool": "ayatori", "what": "one tag", "ms": 2196.0, "right": true, "load": 17.7}
+{"tool": "ayatori", "what": "two tags", "ms": 2120.6, "right": true, "load": 17.5}
+{"tool": "ayatori", "what": "name", "ms": 2072.7, "right": true, "load": 17.5}
+{"tool": "ayatori", "what": "links out, 1 step", "ms": 2157.8, "right": true, "load": 17.3}
+{"tool": "ayatori", "what": "links out, 3 steps", "ms": 2086.9, "right": true, "load": 17.3}
+{"tool": "ayatori", "what": "links out, all", "ms": 2111.7, "right": true, "load": 17.3}
+{"tool": "ayatori", "what": "links in, 3 steps", "ms": 2136.3, "right": true, "load": 16.4}
+{"tool": "ayatori", "what": "links in, all", "ms": 2627.9, "right": true, "load": 16.4}
+{"tool": "fd", "what": "name", "ms": 15.3, "right": true, "load": 16.4}
+{"tool": "find", "what": "name", "ms": 24.3, "right": true, "load": 16.4}
+{"tool": "attributes", "what": "one tag", "ms": 373.6, "right": true, "load": 16.4}
+{"tool": "attributes", "what": "two tags", "ms": 220.5, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, 1 step", "ms": 0.1, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, 3 steps", "ms": 0.3, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, all", "ms": 13.0, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links in, 3 steps", "ms": 224.0, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links in, all", "ms": 230.5, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "one tag", "ms": 6.5, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "two tags", "ms": 7.0, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "name", "ms": 6.2, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, 1 step", "ms": 5.3, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, 3 steps", "ms": 10.5, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, all", "ms": 8.4, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links in, 3 steps", "ms": 9.2, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links in, all", "ms": 31.1, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "one tag", "ms": 152.8, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "two tags", "ms": 159.9, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "name", "ms": 80.3, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "one tag", "ms": 34.3, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "two tags", "ms": 44.0, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "name", "ms": 24.1, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, 1 step", "ms": 85.6, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, 3 steps", "ms": 80.9, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, all", "ms": 91.6, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links in, 3 steps", "ms": 84.3, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links in, all", "ms": 114.4, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "one tag", "ms": 39.7, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "two tags", "ms": 48.8, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "name", "ms": 30.9, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, 1 step", "ms": 93.8, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, 3 steps", "ms": 87.0, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, all", "ms": 95.5, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links in, 3 steps", "ms": 96.6, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links in, all", "ms": 132.1, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "one tag", "ms": 39.3, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "two tags", "ms": 49.3, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "name", "ms": 27.9, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, 1 step", "ms": 85.6, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, 3 steps", "ms": 92.0, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links out, all", "ms": 94.6, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links in, 3 steps", "ms": 96.3, "right": true, "load": 15.5}
+{"tool": "awaifs-folder", "what": "links in, all", "ms": 118.2, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "one tag", "ms": 34.0, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "two tags", "ms": 45.7, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "name", "ms": 22.3, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, 1 step", "ms": 85.7, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, 3 steps", "ms": 89.5, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links out, all", "ms": 90.0, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links in, 3 steps", "ms": 86.5, "right": true, "load": 15.5}
+{"tool": "awaifs-disk", "what": "links in, all", "ms": 112.9, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "one tag", "ms": 154.6, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "two tags", "ms": 158.8, "right": true, "load": 15.5}
+{"tool": "awaifs-before", "what": "name", "ms": 89.4, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "one tag", "ms": 7.7, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "two tags", "ms": 7.8, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "name", "ms": 7.2, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, 1 step", "ms": 6.9, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, 3 steps", "ms": 6.5, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links out, all", "ms": 7.6, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links in, 3 steps", "ms": 8.4, "right": true, "load": 15.5}
+{"tool": "sqlite", "what": "links in, all", "ms": 32.5, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "one tag", "ms": 266.9, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "two tags", "ms": 229.5, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, 1 step", "ms": 0.1, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, 3 steps", "ms": 0.3, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links out, all", "ms": 14.1, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links in, 3 steps", "ms": 232.5, "right": true, "load": 15.5}
+{"tool": "attributes", "what": "links in, all", "ms": 228.0, "right": true, "load": 15.5}
+{"tool": "find", "what": "name", "ms": 23.7, "right": true, "load": 15.5}
+{"tool": "fd", "what": "name", "ms": 13.6, "right": true, "load": 15.5}
+{"tool": "ayatori", "what": "one tag", "ms": 3766.9, "right": true, "load": 14.9}
+{"tool": "ayatori", "what": "two tags", "ms": 3922.9, "right": true, "load": 16.2}
+{"tool": "ayatori", "what": "name", "ms": 3850.1, "right": true, "load": 18.0}
+{"tool": "ayatori", "what": "links out, 1 step", "ms": 2523.1, "right": true, "load": 18.0}
+{"tool": "ayatori", "what": "links out, 3 steps", "ms": 2437.0, "right": true, "load": 18.3}
+{"tool": "ayatori", "what": "links out, all", "ms": 2364.7, "right": true, "load": 18.3}
+{"tool": "ayatori", "what": "links in, 3 steps", "ms": 2293.2, "right": true, "load": 17.5}
+{"tool": "ayatori", "what": "links in, all", "ms": 2786.3, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "one tag", "ms": 209.4, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "two tags", "ms": 200.0, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "name", "ms": 208.5, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "links out, 1 step", "ms": 198.7, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "links out, 3 steps", "ms": 198.7, "right": true, "load": 17.5}
+{"tool": "ontology-sql", "what": "links out, all", "ms": 208.9, "right": true, "load": 16.7}
+{"tool": "ontology-sql", "what": "links in, 3 steps", "ms": 207.9, "right": true, "load": 16.7}
+{"tool": "ontology-sql", "what": "links in, all", "ms": 269.9, "right": true, "load": 16.7}
+{"tool": "kubo", "what": "name", "ms": 395.3, "right": true, "load": 16.7}
+{"tool": "kubo", "what": "links out, 1 step", "ms": 51.4, "right": true, "load": 16.7}
+{"tool": "kubo", "what": "links out, 3 steps", "ms": 58.6, "right": true, "load": 16.7}
+{"tool": "kubo", "what": "links out, all", "ms": 107.0, "right": true, "load": 16.7}
+{"tool": "restic", "what": "name", "ms": 843.3, "right": true, "load": 16.7}
+{"tool": "ayatori", "what": "warm: one tag", "ms": 0, "right": true, "load": 14.3, "first": 32.686, "warm": 0.215}
+{"tool": "ayatori", "what": "warm: two tags", "ms": 0, "right": true, "load": 14.3, "first": 33.289, "warm": 0.379}
+{"tool": "ayatori", "what": "warm: name", "ms": 0, "right": true, "load": 14.3, "first": 32.805, "warm": 12.892}
+{"tool": "ayatori", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 14.3, "first": 11.221, "warm": 0.088}
+{"tool": "ayatori", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 0.58, "warm": 0.408}
+{"tool": "ayatori", "what": "warm: links out, all", "ms": 0, "right": true, "load": 14.3, "first": 14.002, "warm": 5.045}
+{"tool": "ayatori", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 20.103, "warm": 1.524}
+{"tool": "ayatori", "what": "warm: links in, all", "ms": 0, "right": true, "load": 14.3, "first": 426.145, "warm": 364.853}
+{"tool": "ontology-sql", "what": "warm: one tag", "ms": 0, "right": true, "load": 14.3, "first": 7.091, "warm": 0.082}
+{"tool": "ontology-sql", "what": "warm: two tags", "ms": 0, "right": true, "load": 14.3, "first": 2.498, "warm": 0.269}
+{"tool": "ontology-sql", "what": "warm: name", "ms": 0, "right": true, "load": 14.3, "first": 7.086, "warm": 3.469}
+{"tool": "ontology-sql", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 14.3, "first": 2.648, "warm": 0.01}
+{"tool": "ontology-sql", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 0.864, "warm": 0.073}
+{"tool": "ontology-sql", "what": "warm: links out, all", "ms": 0, "right": true, "load": 14.3, "first": 4.147, "warm": 2.078}
+{"tool": "ontology-sql", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 7.361, "warm": 1.055}
+{"tool": "ontology-sql", "what": "warm: links in, all", "ms": 0, "right": true, "load": 14.3, "first": 52.018, "warm": 40.077}
+{"tool": "sqlite", "what": "warm: one tag", "ms": 0, "right": true, "load": 14.3, "first": 0.603, "warm": 0.035}
+{"tool": "sqlite", "what": "warm: two tags", "ms": 0, "right": true, "load": 14.3, "first": 2.091, "warm": 0.351}
+{"tool": "sqlite", "what": "warm: name", "ms": 0, "right": true, "load": 14.3, "first": 3.544, "warm": 0.751}
+{"tool": "sqlite", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 14.3, "first": 0.117, "warm": 0.011}
+{"tool": "sqlite", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 1.0, "warm": 0.046}
+{"tool": "sqlite", "what": "warm: links out, all", "ms": 0, "right": true, "load": 14.3, "first": 4.244, "warm": 1.008}
+{"tool": "sqlite", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 14.3, "first": 4.382, "warm": 1.151}
+{"tool": "sqlite", "what": "warm: links in, all", "ms": 0, "right": true, "load": 14.3, "first": 26.44, "warm": 22.429}
+{"tool": "ayatori", "what": "warm: one tag", "ms": 0, "right": true, "load": 12.4, "first": 30.814, "warm": 0.21}
+{"tool": "ayatori", "what": "warm: two tags", "ms": 0, "right": true, "load": 12.4, "first": 32.114, "warm": 0.368}
+{"tool": "ayatori", "what": "warm: name", "ms": 0, "right": true, "load": 12.4, "first": 40.6, "warm": 13.537}
+{"tool": "ayatori", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 12.4, "first": 12.841, "warm": 0.081}
+{"tool": "ayatori", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 0.779, "warm": 0.409}
+{"tool": "ayatori", "what": "warm: links out, all", "ms": 0, "right": true, "load": 12.4, "first": 13.734, "warm": 5.116}
+{"tool": "ayatori", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 19.489, "warm": 1.468}
+{"tool": "ayatori", "what": "warm: links in, all", "ms": 0, "right": true, "load": 12.4, "first": 366.286, "warm": 294.761}
+{"tool": "ontology-sql", "what": "warm: one tag", "ms": 0, "right": true, "load": 12.4, "first": 6.85, "warm": 0.081}
+{"tool": "ontology-sql", "what": "warm: two tags", "ms": 0, "right": true, "load": 12.4, "first": 2.292, "warm": 0.25}
+{"tool": "ontology-sql", "what": "warm: name", "ms": 0, "right": true, "load": 12.4, "first": 6.132, "warm": 3.535}
+{"tool": "ontology-sql", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 12.4, "first": 2.331, "warm": 0.009}
+{"tool": "ontology-sql", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 0.719, "warm": 0.074}
+{"tool": "ontology-sql", "what": "warm: links out, all", "ms": 0, "right": true, "load": 12.4, "first": 3.778, "warm": 2.097}
+{"tool": "ontology-sql", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 6.633, "warm": 1.038}
+{"tool": "ontology-sql", "what": "warm: links in, all", "ms": 0, "right": true, "load": 12.4, "first": 50.076, "warm": 42.272}
+{"tool": "sqlite", "what": "warm: one tag", "ms": 0, "right": true, "load": 12.4, "first": 0.739, "warm": 0.035}
+{"tool": "sqlite", "what": "warm: two tags", "ms": 0, "right": true, "load": 12.4, "first": 1.956, "warm": 0.36}
+{"tool": "sqlite", "what": "warm: name", "ms": 0, "right": true, "load": 12.4, "first": 3.136, "warm": 0.741}
+{"tool": "sqlite", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 12.4, "first": 0.08, "warm": 0.012}
+{"tool": "sqlite", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 0.397, "warm": 0.046}
+{"tool": "sqlite", "what": "warm: links out, all", "ms": 0, "right": true, "load": 12.4, "first": 4.691, "warm": 1.072}
+{"tool": "sqlite", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 12.4, "first": 2.728, "warm": 1.202}
+{"tool": "sqlite", "what": "warm: links in, all", "ms": 0, "right": true, "load": 12.4, "first": 26.898, "warm": 23.134}
+{"tool": "ayatori", "what": "warm: one tag", "ms": 0, "right": true, "load": 10.7, "first": 32.76, "warm": 0.202}
+{"tool": "ayatori", "what": "warm: two tags", "ms": 0, "right": true, "load": 10.7, "first": 33.753, "warm": 0.344}
+{"tool": "ayatori", "what": "warm: name", "ms": 0, "right": true, "load": 10.7, "first": 39.504, "warm": 13.683}
+{"tool": "ayatori", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 10.7, "first": 14.666, "warm": 0.088}
+{"tool": "ayatori", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 0.668, "warm": 0.393}
+{"tool": "ayatori", "what": "warm: links out, all", "ms": 0, "right": true, "load": 10.7, "first": 12.844, "warm": 4.864}
+{"tool": "ayatori", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 20.078, "warm": 1.44}
+{"tool": "ayatori", "what": "warm: links in, all", "ms": 0, "right": true, "load": 10.7, "first": 323.301, "warm": 275.001}
+{"tool": "ontology-sql", "what": "warm: one tag", "ms": 0, "right": true, "load": 10.7, "first": 6.571, "warm": 0.076}
+{"tool": "ontology-sql", "what": "warm: two tags", "ms": 0, "right": true, "load": 10.7, "first": 2.293, "warm": 0.249}
+{"tool": "ontology-sql", "what": "warm: name", "ms": 0, "right": true, "load": 10.7, "first": 5.937, "warm": 3.443}
+{"tool": "ontology-sql", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 10.7, "first": 2.338, "warm": 0.009}
+{"tool": "ontology-sql", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 0.736, "warm": 0.072}
+{"tool": "ontology-sql", "what": "warm: links out, all", "ms": 0, "right": true, "load": 10.7, "first": 3.787, "warm": 2.031}
+{"tool": "ontology-sql", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 6.521, "warm": 1.013}
+{"tool": "ontology-sql", "what": "warm: links in, all", "ms": 0, "right": true, "load": 10.7, "first": 47.652, "warm": 39.915}
+{"tool": "sqlite", "what": "warm: one tag", "ms": 0, "right": true, "load": 10.7, "first": 0.161, "warm": 0.034}
+{"tool": "sqlite", "what": "warm: two tags", "ms": 0, "right": true, "load": 10.7, "first": 0.467, "warm": 0.35}
+{"tool": "sqlite", "what": "warm: name", "ms": 0, "right": true, "load": 10.7, "first": 0.907, "warm": 0.746}
+{"tool": "sqlite", "what": "warm: links out, 1 step", "ms": 0, "right": true, "load": 10.7, "first": 0.089, "warm": 0.012}
+{"tool": "sqlite", "what": "warm: links out, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 0.104, "warm": 0.045}
+{"tool": "sqlite", "what": "warm: links out, all", "ms": 0, "right": true, "load": 10.7, "first": 1.31, "warm": 1.014}
+{"tool": "sqlite", "what": "warm: links in, 3 steps", "ms": 0, "right": true, "load": 10.7, "first": 1.314, "warm": 1.169}
+{"tool": "sqlite", "what": "warm: links in, all", "ms": 0, "right": true, "load": 10.7, "first": 22.837, "warm": 23.186}
