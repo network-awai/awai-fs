@@ -1,0 +1,945 @@
+{
+ "checkedAt": "2026-12-11",
+ "formats": [
+  {
+   "formatId": "awai-graph-v1",
+   "name": "AwaiFS (awai-graph-v1)",
+   "category": "store",
+   "status": "実装済み。製品では未使用",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-256-GCM",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "SHA-256 と GCM",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "history": {
+     "state": "yes",
+     "detail": "",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "tagSearch": {
+     "state": "yes",
+     "detail": "ファイル単位",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "Zstandard",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "同じ所有者の中",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "sharing": {
+     "state": "no",
+     "detail": "",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "最大 256 KiB、固定",
+     "source": "docs/awai-graph-v1.md"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "Apache-2.0",
+     "source": "README.md"
+    },
+    "save": {
+     "state": "yes",
+     "detail": "0.29 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "0.14 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "wnfs",
+   "name": "WNFS",
+   "category": "store",
+   "status": "仕様は作成途中。測定は rs-wnfs 0.3.0",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "XChaCha20-Poly1305",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "CID と Poly1305",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "history": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "tagSearch": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "dedup": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "sharing": {
+     "state": "yes",
+     "detail": "鍵を渡した範囲だけ",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "最大 256 KiB",
+     "source": "https://raw.githubusercontent.com/wnfs-wg/spec/main/spec/private-wnfs.md"
+    },
+    "license": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "save": {
+     "state": "yes",
+     "detail": "7.95 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "3.91 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "kopia",
+   "name": "Kopia",
+   "category": "store",
+   "status": "公開中。測定は 0.23.1",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-256-GCM か ChaCha20-Poly1305",
+     "source": "https://kopia.io/docs/advanced/architecture/"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://kopia.io/docs/features/"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "ハッシュと認証付き暗号",
+     "source": "https://kopia.io/docs/advanced/architecture/"
+    },
+    "history": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://kopia.io/docs/features/"
+    },
+    "tagSearch": {
+     "state": "partial",
+     "detail": "版に付ける",
+     "source": ""
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "Zstandard、S2 など",
+     "source": "https://kopia.io/docs/advanced/compression/"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "保存先全体",
+     "source": "https://kopia.io/docs/features/"
+    },
+    "sharing": {
+     "state": "partial",
+     "detail": "合言葉を共有。権限は分けられない",
+     "source": "https://kopia.io/docs/features/"
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "約 4 MiB、可変",
+     "source": "https://kopia.io/docs/advanced/compression/"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "Apache-2.0",
+     "source": "https://raw.githubusercontent.com/kopia/kopia/master/LICENSE"
+    },
+    "save": {
+     "state": "yes",
+     "detail": "1.10 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "1.19 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "restic",
+   "name": "restic",
+   "category": "store",
+   "status": "公開中。測定は 0.20.0",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-256-CTR と Poly1305",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "SHA-256 と Poly1305",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "history": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "tagSearch": {
+     "state": "partial",
+     "detail": "版に付ける",
+     "source": ""
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "Zstandard",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "保存先全体",
+     "source": ""
+    },
+    "sharing": {
+     "state": "partial",
+     "detail": "合言葉を共有",
+     "source": ""
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "0.5〜8 MiB、可変",
+     "source": "https://restic.readthedocs.io/en/stable/100_references.html"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "BSD-2-Clause",
+     "source": "https://raw.githubusercontent.com/restic/restic/master/LICENSE"
+    },
+    "save": {
+     "state": "yes",
+     "detail": "1.54 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "0.96 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "borg",
+   "name": "BorgBackup 1.4",
+   "category": "store",
+   "status": "公開中。測定していない",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-256-CTR と MAC",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/security.html"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/data-structures.html"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "HMAC-SHA-256 か BLAKE2b",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/security.html"
+    },
+    "history": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/data-structures.html"
+    },
+    "tagSearch": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "LZ4（既定）、Zstandard など",
+     "source": "https://borgbackup.readthedocs.io/en/stable/usage/create.html"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "保存先全体",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/data-structures.html"
+    },
+    "sharing": {
+     "state": "partial",
+     "detail": "複数の利用者では秘密性が弱まる",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/security.html"
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "0.5〜8 MiB、可変",
+     "source": "https://borgbackup.readthedocs.io/en/stable/internals/data-structures.html"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "BSD（3条項）",
+     "source": "https://raw.githubusercontent.com/borgbackup/borg/master/LICENSE"
+    },
+    "save": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "restore": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    }
+   }
+  },
+  {
+   "formatId": "cryptomator",
+   "name": "Cryptomator",
+   "category": "store",
+   "status": "公開中。測定は cryptofs 2.9.0",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-GCM",
+     "source": "https://docs.cryptomator.org/security/vault/"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "AES-SIV",
+     "source": "https://docs.cryptomator.org/security/vault/"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "GCM",
+     "source": "https://docs.cryptomator.org/security/vault/"
+    },
+    "history": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "tagSearch": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dedup": {
+     "state": "no",
+     "detail": "ファイルごとに別の鍵",
+     "source": "https://docs.cryptomator.org/security/vault/"
+    },
+    "sharing": {
+     "state": "partial",
+     "detail": "合言葉を共有",
+     "source": ""
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "32 KiB、固定",
+     "source": "https://docs.cryptomator.org/security/vault/"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "AGPL-3.0",
+     "source": "https://raw.githubusercontent.com/cryptomator/cryptofs/develop/LICENSE.txt"
+    },
+    "save": {
+     "state": "yes",
+     "detail": "0.80 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "1.65 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "unixfs",
+   "name": "Kubo (UnixFS)",
+   "category": "store",
+   "status": "公開中。測定は Kubo 0.41.0",
+   "features": {
+    "encryption": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "hiddenNames": {
+     "state": "no",
+     "detail": "名前はそのまま残る",
+     "source": "https://specs.ipfs.tech/unixfs/"
+    },
+    "integrity": {
+     "state": "yes",
+     "detail": "CID",
+     "source": "https://specs.ipfs.tech/unixfs/"
+    },
+    "history": {
+     "state": "partial",
+     "detail": "古い版は別の CID で残る",
+     "source": ""
+    },
+    "tagSearch": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "同じ塊は同じ CID",
+     "source": "https://specs.ipfs.tech/unixfs/"
+    },
+    "sharing": {
+     "state": "yes",
+     "detail": "CID を知る人に公開",
+     "source": ""
+    },
+    "chunk": {
+     "state": "yes",
+     "detail": "256 KiB か 1 MiB",
+     "source": "https://specs.ipfs.tech/unixfs/"
+    },
+    "license": {
+     "state": "yes",
+     "detail": "MIT / Apache-2.0",
+     "source": "https://raw.githubusercontent.com/ipfs/kubo/master/LICENSE"
+    },
+    "save": {
+     "state": "yes",
+     "detail": "0.33 秒",
+     "source": "bench/RESULTS-20261211.md"
+    },
+    "restore": {
+     "state": "yes",
+     "detail": "0.78 秒",
+     "source": "bench/RESULTS-20261211.md"
+    }
+   }
+  },
+  {
+   "formatId": "apfs",
+   "name": "APFS",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-XTS（FileVault）",
+     "source": "https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "ボリューム全体",
+     "source": "https://support.apple.com/guide/security/volume-encryption-with-filevault-sec4c6dc1b6e/web"
+    },
+    "dataCheck": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "Fletcher-64",
+     "source": ""
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://support.apple.com/guide/security/role-of-apple-file-system-seca6147599e/web"
+    },
+    "compression": {
+     "state": "partial",
+     "detail": "一部のファイル",
+     "source": ""
+    },
+    "dedup": {
+     "state": "partial",
+     "detail": "複製時だけ共有",
+     "source": "https://support.apple.com/guide/security/role-of-apple-file-system-seca6147599e/web"
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "コピーオンライト",
+     "source": "https://support.apple.com/guide/security/role-of-apple-file-system-seca6147599e/web"
+    },
+    "block": {
+     "state": "yes",
+     "detail": "4 KiB",
+     "source": ""
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Apple 製品",
+     "source": "https://support.apple.com/guide/security/role-of-apple-file-system-seca6147599e/web"
+    }
+   }
+  },
+  {
+   "formatId": "openzfs",
+   "name": "OpenZFS",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "AES-256-GCM（選択制）",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/8/zfs-load-key.8.html"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/8/zfs-load-key.8.html"
+    },
+    "dataCheck": {
+     "state": "yes",
+     "detail": "Fletcher-4（既定）",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/7/zfsprops.7.html"
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "",
+     "source": ""
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/7/zfsprops.7.html"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "LZ4、Zstandard など",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/7/zfsprops.7.html"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "既定はオフ",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/7/zfsprops.7.html"
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "コピーオンライト",
+     "source": ""
+    },
+    "block": {
+     "state": "yes",
+     "detail": "128 KiB（既定）",
+     "source": ""
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Linux、FreeBSD",
+     "source": "https://openzfs.github.io/openzfs-docs/man/master/7/zfsprops.7.html"
+    }
+   }
+  },
+  {
+   "formatId": "btrfs",
+   "name": "Btrfs",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "hiddenNames": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dataCheck": {
+     "state": "yes",
+     "detail": "CRC32C（既定）",
+     "source": "https://btrfs.readthedocs.io/en/latest/Checksumming.html"
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "CRC32C（既定）",
+     "source": "https://btrfs.readthedocs.io/en/latest/Checksumming.html"
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://btrfs.readthedocs.io/en/latest/Introduction.html"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "Zstandard、LZO、zlib",
+     "source": "https://btrfs.readthedocs.io/en/latest/Compression.html"
+    },
+    "dedup": {
+     "state": "partial",
+     "detail": "保存後にまとめて",
+     "source": "https://btrfs.readthedocs.io/en/latest/Introduction.html"
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "コピーオンライト",
+     "source": "https://btrfs.readthedocs.io/en/latest/Introduction.html"
+    },
+    "block": {
+     "state": "yes",
+     "detail": "4 KiB（既定）",
+     "source": "https://btrfs.readthedocs.io/en/latest/mkfs.btrfs.html"
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Linux",
+     "source": "https://btrfs.readthedocs.io/en/latest/Introduction.html"
+    }
+   }
+  },
+  {
+   "formatId": "bcachefs",
+   "name": "bcachefs",
+   "category": "filesystem",
+   "status": "公開中。Linux 6.18 から本体とは別に配布",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "ChaCha20-Poly1305（選択制）",
+     "source": "https://bcachefs.org/Encryption/"
+    },
+    "hiddenNames": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://bcachefs.org/Encryption/"
+    },
+    "dataCheck": {
+     "state": "yes",
+     "detail": "CRC32C など",
+     "source": "https://bcachefs.org/Encryption/"
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://bcachefs.org/"
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://bcachefs.org/"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://bcachefs.org/"
+    },
+    "dedup": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "コピーオンライト",
+     "source": "https://bcachefs.org/"
+    },
+    "block": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Linux",
+     "source": "https://bcachefs.org/"
+    }
+   }
+  },
+  {
+   "formatId": "ext4",
+   "name": "ext4",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "partial",
+     "detail": "フォルダ単位（fscrypt）",
+     "source": "https://docs.kernel.org/filesystems/fscrypt.html"
+    },
+    "hiddenNames": {
+     "state": "partial",
+     "detail": "暗号化したフォルダだけ",
+     "source": "https://docs.kernel.org/filesystems/fscrypt.html"
+    },
+    "dataCheck": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "CRC32C",
+     "source": "https://docs.kernel.org/filesystems/ext4/checksums.html"
+    },
+    "snapshots": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dedup": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "ジャーナル",
+     "source": "https://docs.kernel.org/admin-guide/ext4.html"
+    },
+    "block": {
+     "state": "yes",
+     "detail": "通常 4 KiB",
+     "source": "https://docs.kernel.org/filesystems/ext4/blocks.html"
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Linux",
+     "source": "https://docs.kernel.org/admin-guide/ext4.html"
+    }
+   }
+  },
+  {
+   "formatId": "ntfs",
+   "name": "NTFS",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "BitLocker、EFS",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/ntfs-overview"
+    },
+    "hiddenNames": {
+     "state": "partial",
+     "detail": "BitLocker のときだけ",
+     "source": ""
+    },
+    "dataCheck": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "metadataCheck": {
+     "state": "unknown",
+     "detail": "",
+     "source": ""
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "VSS",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/ntfs-overview"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "Lempel-Ziv",
+     "source": "https://learn.microsoft.com/en-us/windows/win32/fileio/file-compression-and-decompression"
+    },
+    "dedup": {
+     "state": "partial",
+     "detail": "サーバー版の機能",
+     "source": ""
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "取引ログ",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/ntfs-overview"
+    },
+    "block": {
+     "state": "yes",
+     "detail": "4 KiB（既定）",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/ntfs-overview"
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Windows",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/file-server/ntfs-overview"
+    }
+   }
+  },
+  {
+   "formatId": "refs",
+   "name": "ReFS",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "yes",
+     "detail": "BitLocker",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "hiddenNames": {
+     "state": "partial",
+     "detail": "BitLocker のときだけ",
+     "source": ""
+    },
+    "dataCheck": {
+     "state": "partial",
+     "detail": "選択制",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "metadataCheck": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "snapshots": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "compression": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "dedup": {
+     "state": "yes",
+     "detail": "",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "crash": {
+     "state": "yes",
+     "detail": "別の場所に書く方式",
+     "source": ""
+    },
+    "block": {
+     "state": "yes",
+     "detail": "4 KiB か 64 KiB",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Windows Server",
+     "source": "https://learn.microsoft.com/en-us/windows-server/storage/refs/refs-overview"
+    }
+   }
+  },
+  {
+   "formatId": "exfat",
+   "name": "exFAT",
+   "category": "filesystem",
+   "status": "公開中",
+   "features": {
+    "encryption": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "hiddenNames": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dataCheck": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "metadataCheck": {
+     "state": "partial",
+     "detail": "起動領域とファイル名簿だけ",
+     "source": "https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification"
+    },
+    "snapshots": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "compression": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "dedup": {
+     "state": "no",
+     "detail": "",
+     "source": ""
+    },
+    "crash": {
+     "state": "partial",
+     "detail": "書き込み途中の印だけ",
+     "source": "https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification"
+    },
+    "block": {
+     "state": "yes",
+     "detail": "最大 32 MiB",
+     "source": "https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification"
+    },
+    "os": {
+     "state": "yes",
+     "detail": "Windows、macOS、Linux",
+     "source": ""
+    }
+   }
+  }
+ ]
+}
