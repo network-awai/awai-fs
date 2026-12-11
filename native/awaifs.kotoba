@@ -243,7 +243,7 @@
                               known? (and fits? (or (= 538072321 (l32 h body)) (and (and (= 1 (lb h body)) (or (= 85 (lb h (+ body 1))) (= 113 (lb h (+ body 1)))))
                                                            (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3)))))))]
                           (if (and sized? known?)
-                            (do (when (= 538072321 (l32 h body)) ; CIDv1, raw, SHA-256
+                            (do (when (and (= 538072321 (l32 h body)) (or (= lost 0) (= 0 (record h (+ body 4))))) ; CIDv1, raw, SHA-256
                                   (remember h (+ body 4) n (+ at width 36) (- n2 36)))
                                 (recur (+ at width n2) 0))
                             (do (when (= lost 0) (do (claim h false (if (not sized?) "pack-varint" (if fits? "unsupported-cid" "truncated-pack"))) 0))
@@ -296,7 +296,7 @@
               (loop [i (+ 1 (g h V-LAST))] (when (< i n) (do (index-pack h i) (recur (+ i 1))))) ; another writer's
               (g! h V-LAST n)
               (c1 h F-CLOSE (g h V-FD)) (g! h V-FD 0)
-              (need h (= 0 (s32 (c1 h F-UNLINK (g h V-TEMP)))) "cannot remove a file"))))))
+              (need h (= 0 (s32 (c1 h F-UNLINK (g h V-TEMP)))) "cannot remove a file") (g! h V-TEMP 0))))))
 (defn- store-block [h :i64 hash :i64 p :i64 n :i64] :i64
   (let [rec (record h hash)]
     (if (and (not= rec 0) (or (= 0 (ld h (+ rec 32))) (sound? h hash))) 0 ; stored already; a damaged one is stored again
@@ -1194,9 +1194,10 @@
     (do (c2 h F-RANDOM p 12)
         (gcm-seal h (kind-at h K-HEAD) p (head-aad h name) ref 64 (+ p 12))
         (write-all h fd p 92) (sync-fd h fd) (c1 h F-CLOSE fd)
+        (when (= sequence 1) (sync-dir h (g h V-DIR))) ; the name `blocks` must last before a head that needs it
         (let [ok? (publish? h (join h (g h V-DIR) name 13))]
-          (do (when ok? (sync-dir h (g h V-DIR)))
-              (c1 h F-UNLINK temp)
+          (do (when ok? (do (sync-dir h (g h V-DIR)) (when (= sequence 1) (sync-dir h (join-text h (g h V-DIR) ".."))))) ; a new drive's own name
+              (c1 h F-UNLINK temp) (g! h V-TEMP 0)
               (need h ok? "head-conflict"))))))
 
 ;; A change is an item (40 bytes), then {source or 0 to remove, size, mtime, mode, refs, chunks, existing?}.
@@ -1494,33 +1495,35 @@
                           (st h y path) (st h (+ y 8) n) (st h (+ y 16) tag) (st h (+ y 24) (c1 h F-STRLEN tag)) (st h (+ y 32) (if (= op 84) 1 0))
                           (vput h tag-ops y) (recur (+ x 1 tn))))
                     :else (die h "bad operations"))))))))
+;; A directory below the top that cannot be read: save-dir goes on, and what was saved of it before is kept.
+(defn- skip-directory [h :i64 dir :i64 from :i64] :i64
+  (do (need h (not= from (+ 1 (c1 h F-STRLEN dir))) "cannot read a directory")
+      (report h "not saved, as it cannot be read: " dir (c1 h F-STRLEN dir)) (vput h (g h V-KEEP) (+ dir from))))
 ;; Every regular file, as a change, in path order; its path starts at `from`. getattrlistbulk tells of many files at once:
 ;; each is {length, attributes returned (5 words), name's offset and length, device, type, time (16), mode, inode, size}.
 (defn- walk [h :i64 dir :i64 from :i64 out :i64] :i64
   (let [fd (s32 (c2 h F-OPEN dir (if (= from (+ 1 (c1 h F-STRLEN dir))) 1048576 1048832))) ; O_DIRECTORY; O_NOFOLLOW below the top
         room (alloc h 262144) want (c2 h F-CALLOC 1 32) found (vnew h)]
-    (if (and (< fd 0) (not= from (+ 1 (c1 h F-STRLEN dir)))) ; what was saved of it before is kept
-     (do (report h "not saved, as it cannot be read: " dir (c1 h F-STRLEN dir)) (vput h (g h V-KEEP) (+ dir from)))
-     (do (need h (>= fd 0) "cannot read a directory")
-        (sb h want 5) (st h (+ want 4) 2718041099) (sb h (+ want 17) 2) ; name, device, type, time, mode, inode, errors; size
+    (if (< fd 0) (skip-directory h dir from)
+     (do (sb h want 5) (st h (+ want 4) 2718041099) (sb h (+ want 17) 2) ; name, device, type, time, mode, inode, errors; size
         (loop [again 0]
           (let [n (s32 (c5 h F-BULK fd want room 262144 0))]
             (if (= n 0) 0
-              (do (need h (> n 0) "cannot read a directory")
+             (if (= 1 (if (< n 0) 1
                   (loop [i 0 e room]
                     (if (= i n) 0
+                     (if (or (not= (l32 h (+ e 4)) 2181170187) (and (= 1 (l32 h (+ e 36))) (not= 512 (l32 h (+ e 16))))) 1
                       (let [type (l32 h (+ e 36)) name (+ e 24 (s32 (l32 h (+ e 24)))) k (- (l32 h (+ e 28)) 1)]
-                        (do (need h (= (l32 h (+ e 4)) 2181170187) "cannot read a directory")
-                            (when (or (= type 1) (= type 2))
+                        (do (when (or (= type 1) (= type 2))
                               (let [file (join h dir name k) path (+ file from) m (- (+ (c1 h F-STRLEN dir) 1 k) from)]
                                 (if (= type 2) ; sorts as what is in it does
                                   (do (sb h (+ path m) 47) (sb h (+ path m 1) 0) (vput h found (new-item h path (+ m 1) 0 0 0)))
                                   (let [s (alloc h 48) ms (+ (* 1000 (ld h (+ e 40))) (quot (ld h (+ e 48)) 1000000))]
-                                    (do (need h (= 512 (l32 h (+ e 16))) "cannot read a directory")
-                                        (st h s file) (st h (+ s 8) (ld h (+ e 68))) (st h (+ s 16) (l32 h (+ e 32))) (st h (+ s 24) (ld h (+ e 60))) (copy h (+ s 32) (+ e 40) 16)
+                                    (do (st h s file) (st h (+ s 8) (ld h (+ e 68))) (st h (+ s 16) (l32 h (+ e 32))) (st h (+ s 24) (ld h (+ e 60))) (copy h (+ s 32) (+ e 40) 16)
                                         (vput h found (new-change h path m s (if (< ms 0) 0 ms) (bit-and 511 (l32 h (+ e 56))))))))))
-                            (recur (+ i 1) (+ e (l32 h e)))))))
-                  (recur 0)))))
+                            (recur (+ i 1) (+ e (l32 h e))))))))))
+              (do (skip-directory h dir from) (st h (+ found 8) 0))
+              (recur 0)))))
         (c1 h F-CLOSE fd) (c1 h F-FREE room) (c1 h F-FREE want) (sort-items h found)
         (loop [i 0]
           (if (= i (vlen h found)) 0
@@ -1538,6 +1541,7 @@
 (defn- changed [h :i64 root :i64 dir :i64 removals? :bool] :i64
   (let [found (vnew h) _ (walk h dir (+ 1 (c1 h F-STRLEN dir)) found) saved (entries-of h root) out (vnew h) n (vlen h found) m (vlen h saved)
         all? (not= 0 (c1 h F-GETENV (cstr h "AWAI_ALL")))
+        held (loop [j 0 held 0] (if (or (= j m) (= 0 (vlen h (g h V-KEEP)))) held (recur (+ j 1) (if (kept? h (vat h saved j)) (+ held 1) held))))
         gone (loop [i 0 j 0 gone 0]
                (if (and (= i n) (= j m)) gone
                  (let [c (cond (= i n) 1 (= j m) -1 :else (before h (vat h found i) (vat h saved j)))]
@@ -1549,7 +1553,7 @@
                                      (recur (+ i 1) (+ j 1) gone)))))))]
     (do (when (> gone 0)
           (do (notice h (string-concat "files no longer there: " (string-concat (string-from-i64 gone) (string-concat " of " (string-from-i64 m)))) 0 0)
-              (need h (or removals? (and (> n 0) (or (< m 10) (<= (* 2 gone) m)))) "is the directory the right one? Nothing was saved. Add --remove to save that they are gone")))
+              (need h (or removals? (and (> n 0) (or (< m 10) (<= (* 2 gone) (- m held))))) "is the directory the right one? Nothing was saved. Add --remove to save that they are gone")))
         out)))
 (defn- open-drive [h :i64 dir :i64 key-file :i64 new? :bool] :i64
   (let [secret (alloc h 64) fd (open-read h key-file)]

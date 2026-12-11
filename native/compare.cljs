@@ -399,6 +399,16 @@
   (check "then all is saved" (= 0 (.-status (save-dir dir src))))
   (check "and right" (and (= "new" (text (native "cat" dir (file "key") "f4"))) (whole? dir))))
 
+;; A directory that opens but can't be listed, and the guard against saving that most files are gone.
+(let [dir (file "held") src (fresh "held-src" (into {} (concat (map (fn [k] [(str "in/f" k) "x"]) (range 60)) (map (fn [k] [(str "f" k) "y"]) (range 41)))))
+      count-of (fn [] (count (str/split-lines (text (native "list" dir (file "key"))))))]
+  (save-dir dir src)
+  (doseq [mode [0 292]]
+    (fs/chmodSync (path/join src "in") mode)
+    (let [^js r (save-dir dir src)] (check "a directory that can't be listed is kept" (and (= 3 (.-status r)) (str/includes? (.toString (.-stderr r)) "src/in") (= 101 (count-of))))))
+  (doseq [k (range 40)] (fs/unlinkSync (path/join src (str "f" k))))
+  (check "what can't be read doesn't count as still there" (and (refused? (save-dir dir src) "--remove") (= 101 (count-of))))
+  (fs/chmodSync (path/join src "in") 493))
 (let [dir (file "lost-place") q (fn [k] (stream (str "p" k) 100000)) src (fresh "lost-place-src" (into {} (map (fn [k] [(str "f" k) (q k)]) (range 10))))]
   (save-dir dir src)
   (let [pack (first (packs dir)) data (fs/readFileSync pack)
