@@ -1,6 +1,7 @@
 // Rules for the AwaiFS performance work (AWAI-4397). The ledger (perf-ledger.jsonl) is append-only: one action per
 // line. Replaying it gives the current state, and any line that breaks a rule is refused.
 import { readFileSync } from "node:fs";
+import { decide, type DecisionInput, type Outcome } from "./decision.mts";
 
 export interface Metric {
   readonly name: string;
@@ -27,6 +28,7 @@ export type PerfAction =
       readonly metrics: readonly Metric[];
     }
   | { readonly action: "set-bottleneck"; readonly stageId: string; readonly runId: string; readonly name: string }
+  | { readonly action: "decide"; readonly decisionId: string; readonly summary: string; readonly runId: string; readonly input: DecisionInput; readonly rule: string; readonly outcome: Outcome }
   | { readonly action: "open-blocker"; readonly blockerId: string; readonly stageId: string; readonly summary: string }
   | { readonly action: "resolve-blocker"; readonly blockerId: string; readonly decisionId: string; readonly summary: string }
   | {
@@ -55,6 +57,7 @@ export const PERF_STAGES: Readonly<Record<string, { linearIssue: string; accepta
 export interface PerfState {
   readonly runs: Map<string, BenchRun>;
   readonly bottlenecks: Map<string, { readonly runId: string; readonly name: string }>;
+  readonly decisions: Map<string, Outcome>;
   readonly blockers: Map<string, { readonly stageId: string; readonly open: boolean }>;
   readonly accepted: Map<string, { readonly runId: string; readonly pullRequest: string }>;
 }
@@ -102,6 +105,14 @@ export function applyPerfAction(state: PerfState, action: PerfAction): void {
       state.bottlenecks.set(action.stageId, { runId: action.runId, name: action.name });
       return;
     }
+    case "decide": {
+      if (state.decisions.has(action.decisionId)) refuse("PERF_DUPLICATE_DECISION", action.decisionId);
+      if (!state.runs.has(action.runId)) refuse("PERF_UNKNOWN_RUN", action.runId);
+      const { rule, outcome } = decide(action.input);
+      if (rule !== action.rule || outcome !== action.outcome) refuse("PERF_NOT_THE_TABLES_DECISION", `${action.decisionId}; the table says ${outcome} (${rule})`);
+      state.decisions.set(action.decisionId, outcome);
+      return;
+    }
     case "open-blocker": {
       stage(action.stageId);
       if (state.blockers.has(action.blockerId)) refuse("PERF_DUPLICATE_BLOCKER", action.blockerId);
@@ -145,7 +156,7 @@ export function applyPerfAction(state: PerfState, action: PerfAction): void {
 }
 
 export function replayPerfLedger(text: string): PerfState {
-  const state: PerfState = { runs: new Map(), bottlenecks: new Map(), blockers: new Map(), accepted: new Map() };
+  const state: PerfState = { runs: new Map(), bottlenecks: new Map(), decisions: new Map(), blockers: new Map(), accepted: new Map() };
   for (const [index, line] of text.split("\n").entries()) {
     if (!line) continue;
     try {

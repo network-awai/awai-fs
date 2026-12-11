@@ -1,0 +1,132 @@
+diff --git a/native/awaifs.kotoba b/native/awaifs.kotoba
+index 6d42786..f12a260 100644
+--- a/native/awaifs.kotoba
++++ b/native/awaifs.kotoba
+@@ -161,7 +161,7 @@
+ 
+ ;; ---- objects --------------------------------------------------------------------------------------------------
+ (def K-CHUNK 0) (def K-LIST 1) (def K-NODE 2) (def K-COMMIT 3) (def K-TAGS 4) (def K-HEAD 5)
+-(def MAX-PAYLOAD 262128) (def CHUNK 262104)
++(def MAX-PAYLOAD 1048600) (def CHUNK 1048576)
+ (defn- kind-at [h :i64 kind :i64] :i64 (+ (g h V-KEYS) (* kind 96))) ; key (32), length of the text (8), text
+ (defn- set-kind [h :i64 kind :i64 secret :i64 name :string] :i64
+   (let [at (kind-at h kind) n (text-at h (+ at 40) (string-concat "awai-graph-v1/" name))]
+@@ -247,7 +247,7 @@
+                               width (cond (< b0 128) 1 (< b1 128) 2 :else 3)
+                               n2 (+ (bit-and b0 127) (* 128 (bit-and b1 127)) (* 16384 b2))
+                               body (+ p at width)
+-                              sized? (and (and (>= n2 36) (<= n2 262180)) (and (< b2 128) (or (= width 1) (not= 0 (if (= width 2) b1 b2)))))
++                              sized? (and (and (>= n2 36) (<= n2 1048700)) (and (< b2 128) (or (= width 1) (not= 0 (if (= width 2) b1 b2)))))
+                               fits? (<= (+ width n2) left)
+                               known? (and fits? (or (= 538072321 (l32 h body)) (and (and (= 1 (lb h body)) (or (= 85 (lb h (+ body 1))) (= 113 (lb h (+ body 1)))))
+                                                            (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3)))))))]
+@@ -266,7 +266,7 @@
+         (g! h V-LAST n))))
+ (defn- read-record [h :i64 rec :i64 to :i64] :i64
+   (let [pack (ld h (+ rec 32)) n (ld h (+ rec 48))]
+-    (do (need h (and (> pack 0) (<= n 262144)) "missing-block")
++    (do (need h (and (> pack 0) (<= n 1048664)) "missing-block")
+         (when (not= pack (g h V-RFILE))
+           (do (when (> (g h V-RFILE) 0) (c1 h F-CLOSE (g h V-RFD)))
+               (g! h V-RFD (open-read h (pack-path h pack))) (g! h V-RFILE pack)))
+@@ -284,7 +284,7 @@
+             _ (when (not= pack (g h V-RFILE))
+                 (do (when (> (g h V-RFILE) 0) (c1 h F-CLOSE (g h V-RFD)))
+                     (let [fd (s32 (c2 h F-OPEN (pack-path h pack) 260))] (do (g! h V-RFD fd) (g! h V-RFILE (if (< fd 0) 0 pack))))))]
+-        (if (or (= (g h V-RFILE) 0) (> n 262144)) false
++        (if (or (= (g h V-RFILE) 0) (> n 1048664)) false
+           (let [whole? (loop [at 0] (if (>= at n) true
+                                       (let [k (c6 h F-PREAD (g h V-RFD) (+ to at) (- n at) (+ (ld h (+ rec 40)) at) 0 0)] (if (> k 0) (recur (+ at k)) false))))]
+             (do (c3 h F-SHA to n sum) (and whole? (same? h sum hash 32)))))))))
+@@ -338,7 +338,7 @@
+ (def Z-HUF 1536) (def Z-NORM 3584) (def Z-NEXT 3840) (def Z-WEIGHT 4096) (def Z-LL 4352) (def Z-ML 4400) (def Z-PRE 4480)
+ (def Z-AL 4672) (def Z-WTAB 4736) (def Z-LCODE 4800) (def Z-MCODE 4864) (def Z-COUNT 4992) (def Z-HIST 5696) (def Z-CODE 5952)
+ (def Z-TREE 6208) (def Z-PARENT 6720) (def Z-ACTIVE 7232) (def Z-SEQ 8192) (def Z-ENC 106496) (def Z-SCRATCH 110592) (def Z-LITS 111104)
+-(def Z-ALL 131072) (def Z-H5 65536) (def Z-ROOM 262400)
++(def Z-ALL 131072) (def Z-H5 65536) (def Z-ROOM 1049000)
+ (def V-LITN 2512) (def V-HBITS 2520) (def V-HTL 2528) (def V-ANCHOR 2536) (def V-ZSRC 2544) (def V-ZSEEN 2552) (def V-ZMEM 2560)
+ (defn- shl [x :i64 n :i64] :i64 (i64-shift-left x n))
+ (defn- shr [x :i64 n :i64] :i64 (u64-shift-right x n))
+@@ -539,7 +539,7 @@
+                         oc (bit-and eo 255) xl (vector-at t (+ Z-LL (bit-and el 255))) xm (vector-at t (+ Z-ML (bit-and em 255)))
+                         lb (shr xl 32) mb (shr xm 32) last? (= (+ i 1) count)
+                         nl (bit-and (shr el 8) 255) nm (bit-and (shr em 8) 255) no (bit-and (shr eo 8) 255) states (+ nl nm no)
+-                        _ (need h (and (<= oc 18) (>= pos (+ oc lb mb (if last? 0 states)))) "bad sequence") ; so nothing is read below the start
++                        _ (need h (and (<= oc 21) (>= pos (+ oc lb mb (if last? 0 states)))) "bad sequence") ; so nothing is read below the start
+                         k (if (< pos 64) 0 (- (shr pos 3) 7)) w (w8 src (+ p5 k)) p (- pos (* 8 k))
+                         pa (- p oc) pb (- pa mb) pc (- pb lb)
+                         ov (+ (shl 1 oc) (bit-and (shr w pa) (mask oc)))
+@@ -655,6 +655,15 @@
+ (defn- entry5 [w :i64 i :i64] :i64 (bit-or (shl w 32) (+ i 1)))
+ (defn- seen! [seen :vector-i64 src :vector-i64 i :i64 b :i64] :i64
+   (let [w (w8 src i)] (do (vector-assoc! seen (hash8 w b) (entry8 w i)) (vector-assoc! seen (hash5 w b) (entry5 w i)) 0)))
++;; The match seen from place j, if it is two bytes or more longer than the one found (which is as found below).
++(defn- later [src :vector-i64 seen :vector-i64 found :i64 j :i64 to :i64 b :i64] :i64
++  (let [w (w8 src j) e8 (vector-at seen (hash8 w b)) e5 (vector-at seen (hash5 w b)) c8 (- (bit-and e8 LOW) 1) c5 (- (bit-and e5 LOW) 1)
++        c (cond (and (and (= (bit-and w HIGH) (bit-and e8 HIGH)) (>= c8 0)) (= w (w8 src c8))) c8
++                (and (and (= (shl w 32) (bit-and e5 HIGH)) (>= c5 0)) (= 0 (bit-and 1099511627775 (bit-xor w (w8 src c5))))) c5
++                :else -1)
++        s0 (shr found 32)]
++    (if (or (< c 0) (>= c j)) found ; place j itself may have been noted already
++      (if (> (match-length src c j (- to j)) (+ 1 (match-length src (bit-and found LOW) s0 (- to s0)))) (bit-or (shl j 32) c) found))))
+ (defn- find-matches [h :i64 src :vector-i64 from :i64 to :i64] :i64
+   (let [t (tab h) seen (vec h V-ZSEEN) b (g h V-HBITS) limit (- to 12)]
+     (loop [i from anchor from k Z-SEQ last (g h V-R0)]
+@@ -671,14 +680,14 @@
+                                 (if (and (and (= (bit-and w1 HIGH) (bit-and e1 HIGH)) (>= c1 0)) (= w1 (w8 src c1)))
+                                   (bit-or (shl (+ i 1) 32) c1) (bit-or (shl i 32) c5))))
+                           :else -1)]
+-          (if (< found 0) (recur (+ i 1 (shr (- i anchor) 8)) anchor k last)
++          (if (< found 0) (recur (+ i 1 (shr (- i anchor) 8)) anchor k last) (let [found (later src seen (later src seen found (+ i 2) to b) (+ i 1) to b)]
+             (let [s0 (shr found 32) c0 (bit-and found LOW)
+                   back (loop [x 0] (if (and (and (> (- s0 x) anchor) (> (- c0 x) 0)) (= (w1 src (- s0 x 1)) (w1 src (- c0 x 1)))) (recur (+ x 1)) x))
+                   start (- s0 back) cand (- c0 back) n0 (+ back 4)
+                   n (+ n0 (match-length src (+ cand n0) (+ start n0) (- to (+ start n0)))) end (+ start n)]
+               (do (vector-assoc! t k (- start anchor)) (vector-assoc! t (+ k 1) n) (vector-assoc! t (+ k 2) (- start cand))
+                   (if (< end limit) (do (seen! seen src (+ i 2) b) (seen! seen src (- end 2) b)) 0)
+-                  (recur end end (+ k 3) (- start cand))))))))))
++                  (recur end end (+ k 3) (- start cand)))))))))))
+ (defn- le [h :i64 p :i64 v :i64 n :i64] :i64 (loop [i 0] (if (= i n) n (do (sb h (+ p i) (shr v (* 8 i))) (recur (+ i 1))))))
+ ;; The literals of a block are gathered in the words from Z-LITS. Adds the n bytes of src from place `at`, after m others.
+ (defn- gather [t :vector-i64 src :vector-i64 at :i64 n :i64 m :i64] :i64
+@@ -880,7 +889,7 @@
+                 end (+ p 3 (if (> m 0) m size))]
+             (if (= last 1) end (recur to end)))))))
+ (defn- zstd-tables [h :i64 t :vector-i64 src :vector-i64 seen :vector-i64] :i64
+-  (do (g! h V-ZMEM (alloc h 1310720)) (g! h V-ZT (__r6-as :i64 t)) (g! h V-ZSRC (__r6-as :i64 src)) (g! h V-ZSEEN (__r6-as :i64 seen))
++  (do (g! h V-ZMEM (alloc h 2621440)) (g! h V-ZT (__r6-as :i64 t)) (g! h V-ZSRC (__r6-as :i64 src)) (g! h V-ZSEEN (__r6-as :i64 seen))
+       (loop [i 0] (if (= i 16) 0 (do (vector-assoc! t (+ Z-LL i) i) (recur (+ i 1)))))
+       (ladder t Z-LL 16 16 [1 1 1 1 2 2 3 3 4 6 7 8 9 10 11 12 13 14 15 16])
+       (loop [i 0] (if (= i 32) 0 (do (vector-assoc! t (+ Z-ML i) (+ i 3)) (recur (+ i 1)))))
+@@ -1095,7 +1104,7 @@
+ ;; A unit is one chunk, 64 bytes: {source or 0, index, length, ref, ...}. A source is an edit's {file, size, device, inode, time (16)}.
+ ;; A job is up to 64 units in a row. Job j goes to worker j mod W and comes back in order, through memory they share;
+ ;; each pipe message is one job number, and is what orders the two processes' use of that memory.
+-(def SLOT 327680) (def SLOTS 3)
++(def SLOT 1310720) (def SLOTS 3)
+ (defn- unit-at [h :i64 i :i64] :i64 (+ (ld h (+ (g h V-UNITS) 16)) (* i 64)))
+ (defn- new-unit [h :i64 v :i64 source :i64 index :i64 n :i64 ref :i64] :i64 ; a list whose items are 64 bytes
+   (let [k (ld h (+ v 8)) cap (ld h v)]
+@@ -1663,8 +1672,8 @@
+       (bind h V-ARGV "_NSGetArgv") (g! h V-ARGV (ld h (c1 h V-ARGV 0))) (bind h V-ARGC "_NSGetArgc") (g! h V-ARGC (l32 h (c1 h V-ARGC 0)))
+       (g! h V-GCM (c2 h F-CALLOC 1 4096)) (g! h V-STAT (alloc h 256)) (g! h V-KEYS (c2 h F-CALLOC 1 2048))
+       (g! h V-TCAP 16384) (g! h V-TABLE (c2 h F-CALLOC 16384 8)) (g! h V-RECS (alloc h 1048576))
+-      (g! h V-BUF (alloc h 4194304)) (g! h V-OBJ (alloc h 300000)) (g! h V-PACKED (alloc h 300000)) (g! h V-PLAIN (alloc h 300000))
+-      (g! h V-DATA (alloc h 300000)) (g! h V-ENCBUF (alloc h ENC-ROOM)) (g! h V-NODES (c2 h F-CALLOC NODE-SLOTS 16)) (g! h V-SHA (alloc h 256))
++      (g! h V-BUF (alloc h 4194304)) (g! h V-OBJ (alloc h 1200000)) (g! h V-PACKED (alloc h 1200000)) (g! h V-PLAIN (alloc h 1200000))
++      (g! h V-DATA (alloc h 1200000)) (g! h V-ENCBUF (alloc h ENC-ROOM)) (g! h V-NODES (c2 h F-CALLOC NODE-SLOTS 16)) (g! h V-SHA (alloc h 256))
+       (let [p (+ (g h V-KEYS) 640)] ; a pack's header: CARv1, no roots
+         (do (sb h p 17) (sb h (+ p 1) 162) (sb h (+ p 2) 101) (text-at h (+ p 3) "roots") (sb h (+ p 8) 128) (sb h (+ p 9) 103)
+             (text-at h (+ p 10) "version") (sb h (+ p 17) 1)))
+@@ -1718,9 +1727,9 @@
+               :else (die h "save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
+ (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
+   (let [fd (open-read h (arg h 2)) _ (c2 h F-FSTAT fd (g h V-STAT)) n (st-size h) _ (need h (and (> n 0) (<= n 262400)) "chunk-bound")
+-        in (alloc h 300000) _ (pread-all h fd in n 0)]
++        in (alloc h 1200000) _ (pread-all h fd in n 0)]
+     (if (is? h (arg h 3) "c") (print h (zout h) (zstd h in n (zout h)))
+-      (let [out (alloc h 300000)] (print h out (unzstd h in n out CHUNK))))))
++      (let [out (alloc h 1200000)] (print h out (unzstd h in n out CHUNK))))))
+ (defn main [] :i64
+   (let [h (__r6-as :i64 (typed-cap-call :gpu/compute :string :string ""))]
+     (do (start h) (zstd-tables h (vector-alloc Z-ALL) (vector-alloc (+ 64 (shr Z-ROOM 3))) (vector-alloc (* 2 Z-H5))) (run h) (c1 h F-EXIT 0))))
