@@ -1,0 +1,144 @@
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0426, "load1": 18.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0355, "load1": 18.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0383, "load1": 20.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0496, "load1": 20.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0378, "load1": 20.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0563, "load1": 20.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0649, "load1": 20.2}
+{"run": 1, "finder": true, "what": "git status", "seconds": 0.0354, "load1": 20.2}
+{"run": 1, "finder": true, "what": "build", "seconds": 10.3054, "load1": 21.5}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0382, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0332, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0264, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0426, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0259, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0281, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0278, "load1": 22.2}
+{"run": 1, "finder": false, "what": "git status", "seconds": 0.0268, "load1": 22.2}
+{"run": 1, "finder": false, "what": "build", "seconds": 9.0032, "load1": 22.0}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0419, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0264, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0245, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0314, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0415, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0321, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0301, "load1": 21.4}
+{"run": 2, "finder": true, "what": "git status", "seconds": 0.0409, "load1": 21.4}
+{"run": 2, "finder": true, "what": "build", "seconds": 10.3169, "load1": 23.1}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0726, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0336, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0615, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0378, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0303, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0511, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0276, "load1": 21.4}
+{"run": 2, "finder": false, "what": "git status", "seconds": 0.0309, "load1": 21.4}
+{"run": 2, "finder": false, "what": "build", "seconds": 9.2895, "load1": 20.8}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0289, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0262, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0281, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0678, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0384, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0584, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0499, "load1": 19.4}
+{"run": 3, "finder": true, "what": "git status", "seconds": 0.0469, "load1": 19.4}
+{"run": 3, "finder": true, "what": "build", "seconds": 8.9017, "load1": 19.0}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0466, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0295, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0319, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0477, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0272, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0305, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0281, "load1": 17.5}
+{"run": 3, "finder": false, "what": "git status", "seconds": 0.0286, "load1": 17.5}
+{"run": 3, "finder": false, "what": "build", "seconds": 8.6877, "load1": 18.6}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0296, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0447, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0635, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0274, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0319, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0485, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0346, "load1": 17.7}
+{"run": 4, "finder": true, "what": "git status", "seconds": 0.0409, "load1": 17.7}
+{"run": 4, "finder": true, "what": "build", "seconds": 9.0444, "load1": 17.8}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0418, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0382, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0314, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0387, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0498, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0466, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0564, "load1": 19.0}
+{"run": 4, "finder": false, "what": "git status", "seconds": 0.0529, "load1": 19.0}
+{"run": 4, "finder": false, "what": "build", "seconds": 8.6723, "load1": 19.0}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0405, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0402, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0565, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0473, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0607, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0422, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0358, "load1": 18.6}
+{"run": 5, "finder": true, "what": "git status", "seconds": 0.0549, "load1": 18.6}
+{"run": 5, "finder": true, "what": "build", "seconds": 8.7326, "load1": 20.7}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0392, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0305, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0309, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0326, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.029, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0442, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0317, "load1": 20.0}
+{"run": 5, "finder": false, "what": "git status", "seconds": 0.0426, "load1": 20.0}
+{"run": 5, "finder": false, "what": "build", "seconds": 10.0219, "load1": 19.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0504, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0429, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0296, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0428, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0459, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0329, "load1": 18.2}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0305, "load1": 18.7}
+{"run": 6, "finder": true, "what": "git status", "seconds": 0.0425, "load1": 18.7}
+{"run": 6, "finder": true, "what": "build", "seconds": 10.2621, "load1": 20.4}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0329, "load1": 19.7}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0411, "load1": 19.7}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0426, "load1": 19.7}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0344, "load1": 19.1}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0292, "load1": 19.1}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0364, "load1": 19.1}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0381, "load1": 19.1}
+{"run": 6, "finder": false, "what": "git status", "seconds": 0.0486, "load1": 19.1}
+{"run": 6, "finder": false, "what": "build", "seconds": 8.6626, "load1": 19.0}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0313, "load1": 18.9}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0317, "load1": 18.9}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0316, "load1": 18.9}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0387, "load1": 18.9}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0347, "load1": 20.0}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0805, "load1": 20.0}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.038, "load1": 20.0}
+{"run": 7, "finder": false, "what": "git status", "seconds": 0.0294, "load1": 20.0}
+{"run": 7, "finder": false, "what": "build", "seconds": 10.7864, "load1": 28.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.0837, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.0586, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.0377, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.055, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.0342, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.0297, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.031, "load1": 25.0}
+{"run": 7, "finder": true, "what": "git status", "seconds": 0.032, "load1": 25.0}
+{"run": 7, "finder": true, "what": "build", "seconds": 8.7781, "load1": 26.2}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0403, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0395, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0327, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0321, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0314, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0312, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0372, "load1": 24.3}
+{"run": 8, "finder": false, "what": "git status", "seconds": 0.0333, "load1": 24.3}
+{"run": 8, "finder": false, "what": "build", "seconds": 8.6916, "load1": 23.1}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0692, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0546, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0525, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0459, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0535, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0586, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.0374, "load1": 21.3}
+{"run": 8, "finder": true, "what": "git status", "seconds": 0.041, "load1": 21.3}
+{"run": 8, "finder": true, "what": "build", "seconds": 8.8976, "load1": 20.3}
