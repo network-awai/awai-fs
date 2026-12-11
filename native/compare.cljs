@@ -347,5 +347,30 @@
     (fs/appendFileSync pack (js/Buffer.alloc pad 255))
     (check "a pack that ends badly at a page's end" (let [^js r (native "list" dir (file "key"))] (and (refused? r nil) (nil? (.-signal r)))))))
 
+;; ---- 7. what its second look found
+(defn shell [command] (cp/spawnSync "sh" #js ["-c" command]))
+(let [dir (file "closed") src (fresh "closed-src" (into {} (map (fn [k] [(str "f" k) (stream (str "q" k) 3000)]) (range 200)))) q #(str "'" % "'")
+      right? (fn [out] (every? (fn [k] (let [p (path/join out (str "f" k))] (and (fs/existsSync p) (.equals (stream (str "q" k) 3000) (fs/readFileSync p))))) (range 200)))]
+  (doseq [closed ["<&-" ">&-" "2>&-" "<&- >&- 2>&-"] threads [0 6]]
+    (let [d (file (str "closed" (swap! step inc))) run (fn [& xs] (shell (str "AWAI_THREADS=" threads " " (str/join " " (map q (cons program xs))) " " closed))) out (str d "-out")]
+      (check (str "saves with " closed) (= 0 (.-status (run "save-dir" d (file "key") src "1"))))
+      (check (str "restores with " closed) (and (= 0 (.-status (run "restore" d (file "key") out))) (right? out)))))
+  (native "save-dir" dir (file "key") src 1)
+  (fs/writeFileSync (path/join src "f0") "changed")
+  (native "save-dir" dir (file "key") src 2)
+  (check "verifies" (= 0 (.-status (native "verify" dir (file "key")))))
+  (let [at (fn [n & xs] (cp/spawnSync program (into-array xs) #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_SEQUENCE n})}))
+        out (file "closed-old") old (at "1" "restore" dir (file "key") out)]
+    (check "restores an older commit" (and (= 0 (.-status old)) (right? out)))
+    (check "refuses one there isn't" (refused? (at "9" "list" dir (file "key")) nil))
+    (check "refuses a bad number" (refused? (at "x" "list" dir (file "key")) "bad number"))
+    (check "a save follows the newest" (refused? (at "1" "save-dir" dir (file "key") src "3") "newest")))
+  (doseq [[name harm] {"empty" #(fs/truncateSync % 0) "unreadable" #(fs/chmodSync % 0) "short" #(fs/truncateSync % 300000)}]
+    (let [d (copy-of dir) out (file (str "o" (swap! step inc)))]
+      (harm (second (packs d)))
+      (check (str name " pack: verify says so") (not= 0 (.-status (native "verify" d (file "key")))))
+      (let [^js r (native "restore" d (file "key") out)] (check (str name " pack: ends with an error, not a crash") (and (not= 0 (.-status r)) (nil? (.-signal r)))))
+      (let [^js r (cp/spawnSync program #js ["restore" d (file "key") (str out "-1")] #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_SEQUENCE "1"})})]
+        (check (str name " pack: the older commit is all restored, and the damage is reported") (and (not= 0 (.-status r)) (or (= name "short") (right? (str out "-1")))))))))
 (println (pr-str @counts))
 (when (pos? (:bad @counts)) (js/process.exit 1))

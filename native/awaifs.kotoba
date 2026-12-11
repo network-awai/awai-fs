@@ -205,10 +205,11 @@
 (defn- pack-path [h :i64 n :i64] :i64
   (let [name (numbered-name h "pack-" n ".car")] (join h (g h V-BLOCKS) name 17)))
 (defn- index-pack [h :i64 n :i64] :i64
-  (let [path (pack-path h n) fd (open-read h path)]
-    (do (c2 h F-FSTAT fd (g h V-STAT))
+  (let [path (pack-path h n) fd (if (soft? h) (s32 (c2 h F-OPEN path 260)) (open-read h path))]
+    (when (claim h (>= fd 0) "a pack cannot be opened")
+      (do (c2 h F-FSTAT fd (g h V-STAT))
         (let [size (st-size h)]
-          (do (need h (and (regular? h) (and (>= size 18) (<= size 268435456))) "pack-byte-bound")
+          (when (claim h (and (regular? h) (and (>= size 18) (<= size 268435456))) "pack-byte-bound")
               (let [p (c6 h F-MMAP 0 size 1 2 fd 0)]
                 (do (need h (not= p -1) "cannot map a pack")
                     (claim h (same? h p (+ (g h V-KEYS) 640) 18) "pack-header")
@@ -227,7 +228,7 @@
                             (do (when (= 538072321 (l32 h body)) ; CIDv1, raw, SHA-256
                                   (remember h (+ body 4) n (+ at width 36) (- n2 36)))
                                 (recur (+ at width n2)))))))
-                    (c2 h F-MUNMAP p size) (c1 h F-CLOSE fd) (c1 h F-FREE path))))))))
+                    (c2 h F-MUNMAP p size) (c1 h F-CLOSE fd) (c1 h F-FREE path)))))))))
 (defn- refresh [h :i64] :i64
   (let [found (numbers-in h (g h V-BLOCKS) "pack-" ".car") count (u64-shift-right found 32) n (bit-and found 4294967295) last (g h V-LAST)]
     (do (claim h (and (= n count) (>= n last)) "missing-pack")
@@ -247,10 +248,17 @@
     (do (need h (not= rec 0) "missing-block")
         (let [n (read-record h rec to) sum (+ (g h V-GCM) 1088)]
           (do (c3 h F-SHA to n sum) (need h (same? h sum hash 32) "block-digest") n)))))
-(defn- sound? [h :i64 hash :i64] :bool ; is there such a block, undamaged? It is left in V-OBJ
+(defn- sound? [h :i64 hash :i64] :bool ; is there such a block, undamaged? Never ends the process
   (let [rec (record h hash)]
     (if (= rec 0) false
-      (let [n (read-record h rec (g h V-OBJ)) sum (+ (g h V-GCM) 1088)] (do (c3 h F-SHA (g h V-OBJ) n sum) (same? h sum hash 32))))))
+      (let [pack (ld h (+ rec 32)) n (ld h (+ rec 48)) to (g h V-OBJ) sum (+ (g h V-GCM) 1088)
+            _ (when (not= pack (g h V-RFILE))
+                (do (when (> (g h V-RFILE) 0) (c1 h F-CLOSE (g h V-RFD)))
+                    (let [fd (s32 (c2 h F-OPEN (pack-path h pack) 260))] (do (g! h V-RFD fd) (g! h V-RFILE (if (< fd 0) 0 pack))))))]
+        (if (or (= (g h V-RFILE) 0) (> n 262144)) false
+          (let [whole? (loop [at 0] (if (>= at n) true
+                                      (let [k (c6 h F-PREAD (g h V-RFD) (+ to at) (- n at) (+ (ld h (+ rec 40)) at) 0 0)] (if (> k 0) (recur (+ at k)) false))))]
+            (do (c3 h F-SHA to n sum) (and whole? (same? h sum hash 32)))))))))
 (defn- flush-batch [h :i64] :i64
   (do (write-all h (g h V-FD) (g h V-BUF) (g h V-BUFN)) (g! h V-BUFN 0)))
 (defn- append [h :i64 p :i64 n :i64] :i64
@@ -1035,7 +1043,7 @@
 (defn- deliver [h :i64 p :i64 n :i64 file :i64 end :i64] :i64 ; a chunk that was read; `end` 1 for a file's last
   (cond (= 1 (g h V-MODE)) (write-all h 1 p n)
         (= 2 (g h V-MODE)) (c3 h F-SHA-UPDATE (g h V-SHA) p n)
-        (= file (g h V-BADFILE)) 0
+        (or (= 4 (g h V-MODE)) (= file (g h V-BADFILE))) 0 ; 4: only checks
         :else (do (when (= 0 (g h V-OUTFD)) (out-file h file))
                   (when (> (g h V-OUTFD) 0)
                     (do (write-all h (g h V-OUTFD) p n)
@@ -1046,7 +1054,7 @@
                                 (need h (= 0 (s32 (c1 h F-CLOSE fd))) "write failed") (g! h V-OUTFD 0)))))))))
 (defn- give-up [h :i64 file :i64] :i64 ; a file that cannot be restored whole is not left in part
   (when (not= file (g h V-BADFILE))
-    (do (report h "not restored: " (ld h file) (ld h (+ file 8))) (g! h V-BADFILE file)
+    (do (report h (if (= 4 (g h V-MODE)) "damaged: " "not restored: ") (ld h file) (ld h (+ file 8))) (g! h V-BADFILE file)
         (when (> (g h V-OUTFD) 0)
           (let [path (join h (g h V-OUTDIR) (ld h file) (ld h (+ file 8)))]
             (do (c1 h F-CLOSE (g h V-OUTFD)) (g! h V-OUTFD 0) (c1 h F-UNLINK path)))))))
@@ -1139,8 +1147,8 @@
 (defn- head-aad [h :i64 name :i64] :i64 ; "awai-graph-v1/head/head-NNNNNNNN"
   (let [a (alloc h 64)]
     (do (st h a 32) (text-at h (+ a 8) "awai-graph-v1/head/") (copy h (+ a 27) name 13) a)))
-(defn- load-head [h :i64] :i64 ; the newest commit, or 0
-  (let [n (bit-and (numbers-in h (g h V-DIR) "head-" "") 4294967295)]
+(defn- load-head [h :i64 asked :i64] :i64 ; the newest commit, or the one asked for; 0 if there is none
+  (let [n (if (> asked 0) asked (bit-and (numbers-in h (g h V-DIR) "head-" "") 4294967295))]
     (if (= n 0) 0
       (let [name (numbered-name h "head-" n "") fd (open-read h (join h (g h V-DIR) name 13)) p (alloc h 4096)
             _ (c2 h F-FSTAT fd (g h V-STAT)) size (st-size h)
@@ -1331,14 +1339,14 @@
   (let [units (unit-list h) inline (entry-units h entry units)]
     (do (g! h V-UNITS units) (g! h V-MODE mode)
         (if (not= inline 0) (deliver h inline (entry-field h entry 0) entry 1) (run-units h threads)))))
-(defn- restore [h :i64 root :i64 threads :i64] :i64
+(defn- restore [h :i64 root :i64 mode :i64 threads :i64] :i64 ; mode 3, or 4 to check that it could be
   (let [entries (entries-of h root) units (unit-list h)]
-    (do (g! h V-MODE 3) (need h (= 0 (s32 (c2 h F-MKDIR (g h V-OUTDIR) 448))) "cannot create the directory")
+    (do (g! h V-MODE mode) (when (= mode 3) (need h (= 0 (s32 (c2 h F-MKDIR (g h V-OUTDIR) 448))) "cannot create the directory"))
         (loop [i 0] (if (= i (vlen h entries)) 0
                       (let [e (vat h entries i) inline (entry-units h e units)]
                         (do (when (not= inline 0) (deliver h inline (entry-field h e 0) e 1)) (recur (+ i 1))))))
         (g! h V-UNITS units) (run-units h threads)
-        (when (> (g h V-BAD) 0) (die h "not everything could be restored")))))
+        (when (> (g h V-BAD) 0) (die h (if (= mode 4) "damaged" "not everything could be restored"))))))
 
 ;; ---- tags -----------------------------------------------------------------------------------------------------
 ;; macOS's own Unicode and SQLite.
@@ -1398,7 +1406,8 @@
     db))
 (defn- arg [h :i64 i :i64] :i64 (do (need h (< i (g h V-ARGC)) "missing argument") (ld h (+ (g h V-ARGV) (* i 8)))))
 (defn- number [h :i64 p :i64] :i64
-  (let [n (c3 h F-STRTOLL p 0 10)] (do (need h (and (>= n 0) (<= n MAX-INT)) "bad number") n)))
+  (let [k (c1 h F-STRLEN p) n (c3 h F-STRTOLL p 0 10) digits? (loop [i 0] (if (= i k) (> k 0) (let [c (lb h (+ p i))] (if (and (>= c 48) (<= c 57)) (recur (+ i 1)) false))))]
+    (do (need h (and digits? (and (>= n 0) (<= n MAX-INT))) "bad number") n)))
 (defn- search [h :i64 log :i64] :i64 ; arguments: limit, dir, after, the tags wanted, "--", the tags not wanted
   (let [limit (number h (arg h 4)) dir (arg h 5) after (arg h 6) argc (g h V-ARGC)
         dn (c1 h F-STRLEN dir) an (c1 h F-STRLEN after)
@@ -1521,6 +1530,8 @@
       (bind h F-GCM-IV "ccgcm_set_iv") (bind h F-GCM-AAD "ccgcm_aad") (bind h F-GCM-UPDATE "ccgcm_update") (bind h F-GCM-FINAL "ccgcm_finalize")
       (bind h F-MMAP "mmap") (bind h F-MUNMAP "munmap") (bind h F-PIPE "pipe") (bind h F-FORK "fork") (bind h F-WAITPID "waitpid")
       (bind h F-RANDOM "arc4random_buf") (bind h F-ERRNO "__error") (bind h F-DLOPEN "dlopen") (bind h F-GETENV "getenv") (bind h F-STRTOLL "strtoll")
+      (let [null (cstr h "/dev/null")] ; 0 means no file below, so 0, 1 and 2 must be taken
+        (loop [again 0] (let [fd (s32 (c2 h F-OPEN null 2))] (do (need h (>= fd 0) "cannot start") (if (< fd 3) (recur 0) (c1 h F-CLOSE fd))))))
       (bind h V-ENC "ccaes_gcm_encrypt_mode") (g! h V-ENC (c1 h V-ENC 0)) (bind h V-DEC "ccaes_gcm_decrypt_mode") (g! h V-DEC (c1 h V-DEC 0))
       (bind h V-ARGV "_NSGetArgv") (g! h V-ARGV (ld h (c1 h V-ARGV 0))) (bind h V-ARGC "_NSGetArgc") (g! h V-ARGC (l32 h (c1 h V-ARGC 0)))
       (g! h V-GCM (c2 h F-CALLOC 1 4096)) (g! h V-STAT (alloc h 256)) (g! h V-KEYS (c2 h F-CALLOC 1 2048))
@@ -1536,7 +1547,9 @@
   (let [p (c2 h F-CALLOC 1 128)]
     (do (gcm-seal h p p (+ p 32) p 16 (+ p 64))
         (need h (and (and (= (ld h (+ p 64)) 7956559051536508878) (= (ld h (+ p 72)) 1773841811996233223))
-                     (and (= (ld h (+ p 80)) -1122634796874804784) (= (ld h (+ p 88)) 1853665367824030502))) "cipher failed"))))
+                     (and (= (ld h (+ p 80)) -1122634796874804784) (= (ld h (+ p 88)) 1853665367824030502))) "cipher failed")
+        (st h (+ p 32) 3) (gcm-seal h p p (+ p 32) (+ p 8) 16 (+ p 64)) (gcm-open h p p (+ p 32) (+ p 64) 32 (+ p 96))
+        (need h (same? h (+ p 8) (+ p 96) 16) "cipher failed"))))
 (defn- is? [h :i64 p :i64 s :string] :bool
   (let [q (cstr h s) n (c1 h F-STRLEN q)] (and (= n (c1 h F-STRLEN p)) (same? h p q n))))
 (defn- threads [h :i64] :i64
@@ -1544,9 +1557,10 @@
 (defn- run [h :i64] :i64
   (let [command (arg h 1) w (threads h)]
     (if (is? h command "zstd-test") (zstd-test h)
-      (let [_ (when (is? h command "restore") (g! h V-SOFT 1))
+      (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
             save? (or (is? h command "save") (is? h command "save-dir"))
-            _ (open-drive h (arg h 2) (arg h 3) save?) head (load-head h)
+            _ (open-drive h (arg h 2) (arg h 3) save?) older (c1 h F-GETENV (cstr h "AWAI_SEQUENCE")) _ (need h (or (= older 0) (not save?)) "a save follows the newest commit")
+            head (load-head h (if (= older 0) 0 (number h older)))
             _ (need h (or save? (not= head 0)) "nothing is saved here")
             least-sequence (c1 h F-GETENV (cstr h "AWAI_MIN_SEQUENCE"))
             _ (when (not= least-sequence 0) (need h (and (not= head 0) (>= (ld h (+ head 8)) (number h least-sequence))) "older than expected"))
@@ -1569,9 +1583,10 @@
                     (if (is? h command "cat") (read-entry h e 1 w)
                       (let [sum (alloc h 32)]
                         (do (c1 h F-SHA-INIT (g h V-SHA)) (read-entry h e 2 w) (c2 h F-SHA-FINAL sum (g h V-SHA)) (print-hex h sum 32) (print-text h "\n"))))))
-              (is? h command "restore") (do (g! h V-OUTDIR (arg h 4)) (restore h root w))
+              (is? h command "restore") (do (g! h V-OUTDIR (arg h 4)) (restore h root 3 w))
+              (is? h command "verify") (restore h root 4 w)
               (is? h command "search") (search h (if (= head 0) 0 (ld h (+ head 48))))
-              :else (die h "save | save-dir | list | cat | hash | restore | search  DRIVE KEY ..."))))))
+              :else (die h "save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
 (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
   (let [fd (open-read h (arg h 2)) _ (c2 h F-FSTAT fd (g h V-STAT)) n (st-size h) _ (need h (and (> n 0) (<= n 262400)) "chunk-bound")
         in (alloc h 300000) _ (pread-all h fd in n 0)]
