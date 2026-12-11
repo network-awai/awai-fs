@@ -1,5 +1,5 @@
 (ns interop-sha256
-  "AWAI-3394 local oracle helper (not part of `npm test`): exchange a synthetic private tree with upstream rs-wnfs
+  "AWAI-3394 local oracle helper (not part of `pnpm test`): exchange a synthetic private tree with upstream rs-wnfs
   using SHA-256 or BLAKE3 block CIDs. Synthetic fixture only; no owner key, no live volume.
     read  <root> <record.json>            -> prints {bytes, sha256} of resolved [資料 big.bin] via the lazy reader
     write <root> <record-out.json> <blake3|sha256>  -> writes the same 600000-byte pattern file, record = {forest, access}"

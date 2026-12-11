@@ -54,7 +54,7 @@ private tree, `["資料","big.bin"]` of 600,000 bytes (3 external blocks), fixed
 Notes. rs-wnfs does not itself check that a block hashes to its CID on read; that is the store's job (this
 implementation's `verify-block` does). Build detail: `cid 0.10.1` needs `core2 0.4.0`, which is **yanked** on crates.io, so
 the oracle was built with rs-wnfs's own `Cargo.lock` (rustc 1.99.1). The oracle is a one-off local measurement: it is not
-part of `npm test`, CI, build or packaging. `forest-storage`/CI are unaffected.
+part of `pnpm test`, CI, build or packaging. `forest-storage`/CI are unaffected.
 What this does **not** show: a SHA-256 forest in a production rs-wnfs deployment (their default store writes BLAKE3),
 other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-drive admission (separate open items below).
 

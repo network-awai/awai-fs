@@ -2,8 +2,19 @@
   "name": "@awai/wnfs-cljc-otehon",
   "private": true,
   "license": "Apache-2.0",
+  "packageManager": "pnpm@10.17.1",
+  "engines": {
+    "node": ">=22.18 <25"
+  },
   "scripts": {
-    "test": "nbb -cp src:test test/runner.cljs"
+    "test": "nbb -cp src:test test/runner.cljs",
+    "hygiene": "node scripts/check-hygiene.mts",
+    "test:scripts": "node --test test/scripts-migration.test.mts",
+    "osdk:check": "pnpm --dir osdk run check",
+    "osdk:check:sdk": "pnpm --dir osdk run check:sdk",
+    "osdk:check:types": "pnpm --dir osdk run check:types",
+    "osdk:test": "pnpm --dir osdk run test",
+    "check": "pnpm run hygiene && pnpm run test:scripts && pnpm run osdk:check"
   },
   "dependencies": {
     "@ipld/dag-cbor": "9.2.5",

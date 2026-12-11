@@ -5,7 +5,7 @@ checkout preserves the WNFS component's history from
 [network-awai-apex](https://github.com/network-awai/network-awai-apex/tree/45b97229d459701c40eee4e1c830380bc7970981/otehon/wnfs-cljc).
 `src/awai/fs/car.cljc` is the unchanged CAR codec from that revision.
 
-Run `npm ci --ignore-scripts` and `npm test` in this checkout. The WNFS
+Run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm test` in this checkout. The WNFS
 custody adapter requires the separate Awai owner-store and pinned Kotoba
 envelope. Its cross-package release checks remain with those consumers.
 Awai Network transport, live volume lifecycle and deployment remain in apex.
@@ -105,9 +105,11 @@ remain AWAI-2798/2799 work; existing data and keys must be preserved.
 ## Verification
 
 ```
-cd otehon/wnfs-cljc
-npm ci --ignore-scripts
-npm test
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm test
+pnpm run hygiene
+pnpm run test:scripts
+pnpm run osdk:check
 ```
 
 The CI workflow additionally stages the exact canonical envelope source and

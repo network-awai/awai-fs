@@ -8,9 +8,9 @@ only so far.
 | `service.cljs` | Holds the key and reads the drive. Answers on 127.0.0.1, to whoever has the token. |
 | `Provider.swift`, `Service.swift` | The sandboxed File Provider extension. It has the token, never the key. |
 | `main.swift` | The app that carries it: `register`, `refresh`, `remove`, `list`. Only touches the domain `awai-fs-test`. |
-| `check.sh` | Checks listing, reading and refusals on synthetic data. Signs and registers nothing. |
+| `check.mts` | Checks listing, reading and refusals on synthetic data (`node macos/finder/check.mts`). Signs and registers nothing. |
 | `faults.py` | Checks a registered folder when the service or a save is killed, or data is damaged. |
-| `build.sh` | Builds the app, unsigned unless given an identity. |
+| `build.mts` | Builds the app (`node macos/finder/build.mts`), unsigned unless given an identity. |
 
 Signing and registering need the owner's approval. After registering, turn the
 extension on in System Settings (General, Login Items & Extensions), and run `refresh` after each commit.

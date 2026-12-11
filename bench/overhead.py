@@ -15,12 +15,12 @@ def saver():
         else: time.sleep(.1)
 threading.Thread(target=saver,daemon=True).start()
 res={'git':{0:[],1:[]},'build':{0:[],1:[]}}
-go(['git','status']); go(['sh','bench/compile.sh'])
+go(['git','status']); go(['node','bench/compile.mts'])
 for r in range(8):
     for s in random.sample([0,1],2):
         on.set() if s else on.clear(); time.sleep(6)
         for _ in range(8): res['git'][s].append(go(['git','status'])); time.sleep(.3)
-        res['build'][s].append(go(['sh','bench/compile.sh']))
+        res['build'][s].append(go(['node','bench/compile.mts']))
 stop=True
 for k in res: 
     a,b=(st.median(res[k][i]) for i in (0,1)); print(k,round(a,3),round(b,3),'overhead %',round((b/a-1)*100,1),'spread',[round(min(res[k][0]),3),round(max(res[k][0]),3)])

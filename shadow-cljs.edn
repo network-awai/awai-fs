@@ -1,4 +1,4 @@
-;; Compiles the benchmark to JavaScript (bench/compile.sh). Measurement only; no product build depends on it.
+;; Compiles the benchmark to JavaScript (node bench/compile.mts). Measurement only; no product build depends on it.
 ;; One CommonJS file with its libraries inside, so that starting it loads nothing else.
 {:source-paths ["src" "bench"]
  :builds {:graph {:target :node-script :main graph/main :output-to ".agent-output/compiled/graph.cjs"
