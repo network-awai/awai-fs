@@ -248,6 +248,8 @@
 ;; two marks, then from unit 8 a log of records, each a unit of its own. A pack's bytes start in the unit after its record.
 ;; A head's record holds it. Each record names the one before by hash, so nothing from an unfinished save is taken for new.
 (def UNIT 4096) (def DISK-LABEL 3552024283863668545) (def DISK-RECORD 3549757151016736577) (def DISK-MARK 3552023223006746433) (def DISK-START 32768)
+(def DISK-GC 3544406880191338305) (def DISK-MNF 3550611450076682049)
+(def V-DLOG 3056) (def V-DWROTE 3064) (def V-DLABH 3072)
 (defn- round-up [n :i64] :i64 (bit-and (+ n 4095) -4096))
 (defn- unit-sum [h :i64 p :i64] :i64 (c3 h F-SHA p 224 (+ p 224))) ; the last 32 of its first 256 bytes
 (defn- unit-good? [h :i64 p :i64 kind :i64] :bool
@@ -255,6 +257,57 @@
 (defn- read-unit? [h :i64 p :i64 at :i64] :bool (= UNIT (c6 h F-PREAD (g h V-DISK) p UNIT at 0 0)))
 (defn- write-unit [h :i64 p :i64 at :i64] :i64
   (do (unit-sum h p) (need h (= UNIT (c6 h F-PWRITE (g h V-DISK) p UNIT at 0 0)) "write failed")))
+(defn- pwrite-all [h :i64 fd :i64 p :i64 n :i64 at :i64] :i64
+  (loop [done 0]
+    (if (>= done n) 0
+      (let [w (c6 h F-PWRITE fd (+ p done) (- n done) (+ at done) 0 0)]
+        (if (> w 0) (recur (+ done w)) (die h "write failed"))))))
+(defn- disk-sha-range [h :i64 at :i64 n :i64 out :i64] :i64
+  (let [ctx (alloc h 256) buf (alloc h 262144)]
+    (do (c1 h F-SHA-INIT ctx)
+        (loop [done 0]
+          (when (< done n)
+            (let [k (least 262144 (- n done))]
+              (do (pread-all h (g h V-DISK) buf k (+ at done))
+                  (c3 h F-SHA-UPDATE ctx buf k)
+                  (recur (+ done k))))))
+        (c2 h F-SHA-FINAL out ctx)
+        (c1 h F-FREE buf) (c1 h F-FREE ctx) 0)))
+(defn- label-hash-of [h :i64 did :i64 out :i64] :i64
+  (let [p (c2 h F-CALLOC 1 UNIT)]
+    (do (st h p DISK-LABEL) (st h (+ p 8) 1) (st h (+ p 16) (g h V-DSIZE)) (st h (+ p 24) UNIT)
+        (copy h (+ p 32) did 16) (unit-sum h p) (copy h out (+ p 224) 32) (c1 h F-FREE p) 0)))
+(defn- write-disk-label [h :i64 did :i64 at :i64] :i64
+  (let [p (c2 h F-CALLOC 1 UNIT)]
+    (do (st h p DISK-LABEL) (st h (+ p 8) 1) (st h (+ p 16) (g h V-DSIZE)) (st h (+ p 24) UNIT)
+        (copy h (+ p 32) did 16) (write-unit h p at) (c1 h F-FREE p) 0)))
+(defn- write-disk-mark [h :i64 did :i64 end :i64 slot :i64] :i64
+  (let [p (c2 h F-CALLOC 1 UNIT)]
+    (do (st h p DISK-MARK) (st h (+ p 8) end) (copy h (+ p 32) did 16)
+        (write-unit h p (* slot UNIT)) (c1 h F-FREE p) 0)))
+(defn- zero-unit [h :i64 at :i64] :i64
+  (let [p (c2 h F-CALLOC 1 UNIT)] (do (pwrite-all h (g h V-DISK) p UNIT at) (c1 h F-FREE p) 0)))
+(defn- unit-nonzero? [h :i64 at :i64] :bool
+  (let [p (alloc h UNIT) ok (read-unit? h p at)
+        nz (if (not ok) true
+             (loop [i 0] (cond (>= i UNIT) false (not= 0 (ld h (+ p i))) true :else (recur (+ i 8)))))]
+    (do (c1 h F-FREE p) nz)))
+(defn- free-v-items [h :i64 v :i64] :i64
+  (when (not= v 0)
+    (do (loop [i 0] (when (< i (vlen h v)) (do (c1 h F-FREE (vat h v i)) (recur (+ i 1)))))
+        (st h (+ v 8) 0))))
+(defn- disk-reset-index [h :i64] :i64
+  (do (when (> (g h V-RFILE) 0) (do (c1 h F-CLOSE (g h V-RFD)) (g! h V-RFILE 0)))
+      (g! h V-NREC 0) (g! h V-LAST 0)
+      (c3 h F-MEMSET (g h V-TABLE) 0 (* (g h V-TCAP) 8))
+      (if (= 0 (g h V-HEADS)) (g! h V-HEADS (vnew h)) (free-v-items h (g h V-HEADS)))
+      (if (= 0 (g h V-DLOG)) (g! h V-DLOG (vnew h)) (free-v-items h (g h V-DLOG)))
+      0))
+(defn- record-dlog [h :i64 at :i64 kind :i64 n :i64 end :i64 chain :i64] :i64
+  (when (not= 0 (g h V-DLOG))
+    (let [e (alloc h 64)]
+      (do (st h e at) (st h (+ e 8) kind) (st h (+ e 16) n) (st h (+ e 24) end)
+          (copy h (+ e 32) chain 32) (vput h (g h V-DLOG) e)))))
 (defn- new-unit-at [h :i64 kind :i64] :i64 (let [p (c2 h F-CALLOC 1 UNIT)] (do (st h p kind) (copy h (+ p 32) (g h V-DID) 16) p)))
 (defn- format-disk [h :i64 path :i64 megabytes :i64] :i64 ; a new file: never one that exists
   (let [_ (need h (and (>= megabytes 1) (<= megabytes 16777216)) "bad size") size (* megabytes 1048576)
@@ -271,20 +324,290 @@
     (cond (< k 0) (cstr h ".") (= k 0) (cstr h "/") :else (do (sb h (+ p k) 0) p))))
 (defn- disk-label? [h :i64 p :i64 at :i64 size :i64] :bool
   (and (and (read-unit? h p at) (unit-good? h p DISK-LABEL)) (and (= 1 (ld h (+ p 8))) (and (= size (ld h (+ p 16))) (= UNIT (ld h (+ p 24)))))))
+(defn- gc-journal-valid? [h :i64 p :i64] :bool
+  (if (not (unit-good? h p DISK-GC)) false
+    (let [ver (ld h (+ p 8)) mode (ld h (+ p 16)) dest-at (ld h (+ p 24)) dest-len (ld h (+ p 64))
+          stage-at (ld h (+ p 72)) stage-len (ld h (+ p 80)) limit (- (g h V-DSIZE) UNIT)
+          target-end (+ dest-at dest-len)]
+      (and (= ver 1)
+           (and (or (= mode 1) (= mode 2))
+                (and (and (>= dest-at DISK-START) (= 0 (bit-and dest-at 4095)))
+                     (and (and (>= dest-len UNIT) (= 0 (bit-and dest-len 4095)))
+                          (and (<= target-end limit)
+                               (and (and (>= stage-at target-end) (= 0 (bit-and stage-at 4095)))
+                                    (and (and (> stage-len 0) (<= (+ stage-at stage-len) limit))
+                                         (or (= mode 2) (= stage-len dest-len))))))))))))
+(defn- load-gc-journal [h :i64 out :i64] :bool
+  (cond (and (read-unit? h out (* 3 UNIT)) (gc-journal-valid? h out)) true
+        (and (read-unit? h out (* 4 UNIT)) (gc-journal-valid? h out)) true
+        :else false))
+(defn- chain-reached? [h :i64 j :i64] :bool
+  (let [new-did (+ j 48) target-end (+ (ld h (+ j 24)) (ld h (+ j 64)))
+        p (alloc h UNIT) chain (alloc h 32)
+        _ (label-hash-of h new-did chain)
+        ok (loop [at DISK-START]
+             (if (= at target-end) (same? h chain (+ j 96) 32)
+               (if (> at target-end) false
+                 (if (not (and (read-unit? h p at)
+                               (and (unit-good? h p DISK-RECORD)
+                                    (and (same? h (+ p 32) new-did 16)
+                                         (and (same? h (+ p 48) chain 32)
+                                              (and (= (ld h (+ p 24)) at) (>= (ld h (+ p 16)) 0)))))))
+                   false
+                   (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) end (+ at UNIT (if (= kind 1) (round-up n) 0))]
+                     (if (not (and (or (= kind 1) (= kind 2)) (<= end target-end))) false
+                       (do (copy h chain (+ p 224) 32) (recur end))))))))]
+    (do (c1 h F-FREE p) (c1 h F-FREE chain) ok)))
+(defn- chain-extend-end [h :i64 did :i64 start :i64 chain-in :i64] :i64
+  (let [p (alloc h UNIT) chain (dup h chain-in 32) limit (- (g h V-DSIZE) UNIT)
+        res (loop [at start]
+              (if (> (+ at UNIT) limit) at
+                (if (not (and (read-unit? h p at)
+                              (and (unit-good? h p DISK-RECORD)
+                                   (and (same? h (+ p 32) did 16)
+                                        (and (same? h (+ p 48) chain 32)
+                                             (and (= (ld h (+ p 24)) at) (>= (ld h (+ p 16)) 0)))))))
+                  at
+                  (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) end (+ at UNIT (if (= kind 1) (round-up n) 0))]
+                    (if (not (and (or (= kind 1) (= kind 2)) (<= end limit))) at
+                      (do (copy h chain (+ p 224) 32) (recur end)))))))]
+    (do (c1 h F-FREE p) (c1 h F-FREE chain) res)))
+(defn- read-log-until [h :i64 p :i64 limit :i64] :i64
+  (loop [at (g h V-END)]
+    (if (= at limit) 0
+      (do (need h (and (< at limit)
+                       (and (read-unit? h p at)
+                            (and (unit-good? h p DISK-RECORD)
+                                 (and (same? h (+ p 32) (g h V-DID) 16)
+                                      (and (same? h (+ p 48) (g h V-CHAIN) 32)
+                                           (and (= (ld h (+ p 24)) at) (>= (ld h (+ p 16)) 0)))))))
+                "the disk's log is damaged")
+          (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) end (+ at UNIT (if (= kind 1) (round-up n) 0))]
+            (do (need h (and (or (= kind 1) (= kind 2)) (<= end limit)) "unknown record on the disk")
+                (copy h (g h V-CHAIN) (+ p 224) 32)
+                (record-dlog h at kind n end (+ p 224))
+                (if (= kind 1) (index-range h (g h V-DISK) (+ at UNIT) n 1)
+                  (do (vput h (g h V-HEADS) (dup h p 256)) 0))
+                (g! h V-END end) (g! h V-LAST (+ 1 (g h V-LAST)))
+                (recur end)))))))
+(defn- load-disk-normal [h :i64 p :i64] :i64
+  (let [size (g h V-DSIZE) first? (disk-label? h p 0 size)
+        _ (when (not first?)
+            (do (need h (disk-label? h p (- size UNIT) size) "not an AwaiFS disk")
+                (notice h "the disk's first label is damaged; the second was used" 0 0)))]
+    (do (disk-reset-index h)
+        (when (not= 0 (g h V-DID)) (c1 h F-FREE (g h V-DID)))
+        (g! h V-DID (dup h (+ p 32) 16))
+        (when (= 0 (g h V-CHAIN)) (g! h V-CHAIN (c2 h F-CALLOC 1 32)))
+        (when (= 0 (g h V-DLABH)) (g! h V-DLABH (c2 h F-CALLOC 1 32)))
+        (copy h (g h V-CHAIN) (+ p 224) 32) (copy h (g h V-DLABH) (+ p 224) 32)
+        (g! h V-END DISK-START)
+        (let [marked (loop [i 1 most 0]
+                       (if (> i 2) most
+                         (recur (+ i 1)
+                                (if (and (and (read-unit? h p (* i UNIT)) (unit-good? h p DISK-MARK))
+                                         (and (same? h (+ p 32) (g h V-DID) 16) (> (ld h (+ p 8)) most)))
+                                  (ld h (+ p 8)) most))))]
+          (read-log h p marked)))))
+(defn- load-disk-committed-j [h :i64 p :i64 j :i64] :i64 ; read-only when journal's target_chain already landed
+  (let [new-did (+ j 48) target-end (+ (ld h (+ j 24)) (ld h (+ j 64)))]
+    (do (disk-reset-index h)
+        (when (not= 0 (g h V-DID)) (c1 h F-FREE (g h V-DID)))
+        (g! h V-DID (dup h new-did 16))
+        (when (= 0 (g h V-CHAIN)) (g! h V-CHAIN (c2 h F-CALLOC 1 32)))
+        (when (= 0 (g h V-DLABH)) (g! h V-DLABH (c2 h F-CALLOC 1 32)))
+        (label-hash-of h new-did (g h V-DLABH))
+        (copy h (g h V-CHAIN) (g h V-DLABH) 32)
+        (g! h V-END DISK-START)
+        (read-log h p target-end))))
+(defn- mark-prefix-recs [h :i64] :i64 ; set bit 1 (+2) on every currently indexed V-RECS entry
+  (loop [i 0]
+    (if (= i (g h V-NREC)) 0
+      (let [a (+ (g h V-RECS) (* i 64) 56)]
+        (do (st h a (bit-or (ld h a) 2)) (recur (+ i 1)))))))
+(defn- read-staged-mode1 [h :i64 j :i64] :i64
+  (let [dest-at (ld h (+ j 24)) dest-len (ld h (+ j 64)) stage-at (ld h (+ j 72))
+        old-did (+ j 32) new-did (+ j 48) p (alloc h UNIT) chain (alloc h 32)]
+    (do (disk-reset-index h)
+        (when (not= 0 (g h V-DID)) (c1 h F-FREE (g h V-DID)))
+        (g! h V-DID (dup h old-did 16))
+        (when (= 0 (g h V-CHAIN)) (g! h V-CHAIN (c2 h F-CALLOC 1 32)))
+        (when (= 0 (g h V-DLABH)) (g! h V-DLABH (c2 h F-CALLOC 1 32)))
+        (label-hash-of h old-did (g h V-DLABH))
+        (copy h (g h V-CHAIN) (g h V-DLABH) 32)
+        (g! h V-END DISK-START)
+        (when (> dest-at DISK-START) (read-log-until h p dest-at))
+        (copy h chain (+ j 160) 32)
+        (loop [delta 0]
+          (if (= delta dest-len)
+            (need h (same? h chain (+ j 96) 32) "compaction journal is damaged")
+            (do (need h (and (< delta dest-len)
+                             (and (read-unit? h p (+ stage-at delta))
+                                  (and (unit-good? h p DISK-RECORD)
+                                       (and (same? h (+ p 32) new-did 16)
+                                            (and (same? h (+ p 48) chain 32)
+                                                 (and (= (ld h (+ p 24)) (+ dest-at delta)) (>= (ld h (+ p 16)) 0)))))))
+                      "compaction journal is damaged")
+                (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) step (+ UNIT (if (= kind 1) (round-up n) 0))]
+                  (do (need h (and (or (= kind 1) (= kind 2)) (<= (+ delta step) dest-len)) "compaction journal is damaged")
+                      (copy h chain (+ p 224) 32)
+                      (if (= kind 1) (index-range h (g h V-DISK) (+ stage-at delta UNIT) n 1)
+                        (do (vput h (g h V-HEADS) (dup h p 256)) 0))
+                      (recur (+ delta step)))))))
+        (c1 h F-FREE p) (c1 h F-FREE chain) 0)))
+(defn- has-head-seq? [h :i64 heads :i64 seq :i64] :bool
+  (loop [i 0]
+    (cond (= i (vlen h heads)) false
+          (= seq (ld h (+ (vat h heads i) 16))) true
+          :else (recur (+ i 1)))))
+(defn- read-manifest-mode2 [h :i64 j :i64] :i64
+  (let [dest-at (ld h (+ j 24)) stage-at (ld h (+ j 72)) stage-len (ld h (+ j 80))
+        old-did (+ j 32) mnf (alloc h stage-len) p (alloc h UNIT) sum (alloc h 32)]
+    (do (pread-all h (g h V-DISK) mnf stage-len stage-at)
+        (need h (and (>= stage-len 72) (= DISK-MNF (ld h mnf))) "compaction journal is damaged")
+        (let [n-packs (ld h (+ mnf 8)) n-heads (ld h (+ mnf 16))
+              evac-at (ld h (+ mnf 24)) evac-len (ld h (+ mnf 32))
+              need-len (+ 72 (* 16 n-packs) (* 104 n-heads))]
+          (do (need h (and (and (>= n-packs 0) (>= n-heads 1)) (= stage-len need-len)) "compaction journal is damaged")
+              (when (> evac-len 0)
+                (do (need h (and (>= evac-at (+ dest-at (ld h (+ j 64)))) (<= (+ evac-at evac-len) (- (g h V-DSIZE) UNIT))) "compaction journal is damaged")
+                    (disk-sha-range h evac-at evac-len sum)
+                    (need h (same? h sum (+ mnf 40) 32) "compaction journal is damaged")))
+              (disk-reset-index h)
+              (when (not= 0 (g h V-DID)) (c1 h F-FREE (g h V-DID)))
+              (g! h V-DID (dup h old-did 16))
+              (when (= 0 (g h V-CHAIN)) (g! h V-CHAIN (c2 h F-CALLOC 1 32)))
+              (when (= 0 (g h V-DLABH)) (g! h V-DLABH (c2 h F-CALLOC 1 32)))
+              (label-hash-of h old-did (g h V-DLABH))
+              (copy h (g h V-CHAIN) (g h V-DLABH) 32)
+              (g! h V-END DISK-START)
+              (when (> dest-at DISK-START) (read-log-until h p dest-at))
+              (mark-prefix-recs h)
+              (loop [i 0]
+                (when (< i n-packs)
+                  (let [poff (ld h (+ mnf 72 (* i 16))) plen (ld h (+ mnf 80 (* i 16)))]
+                    (do (need h (and (>= poff (+ dest-at (ld h (+ j 64)))) (<= (+ poff plen) (- (g h V-DSIZE) UNIT))) "compaction journal is damaged")
+                        (index-range h (g h V-DISK) poff plen 1)
+                        (recur (+ i 1))))))
+              (let [h0 (+ mnf 72 (* 16 n-packs))]
+                (loop [i 0]
+                  (when (< i n-heads)
+                    (let [e (+ h0 (* i 104)) seq (ld h e)]
+                      (do (when (not (has-head-seq? h (g h V-HEADS) seq))
+                            (let [hd (c2 h F-CALLOC 1 256)]
+                              (do (st h (+ hd 16) seq) (copy h (+ hd 96) (+ e 8) 92) (vput h (g h V-HEADS) hd))))
+                          (recur (+ i 1)))))))))
+        (c1 h F-FREE mnf) (c1 h F-FREE p) (c1 h F-FREE sum) 0)))
+(defn- finish-gc-steps45 [h :i64 j :i64] :i64
+  (let [new-did (+ j 48) target-end (+ (ld h (+ j 24)) (ld h (+ j 64)))
+        size (g h V-DSIZE) fd (g h V-DISK) p (alloc h UNIT)]
+    (do (when (not (and (disk-label? h p 0 size) (same? h (+ p 32) new-did 16)))
+          (do (write-disk-label h new-did 0) (sync-fd h fd)))
+        (when (not (and (disk-label? h p (- size UNIT) size) (same? h (+ p 32) new-did 16)))
+          (do (write-disk-label h new-did (- size UNIT)) (sync-fd h fd)))
+        (let [actual-end (chain-extend-end h new-did target-end (+ j 96))
+              m1? (and (and (read-unit? h p UNIT) (unit-good? h p DISK-MARK))
+                       (and (same? h (+ p 32) new-did 16) (= actual-end (ld h (+ p 8)))))
+              m2? (and (and (read-unit? h p (* 2 UNIT)) (unit-good? h p DISK-MARK))
+                       (and (same? h (+ p 32) new-did 16) (= actual-end (ld h (+ p 8)))))]
+          (do (when (not m1?) (do (write-disk-mark h new-did actual-end 1) (sync-fd h fd)))
+              (when (not m2?) (do (write-disk-mark h new-did actual-end 2) (sync-fd h fd)))))
+        (when (unit-nonzero? h (* 3 UNIT)) (do (zero-unit h (* 3 UNIT)) (sync-fd h fd)))
+        (when (unit-nonzero? h (* 4 UNIT)) (do (zero-unit h (* 4 UNIT)) (sync-fd h fd)))
+        (c1 h F-FREE p) 0)))
+(defn- gc-copy-range [h :i64 src :i64 dst :i64 n :i64] :i64
+  (let [buf (alloc h 1048576) fd (g h V-DISK)]
+    (do (loop [done 0]
+          (when (< done n)
+            (let [k (least 1048576 (- n done))]
+              (do (pread-all h fd buf k (+ src done))
+                  (pwrite-all h fd buf k (+ dst done))
+                  (recur (+ done k))))))
+        (c1 h F-FREE buf) 0)))
+(defn- gc-apply-mode1 [h :i64 j :i64] :i64
+  (let [dest-at (ld h (+ j 24)) dest-len (ld h (+ j 64)) stage-at (ld h (+ j 72))
+        p (alloc h UNIT) recs (vnew h) fd (g h V-DISK)]
+    (do (loop [delta 0]
+          (when (< delta dest-len)
+            (do (need h (and (read-unit? h p (+ stage-at delta)) (unit-good? h p DISK-RECORD)) "compaction journal is damaged")
+                (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) step (+ UNIT (if (= kind 1) (round-up n) 0))]
+                  (do (vput h recs delta)
+                      (when (= kind 1) (gc-copy-range h (+ stage-at delta UNIT) (+ dest-at delta UNIT) (round-up n)))
+                      (recur (+ delta step)))))))
+        (sync-fd h fd)
+        (loop [i 0]
+          (when (< i (vlen h recs))
+            (let [delta (vat h recs i)]
+              (do (pread-all h fd p UNIT (+ stage-at delta))
+                  (pwrite-all h fd p UNIT (+ dest-at delta))
+                  (recur (+ i 1))))))
+        (sync-fd h fd)
+        (vfree h recs) (c1 h F-FREE p)
+        (finish-gc-steps45 h j))))
+(defn- gc-apply-mode2 [h :i64 j :i64] :i64
+  (let [dest-at (ld h (+ j 24)) new-did (+ j 48) fd (g h V-DISK)
+        _ (read-manifest-mode2 h j)
+        kept (select-kept-heads h (vlen h (g h V-HEADS)))
+        _ (mark-kept-commits h kept)
+        objs (collect-suffix-objs h)
+        _ (sort-recs h objs)
+        splits (vnew h) _ (plan-packs h objs splits)
+        suf-heads (filter-suffix-heads h kept dest-at)
+        out-chain (alloc h 32)
+        hdrs (build-suffix-headers h splits suf-heads dest-at new-did (+ j 160) out-chain)]
+    (do (need h (same? h out-chain (+ j 96) 32) "compaction journal is damaged")
+        (loop [i 0 rel 0]
+          (when (< i (vlen h splits))
+            (let [f (vat h splits i) t (vat h splits (+ i 1)) plen (vat h splits (+ i 2))]
+              (do (write-car-pack h objs f t (+ dest-at rel UNIT) 0)
+                  (recur (+ i 3) (+ rel UNIT (round-up plen)))))))
+        (sync-fd h fd)
+        (loop [i 0]
+          (when (< i (vlen h hdrs))
+            (do (pwrite-all h fd (vat h hdrs (+ i 1)) UNIT (+ dest-at (vat h hdrs i)))
+                (c1 h F-FREE (vat h hdrs (+ i 1)))
+                (recur (+ i 2)))))
+        (sync-fd h fd)
+        (vfree h hdrs) (vfree h splits) (vfree h objs) (vfree h kept) (vfree h suf-heads) (c1 h F-FREE out-chain)
+        (finish-gc-steps45 h j))))
+(defn- load-disk-state [h :i64 write? :bool] :i64
+  (let [p (alloc h UNIT) j (alloc h UNIT) sum (alloc h 32)]
+    (do (if (not (load-gc-journal h j))
+          (load-disk-normal h p)
+          (if (chain-reached? h j)
+            (if write? (do (finish-gc-steps45 h j) (load-disk-normal h p))
+              (load-disk-committed-j h p j))
+            (do (disk-sha-range h (ld h (+ j 72)) (ld h (+ j 80)) sum)
+                (need h (same? h sum (+ j 128) 32) "compaction journal is damaged")
+                (if write?
+                  (do (if (= 1 (ld h (+ j 16))) (gc-apply-mode1 h j) (gc-apply-mode2 h j))
+                      (load-disk-normal h p))
+                  (if (= 1 (ld h (+ j 16))) (read-staged-mode1 h j) (read-manifest-mode2 h j))))))
+        (c1 h F-FREE p) (c1 h F-FREE j) (c1 h F-FREE sum) 0)))
 (defn- open-disk [h :i64 path :i64 write? :bool] :i64
   (let [fd (s32 (c2 h F-OPEN path (if write? 294 260))) ; O_RDWR, O_EXLOCK, O_NONBLOCK, O_NOFOLLOW
         _ (need h (>= fd 0) "cannot open the disk: is it in use?")
-        _ (do (g! h V-DISK fd) (c2 h F-FSTAT fd (g h V-STAT))) size (st-size h) p (alloc h UNIT)
-        _ (need h (and (regular? h) (>= size 1048576)) "not an AwaiFS disk")
+        _ (do (g! h V-DISK fd) (g! h V-DWROTE (if write? 1 0)) (c2 h F-FSTAT fd (g h V-STAT))) size (st-size h)
+        _ (need h (and (regular? h) (>= size 1048576)) "not an AwaiFS disk")]
+    (do (g! h V-DSIZE size) (load-disk-state h write?))))
+(defn- reload-disk [h :i64] :i64 ; for `serve`: incremental tail on normal save, full reload if compacted
+  (let [p (alloc h UNIT) j (alloc h UNIT) size (g h V-DSIZE)
+        _ (g! h V-CHANGED (changed-at h))
+        has-j? (load-gc-journal h j)
         first? (disk-label? h p 0 size)
-        _ (when (not first?)
-            (do (need h (disk-label? h p (- size UNIT) size) "not an AwaiFS disk") (notice h "the disk's first label is damaged; the second was used" 0 0)))]
-    (do (g! h V-DSIZE size) (g! h V-DID (dup h (+ p 32) 16)) (g! h V-HEADS (vnew h)) (g! h V-CHAIN (c2 h F-CALLOC 1 32))
-        (copy h (g h V-CHAIN) (+ p 224) 32) (g! h V-END DISK-START)
-        (let [marked (loop [i 1 most 0]
-                       (if (> i 2) most
-                         (recur (+ i 1) (if (and (and (read-unit? h p (* i UNIT)) (unit-good? h p DISK-MARK)) (and (same? h (+ p 32) (g h V-DID) 16) (> (ld h (+ p 8)) most))) (ld h (+ p 8)) most))))]
-          (read-log h p marked)))))
+        ok-lab? (or first? (disk-label? h p (- size UNIT) size))
+        same-did? (and ok-lab? (same? h (+ p 32) (g h V-DID) 16))
+        marked (if (not same-did?) 0
+                 (loop [i 1 most 0]
+                   (if (> i 2) most
+                     (recur (+ i 1)
+                            (if (and (and (read-unit? h p (* i UNIT)) (unit-good? h p DISK-MARK))
+                                     (and (same? h (+ p 32) (g h V-DID) 16) (> (ld h (+ p 8)) most)))
+                              (ld h (+ p 8)) most)))))]
+    (do (if (and (not has-j?) (and same-did? (>= marked (g h V-END))))
+          (read-log h p 0)
+          (load-disk-state h false))
+        (c1 h F-FREE p) (c1 h F-FREE j) 0)))
 (defn- read-log [h :i64 p :i64 marked :i64] :i64 ; every record from V-END on. The log ends at the first unit that is not one, but not before the mark
   (loop [at (g h V-END) lost 0]
     (let [room? (<= (+ at UNIT) (- (g h V-DSIZE) UNIT))
@@ -294,6 +617,7 @@
         (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) end (+ at UNIT (if (= kind 1) (round-up n) 0))]
           (do (need h (and (or (= kind 1) (= kind 2)) (<= end (- (g h V-DSIZE) UNIT))) "unknown record on the disk")
               (copy h (g h V-CHAIN) (+ p 224) 32)
+              (record-dlog h at kind n end (+ p 224))
               (if (= kind 1) (index-range h (g h V-DISK) (+ at UNIT) n 1)
                 (do (vput h (g h V-HEADS) (dup h p 256)) 0))
               (g! h V-END end) (g! h V-LAST (+ 1 (g h V-LAST)))
@@ -322,7 +646,496 @@
     (do (need h (<= (+ at UNIT) (- (g h V-DSIZE) UNIT)) "the disk is full")
         (copy h (+ p 96) sealed 92) (put-record h p at) (sync-fd h (g h V-DISK)) (g! h V-END (+ at UNIT))
         (let [m (new-unit-at h DISK-MARK)] ; says how far the log goes, once it does. It need not last yet
-          (do (st h (+ m 8) (+ at UNIT)) (write-unit h m (* UNIT (+ 1 (rem sequence 2)))))))))
+          (do (st h (+ m 8) (+ at UNIT)) (write-unit h m (* UNIT (+ 1 (rem sequence 2)))) (c1 h F-FREE m) 0)))))
+
+;; ---- disk compaction & space reuse (AWAI-4421) ----------------------------------------------------------------
+(defn- car-entry-size [n :i64] :i64
+  (let [m (+ 36 n) w (cond (< m 128) 1 (< m 16384) 2 :else 3)] (+ w m)))
+(defn- cmp-hash [h :i64 a :i64 b :i64] :i64 (s32 (c3 h F-MEMCMP a b 32)))
+(defn- sort-recs [h :i64 v :i64] :i64 ; by 32-byte hash ascending, in place
+  (let [n (vlen h v) a (ld h (+ v 16)) b (alloc h (* 8 (+ n 1)))
+        sorted? (loop [i 1] (if (>= i n) true (if (> (cmp-hash h (vat h v (- i 1)) (vat h v i)) 0) false (recur (+ i 1)))))]
+    (do (loop [w (if sorted? n 1)]
+          (when (< w n)
+            (do (loop [lo 0]
+                  (when (< lo n)
+                    (let [mid (least n (+ lo w)) hi (least n (+ lo w w))]
+                      (do (loop [i lo j mid k lo]
+                            (when (< k hi)
+                              (if (and (< i mid) (or (= j hi) (<= (cmp-hash h (ld h (+ a (* 8 i))) (ld h (+ a (* 8 j)))) 0)))
+                                (do (st h (+ b (* 8 k)) (ld h (+ a (* 8 i)))) (recur (+ i 1) j (+ k 1)))
+                                (do (st h (+ b (* 8 k)) (ld h (+ a (* 8 j)))) (recur i (+ j 1) (+ k 1))))))
+                          (recur hi)))))
+                (copy h a b (* 8 n)) (recur (* 2 w)))))
+        (c1 h F-FREE b) v)))
+(defn- select-kept-heads [h :i64 keep :i64] :i64 ; up to `keep` unique newest heads, ascending sequence
+  (let [heads (g h V-HEADS) n (vlen h heads) tmp (vnew h) out (vnew h)]
+    (do (loop [i 0]
+          (when (< i n)
+            (let [hd (vat h heads i) seq (ld h (+ hd 16))]
+              (do (when (not (has-head-seq? h tmp seq)) (vput h tmp hd)) (recur (+ i 1))))))
+        (let [m (vlen h tmp)]
+          (do (loop [i 1] ; insertion sort ascending by sequence (typically small)
+                (when (< i m)
+                  (let [x (vat h tmp i) xs (ld h (+ x 16)) arr (ld h (+ tmp 16))]
+                    (do (loop [j (- i 1)]
+                          (if (and (>= j 0) (> (ld h (+ (ld h (+ arr (* j 8))) 16)) xs))
+                            (do (st h (+ arr (* (+ j 1) 8)) (ld h (+ arr (* j 8)))) (recur (- j 1)))
+                            (st h (+ arr (* (+ j 1) 8)) x)))
+                        (recur (+ i 1))))))
+              (let [start (if (> m keep) (- m keep) 0)]
+                (loop [i start] (when (< i m) (do (vput h out (vat h tmp i)) (recur (+ i 1))))))))
+        (vfree h tmp) out)))
+(defn- filter-suffix-heads [h :i64 kept :i64 dest-at :i64] :i64 ; kept heads not already in [DISK-START, dest-at)
+  (let [dlog (g h V-DLOG) nd (vlen h dlog) out (vnew h)]
+    (do (loop [i 0]
+          (when (< i (vlen h kept))
+            (let [hd (vat h kept i) seq (ld h (+ hd 16))
+                  in-pre? (loop [k 0]
+                            (if (= k nd) false
+                              (let [r (vat h dlog k)]
+                                (cond (>= (ld h r) dest-at) false
+                                      (and (= 2 (ld h (+ r 8))) (= seq (ld h (+ r 16)))) true
+                                      :else (recur (+ k 1))))))]
+              (do (when (not in-pre?) (vput h out hd)) (recur (+ i 1))))))
+        out)))
+(defn- mark-rec? [h :i64 hash :i64] :bool
+  (let [rec (record h hash)]
+    (do (need h (not= rec 0) "missing-block")
+        (let [f (ld h (+ rec 56))]
+          (if (not= 0 (bit-and f 1)) false
+            (do (st h (+ rec 56) (bit-or f 1)) true))))))
+(defn- mark-entry [h :i64 entry :i64] :i64
+  (let [_ (dec-start h (ld h (+ entry 16)) (ld h (+ entry 24)))
+        _ (dec-head h 4) _ (dec-skip h (dec-head h 3))
+        _ (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0)]
+    (if (= 2 (shr (lb h (g h V-CPOS)) 5)) 0
+      (let [_ (dec-head h 4) kind (dec-head h 0) n (dec-head h 4)]
+        (loop [i 0]
+          (if (= i n) 0
+            (let [ref (dec-ref h)]
+              (do (if (= kind 0) (do (mark-rec? h ref) 0)
+                    (do (when (mark-rec? h ref)
+                          (let [m (fetch h K-LIST ref (g h V-PLAIN)) p (dup h (g h V-PLAIN) m) c (quot m 64)]
+                            (do (need h (and (= m (* 64 c)) (and (>= c 1) (<= c 4000))) "invalid-list")
+                                (loop [j 0] (when (< j c) (do (mark-rec? h (+ p (* j 64))) (recur (+ j 1)))))
+                                (c1 h F-FREE p))))
+                        0))
+                  (recur (+ i 1))))))))))
+(defn- mark-node [h :i64 ref :i64 depth :i64] :i64
+  (do (need h (<= depth 12) "tree-depth")
+      (if (not (mark-rec? h ref)) 0
+        (let [node (load-node h ref) items (items-of h node) n (vlen h items)]
+          (loop [i 0]
+            (if (= i n) 0
+              (let [x (vat h items i)]
+                (do (if (leaf? h node) (mark-entry h x) (mark-node h (ld h (+ x 32)) (+ depth 1)))
+                    (recur (+ i 1))))))))))
+(defn- mark-kept-commits [h :i64 kept :i64] :i64 ; clears bit 0 of +56, preserves bit 1 (in-prefix), marks all live objects
+  (do (loop [i 0]
+        (when (< i (g h V-NREC))
+          (let [a (+ (g h V-RECS) (* i 64) 56)]
+            (do (st h a (bit-and (ld h a) -2)) (recur (+ i 1))))))
+      (loop [i 0]
+        (when (< i (vlen h kept))
+          (let [hd (vat h kept i) seq (ld h (+ hd 16))
+                name (numbered-name h "head-" seq "") aad (head-aad h name) ref (alloc h 96)
+                _ (gcm-open h (kind-at h K-HEAD) (+ hd 96) aad (+ hd 108) 80 ref)
+                _ (mark-rec? h ref)
+                c (load-commit h ref) root (ld h (+ c 24)) log (ld h (+ c 48))]
+            (do (need h (= seq (ld h (+ c 8))) "head-sequence")
+                (when (not= log 0)
+                  (let [tbuf (dup h log 64)]
+                    (do (loop [has? true]
+                          (when (and has? (mark-rec? h tbuf))
+                            (let [tn (fetch h K-TAGS tbuf (g h V-PLAIN)) tp (dup h (g h V-PLAIN) tn)
+                                  _ (dec-start h tp tn) _ (need h (= 2 (dec-head h 4)) "invalid-tag-log")
+                                  prev (dec-maybe-ref h)]
+                              (do (if (= prev 0) (do (c1 h F-FREE tp) (recur false))
+                                    (do (copy h tbuf prev 64) (c1 h F-FREE tp) (recur true)))))))
+                        (c1 h F-FREE tbuf))))
+                (when (not= root 0) (mark-node h root 0))
+                (c1 h F-FREE name) (c1 h F-FREE aad) (c1 h F-FREE ref) (c1 h F-FREE c)
+                (recur (+ i 1))))))
+      0))
+(defn- mark-prefix-below [h :i64 p-keep :i64] :i64 ; sets bit 1 (+2) for objects residing in [DISK-START, p-keep)
+  (do (loop [i 0]
+        (when (< i (g h V-NREC))
+          (let [a (+ (g h V-RECS) (* i 64) 56)]
+            (do (st h a (bit-and (ld h a) -3)) (recur (+ i 1))))))
+      (when (> p-keep DISK-START)
+        (let [dlog (g h V-DLOG) nd (vlen h dlog) fd (g h V-DISK) hdr (alloc h 64)]
+          (do (loop [k 0]
+                (when (< k nd)
+                  (let [r (vat h dlog k)]
+                    (when (< (ld h r) p-keep)
+                      (do (when (= 1 (ld h (+ r 8)))
+                            (let [base (+ (ld h r) UNIT) size (ld h (+ r 16))]
+                              (loop [at 18]
+                                (when (< at size)
+                                  (let [want (least 40 (- size at))]
+                                    (do (pread-all h fd hdr want (+ base at))
+                                        (let [three (ld h hdr) b0 (bit-and three 255)
+                                              b1 (if (>= b0 128) (bit-and 255 (shr three 8)) 0)
+                                              b2 (if (>= b1 128) (bit-and 255 (shr three 16)) 0)
+                                              width (cond (< b0 128) 1 (< b1 128) 2 :else 3)
+                                              n2 (+ (bit-and b0 127) (* 128 (bit-and b1 127)) (* 16384 b2))
+                                              body (+ hdr width)]
+                                          (do (when (= 538072321 (l32 h body))
+                                                (let [rec (record h (+ body 4))]
+                                                  (when (not= rec 0) (st h (+ rec 56) (bit-or (ld h (+ rec 56)) 2)))))
+                                              (recur (+ at width n2))))))))))
+                          (recur (+ k 1)))))))
+              (c1 h F-FREE hdr))))
+      0))
+(defn- collect-suffix-objs [h :i64] :i64 ; all V-RECS with bit 0 set (live) and bit 1 clear (not in preserved prefix)
+  (let [out (vnew h) recs (g h V-RECS) n (g h V-NREC)]
+    (do (loop [i 0]
+          (when (< i n)
+            (let [rec (+ recs (* i 64))]
+              (do (when (= 1 (bit-and (ld h (+ rec 56)) 3)) (vput h out rec))
+                  (recur (+ i 1))))))
+        out)))
+(defn- plan-packs [h :i64 objs :i64 splits :i64] :i64 ; emits triples (from, to, unpadded-len); returns total aligned pack space
+  (let [n (vlen h objs)]
+    (loop [i 0 tot 0]
+      (if (>= i n) tot
+        (let [end-len (loop [j i sz 18]
+                        (if (= j n) (bit-or (shl j 32) sz)
+                          (let [nsz (+ sz (car-entry-size (ld h (+ (vat h objs j) 48))))]
+                            (if (and (> j i) (>= nsz 67108864))
+                              (bit-or (shl j 32) sz)
+                              (recur (+ j 1) nsz)))))
+              j (shr end-len 32) plen (bit-and end-len 4294967295)]
+          (do (vput h splits i) (vput h splits j) (vput h splits plen)
+              (recur j (+ tot UNIT (round-up plen)))))))))
+(defn- build-suffix-headers [h :i64 splits :i64 suf-heads :i64 dest-at :i64 did :i64 chain-in :i64 out-chain :i64] :i64
+  (let [hdrs (vnew h) chain (dup h chain-in 32) ns (vlen h splits) nh (vlen h suf-heads)]
+    (do (let [rel1 (loop [i 0 rel 0]
+                     (if (= i ns) rel
+                       (let [plen (vat h splits (+ i 2)) u (c2 h F-CALLOC 1 UNIT)]
+                         (do (st h u DISK-RECORD) (st h (+ u 8) 1) (st h (+ u 16) plen) (st h (+ u 24) (+ dest-at rel))
+                             (copy h (+ u 32) did 16) (copy h (+ u 48) chain 32) (unit-sum h u)
+                             (copy h chain (+ u 224) 32)
+                             (vput h hdrs rel) (vput h hdrs u)
+                             (recur (+ i 3) (+ rel UNIT (round-up plen)))))))]
+          (loop [i 0 rel rel1]
+            (when (< i nh)
+              (let [hd (vat h suf-heads i) u (c2 h F-CALLOC 1 UNIT)]
+                (do (st h u DISK-RECORD) (st h (+ u 8) 2) (st h (+ u 16) (ld h (+ hd 16))) (st h (+ u 24) (+ dest-at rel))
+                    (copy h (+ u 32) did 16) (copy h (+ u 48) chain 32) (copy h (+ u 96) (+ hd 96) 92) (unit-sum h u)
+                    (copy h chain (+ u 224) 32)
+                    (vput h hdrs rel) (vput h hdrs u)
+                    (recur (+ i 1) (+ rel UNIT)))))))
+        (copy h out-chain chain 32) (c1 h F-FREE chain) hdrs)))
+(defn- gc-flush-buf [h :i64 buf :i64 n :i64 at :i64 sha-ctx :i64] :i64
+  (do (when (> n 0)
+        (do (pwrite-all h (g h V-DISK) buf n at)
+            (when (not= 0 sha-ctx) (c3 h F-SHA-UPDATE sha-ctx buf n))))
+      (+ at n)))
+(defn- write-car-pack [h :i64 objs :i64 from :i64 to :i64 disk-at :i64 sha-ctx :i64] :i64
+  (let [buf (alloc h 4194304) obj (alloc h 262208) sum (alloc h 32) head (alloc h 48) fd (g h V-DISK)
+        _ (copy h buf (+ (g h V-KEYS) 640) 18)
+        res (loop [i from bufn 18 at disk-at tot 18]
+              (if (= i to) (bit-or (shl bufn 32) tot)
+                (let [rec (vat h objs i) olen (ld h (+ rec 48)) ooff (ld h (+ rec 40))]
+                  (do (need h (and (> olen 0) (<= olen 262144)) "missing-block")
+                      (pread-all h fd obj olen ooff)
+                      (c3 h F-SHA obj olen sum)
+                      (need h (same? h sum rec 32) "block-digest")
+                      (let [m (+ 36 olen)
+                            w (cond (< m 128) (do (sb h head m) 1)
+                                    (< m 16384) (do (sb h head (bit-or 128 (bit-and m 127))) (sb h (+ head 1) (shr m 7)) 2)
+                                    :else (do (sb h head (bit-or 128 (bit-and m 127)))
+                                              (sb h (+ head 1) (bit-or 128 (bit-and (shr m 7) 127)))
+                                              (sb h (+ head 2) (shr m 14)) 3))
+                            _ (do (sb h (+ head w) 1) (sb h (+ head w 1) 85) (sb h (+ head w 2) 18) (sb h (+ head w 3) 32)
+                                  (copy h (+ head w 4) rec 32))
+                            need-b (+ w 36 olen)
+                            at2 (if (> (+ bufn need-b) 4194304) (gc-flush-buf h buf bufn at sha-ctx) at)
+                            bufn2 (if (> (+ bufn need-b) 4194304) 0 bufn)]
+                        (do (copy h (+ buf bufn2) head (+ w 36))
+                            (copy h (+ buf bufn2 w 36) obj olen)
+                            (recur (+ i 1) (+ bufn2 need-b) at2 (+ tot need-b))))))))
+        bufn (shr res 32) tot (bit-and res 4294967295)
+        pad (- (round-up tot) tot)
+        at-cur (+ disk-at (- tot bufn))
+        at2 (if (> (+ bufn pad) 4194304) (gc-flush-buf h buf bufn at-cur sha-ctx) at-cur)
+        bufn2 (if (> (+ bufn pad) 4194304) 0 bufn)]
+    (do (when (> pad 0) (c3 h F-MEMSET (+ buf bufn2) 0 pad))
+        (gc-flush-buf h buf (+ bufn2 pad) at2 sha-ctx)
+        (c1 h F-FREE buf) (c1 h F-FREE obj) (c1 h F-FREE sum) (c1 h F-FREE head)
+        tot)))
+(defn- write-gc-journal [h :i64 j :i64] :i64
+  (let [fd (g h V-DISK)]
+    (do (write-unit h j (* 3 UNIT)) (sync-fd h fd)
+        (write-unit h j (* 4 UNIT)) (sync-fd h fd) 0)))
+(defn- pack-of-offset [h :i64 dlog :i64 off :i64] :i64 ; rec_at of pack containing `off`, or -1
+  (loop [i 0]
+    (if (= i (vlen h dlog)) -1
+      (let [r (vat h dlog i)]
+        (if (and (= 1 (ld h (+ r 8))) (and (>= off (+ (ld h r) UNIT)) (< off (ld h (+ r 24)))))
+          (ld h r) (recur (+ i 1)))))))
+(defn- eval-cut [h :i64 p-keep :i64 kept :i64 out-info :i64] :i64 ; fills out-info: {mode(0), L-suf(8), stage-at(16), stage-len(24)}
+  (let [_ (mark-prefix-below h p-keep)
+        objs (collect-suffix-objs h)
+        _ (sort-recs h objs)
+        splits (vnew h)
+        pack-space (plan-packs h objs splits)
+        suf-heads (filter-suffix-heads h kept p-keep)
+        l-suf (+ pack-space (* (vlen h suf-heads) UNIT))
+        e0 (g h V-END) target-end (+ p-keep l-suf) limit (- (g h V-DSIZE) UNIT)
+        base-tail (if (> e0 target-end) e0 target-end)]
+    (do (st h out-info 0) (st h (+ out-info 8) l-suf)
+        (if (<= (+ base-tail l-suf) limit)
+          (do (st h out-info 1) (st h (+ out-info 16) base-tail) (st h (+ out-info 24) l-suf))
+          ;; Try Mode 2: evacuate only suffix objs in packs starting < target-end
+          (let [dlog (g h V-DLOG) nd (vlen h dlog) evac (vnew h)
+                _ (loop [i 0]
+                    (when (< i (vlen h objs))
+                      (let [rec (vat h objs i) pat (pack-of-offset h dlog (ld h (+ rec 40)))]
+                        (do (when (and (>= pat 0) (< pat target-end)) (vput h evac rec))
+                            (recur (+ i 1))))))
+                esplits (vnew h)
+                evac-aligned (if (= 0 (vlen h evac)) 0
+                               (loop [i 0 tot 0]
+                                 (if (>= i (vlen h evac)) tot
+                                   (let [end-len (loop [j i sz 18]
+                                                   (if (= j (vlen h evac)) (bit-or (shl j 32) sz)
+                                                     (let [nsz (+ sz (car-entry-size (ld h (+ (vat h evac j) 48))))]
+                                                       (if (and (> j i) (>= nsz 67108864)) (bit-or (shl j 32) sz) (recur (+ j 1) nsz)))))
+                                         j (shr end-len 32) plen (bit-and end-len 4294967295)]
+                                     (do (vput h esplits i) (vput h esplits j) (vput h esplits plen)
+                                         (recur j (+ tot (round-up plen))))))))
+                n-untouched (loop [i 0 c 0]
+                              (if (= i nd) c
+                                (let [r (vat h dlog i)]
+                                  (recur (+ i 1) (if (and (= 1 (ld h (+ r 8))) (>= (ld h r) target-end)) (+ c 1) c)))))
+                n-evac-packs (quot (vlen h esplits) 3)
+                mnf-len (+ 72 (* 16 (+ n-untouched n-evac-packs)) (* 104 (vlen h kept)))
+                mnf-at (+ base-tail evac-aligned)]
+            (do (when (<= (+ mnf-at (round-up mnf-len)) limit)
+                  (do (st h out-info 2) (st h (+ out-info 16) mnf-at) (st h (+ out-info 24) mnf-len)))
+                (vfree h evac) (vfree h esplits))))
+        (vfree h objs) (vfree h splits) (vfree h suf-heads)
+        (ld h out-info))))
+(defn- exec-compact-mode1 [h :i64 p-keep :i64 kept :i64 new-did :i64 chain-before :i64 stage-at :i64] :i64
+  (let [_ (mark-prefix-below h p-keep)
+        objs (collect-suffix-objs h) _ (sort-recs h objs)
+        splits (vnew h) pack-space (plan-packs h objs splits)
+        suf-heads (filter-suffix-heads h kept p-keep)
+        l-suf (+ pack-space (* (vlen h suf-heads) UNIT))
+        target-chain (alloc h 32)
+        hdrs (build-suffix-headers h splits suf-heads p-keep new-did chain-before target-chain)
+        sha-ctx (alloc h 256) stage-sha (alloc h 32) fd (g h V-DISK)
+        _ (c1 h F-SHA-INIT sha-ctx)
+        ns (vlen h splits) n-packs (quot ns 3)]
+    (do (loop [p 0]
+          (when (< p n-packs)
+            (let [rel (vat h hdrs (* p 2)) u (vat h hdrs (+ (* p 2) 1))
+                  f (vat h splits (* p 3)) t (vat h splits (+ (* p 3) 1))]
+              (do (pwrite-all h fd u UNIT (+ stage-at rel))
+                  (c3 h F-SHA-UPDATE sha-ctx u UNIT)
+                  (write-car-pack h objs f t (+ stage-at rel UNIT) sha-ctx)
+                  (recur (+ p 1))))))
+        (loop [i n-packs]
+          (when (< i (quot (vlen h hdrs) 2))
+            (let [rel (vat h hdrs (* i 2)) u (vat h hdrs (+ (* i 2) 1))]
+              (do (pwrite-all h fd u UNIT (+ stage-at rel))
+                  (c3 h F-SHA-UPDATE sha-ctx u UNIT)
+                  (recur (+ i 1))))))
+        (c2 h F-SHA-FINAL stage-sha sha-ctx)
+        (sync-fd h fd)
+        (let [j (c2 h F-CALLOC 1 UNIT)]
+          (do (st h j DISK-GC) (st h (+ j 8) 1) (st h (+ j 16) 1) (st h (+ j 24) p-keep)
+              (copy h (+ j 32) (g h V-DID) 16) (copy h (+ j 48) new-did 16)
+              (st h (+ j 64) l-suf) (st h (+ j 72) stage-at) (st h (+ j 80) l-suf) (st h (+ j 88) (g h V-END))
+              (copy h (+ j 96) target-chain 32) (copy h (+ j 128) stage-sha 32) (copy h (+ j 160) chain-before 32)
+              (write-gc-journal h j)
+              (gc-apply-mode1 h j)
+              (c1 h F-FREE j)))
+        (loop [i 0] (when (< i (vlen h hdrs)) (do (c1 h F-FREE (vat h hdrs (+ i 1))) (recur (+ i 2)))))
+        (vfree h hdrs) (vfree h splits) (vfree h objs) (vfree h suf-heads)
+        (c1 h F-FREE target-chain) (c1 h F-FREE sha-ctx) (c1 h F-FREE stage-sha) 0)))
+(defn- exec-compact-mode2 [h :i64 p-keep :i64 kept :i64 new-did :i64 chain-before :i64] :i64
+  (let [_ (mark-prefix-below h p-keep)
+        objs (collect-suffix-objs h) _ (sort-recs h objs)
+        splits (vnew h) pack-space (plan-packs h objs splits)
+        suf-heads (filter-suffix-heads h kept p-keep)
+        l-suf (+ pack-space (* (vlen h suf-heads) UNIT))
+        target-end (+ p-keep l-suf) e0 (g h V-END) base-tail (if (> e0 target-end) e0 target-end)
+        target-chain (alloc h 32)
+        hdrs (build-suffix-headers h splits suf-heads p-keep new-did chain-before target-chain)
+        dlog (g h V-DLOG) nd (vlen h dlog) evac (vnew h)
+        _ (loop [i 0]
+            (when (< i (vlen h objs))
+              (let [rec (vat h objs i) pat (pack-of-offset h dlog (ld h (+ rec 40)))]
+                (do (when (and (>= pat 0) (< pat target-end)) (vput h evac rec)) (recur (+ i 1))))))
+        esplits (vnew h)
+        _ (loop [i 0]
+            (when (< i (vlen h evac))
+              (let [end-len (loop [j i sz 18]
+                              (if (= j (vlen h evac)) (bit-or (shl j 32) sz)
+                                (let [nsz (+ sz (car-entry-size (ld h (+ (vat h evac j) 48))))]
+                                  (if (and (> j i) (>= nsz 67108864)) (bit-or (shl j 32) sz) (recur (+ j 1) nsz)))))
+                    j (shr end-len 32) plen (bit-and end-len 4294967295)]
+                (do (vput h esplits i) (vput h esplits j) (vput h esplits plen) (recur j)))))
+        evac-sha (c2 h F-CALLOC 1 32) sha-ctx (alloc h 256) fd (g h V-DISK)
+        _ (c1 h F-SHA-INIT sha-ctx)
+        evac-end (loop [i 0 at base-tail]
+                   (if (= i (vlen h esplits)) at
+                     (let [f (vat h esplits i) t (vat h esplits (+ i 1)) plen (vat h esplits (+ i 2))]
+                       (do (write-car-pack h evac f t at sha-ctx)
+                           (recur (+ i 3) (+ at (round-up plen)))))))
+        evac-len (- evac-end base-tail)
+        _ (when (> evac-len 0) (c2 h F-SHA-FINAL evac-sha sha-ctx))
+        mnf-packs (vnew h)
+        _ (loop [i 0 at base-tail]
+            (when (< i (vlen h esplits))
+              (let [plen (vat h esplits (+ i 2))]
+                (do (vput h mnf-packs at) (vput h mnf-packs plen) (recur (+ i 3) (+ at (round-up plen)))))))
+        _ (loop [i 0]
+            (when (< i nd)
+              (let [r (vat h dlog i)]
+                (do (when (and (= 1 (ld h (+ r 8))) (>= (ld h r) target-end))
+                      (do (vput h mnf-packs (+ (ld h r) UNIT)) (vput h mnf-packs (ld h (+ r 16)))))
+                    (recur (+ i 1))))))
+        n-packs (quot (vlen h mnf-packs) 2) n-heads (vlen h kept)
+        mnf-len (+ 72 (* 16 n-packs) (* 104 n-heads))
+        mnf-buf (c2 h F-CALLOC 1 (round-up mnf-len))
+        mnf-sha (alloc h 32)]
+    (do (st h mnf-buf DISK-MNF) (st h (+ mnf-buf 8) n-packs) (st h (+ mnf-buf 16) n-heads)
+        (st h (+ mnf-buf 24) (if (> evac-len 0) base-tail 0)) (st h (+ mnf-buf 32) evac-len)
+        (copy h (+ mnf-buf 40) evac-sha 32)
+        (loop [i 0]
+          (when (< i n-packs)
+            (do (st h (+ mnf-buf 72 (* i 16)) (vat h mnf-packs (* i 2)))
+                (st h (+ mnf-buf 80 (* i 16)) (vat h mnf-packs (+ (* i 2) 1)))
+                (recur (+ i 1)))))
+        (let [h0 (+ mnf-buf 72 (* 16 n-packs))]
+          (loop [i 0]
+            (when (< i n-heads)
+              (let [hd (vat h kept i) e (+ h0 (* i 104))]
+                (do (st h e (ld h (+ hd 16))) (copy h (+ e 8) (+ hd 96) 92) (recur (+ i 1)))))))
+        (c3 h F-SHA mnf-buf mnf-len mnf-sha)
+        (pwrite-all h fd mnf-buf (round-up mnf-len) evac-end)
+        (sync-fd h fd)
+        (let [j (c2 h F-CALLOC 1 UNIT)]
+          (do (st h j DISK-GC) (st h (+ j 8) 1) (st h (+ j 16) 2) (st h (+ j 24) p-keep)
+              (copy h (+ j 32) (g h V-DID) 16) (copy h (+ j 48) new-did 16)
+              (st h (+ j 64) l-suf) (st h (+ j 72) evac-end) (st h (+ j 80) mnf-len) (st h (+ j 88) e0)
+              (copy h (+ j 96) target-chain 32) (copy h (+ j 128) mnf-sha 32) (copy h (+ j 160) chain-before 32)
+              (write-gc-journal h j)
+              ;; Step 3a: write compacted pack data into [p-keep, target-end)
+              ;; Note: objects from overlapping packs must be read from evac pack! Re-index via gc-apply-mode2 for 100% shared path!
+              (gc-apply-mode2 h j)
+              (c1 h F-FREE j)))
+        (loop [i 0] (when (< i (vlen h hdrs)) (do (c1 h F-FREE (vat h hdrs (+ i 1))) (recur (+ i 2)))))
+        (vfree h hdrs) (vfree h splits) (vfree h objs) (vfree h suf-heads)
+        (vfree h evac) (vfree h esplits) (vfree h mnf-packs)
+        (c1 h F-FREE target-chain) (c1 h F-FREE evac-sha) (c1 h F-FREE sha-ctx)
+        (c1 h F-FREE mnf-buf) (c1 h F-FREE mnf-sha) 0)))
+(defn- pack-live-bytes [h :i64 r :i64] :i64
+  (let [lo (+ (ld h r) UNIT) hi (ld h (+ r 24)) recs (g h V-RECS) n (g h V-NREC)]
+    (loop [i 0 sum 0]
+      (if (= i n) sum
+        (let [rec (+ recs (* i 64)) off (ld h (+ rec 40))]
+          (recur (+ i 1) (if (and (not= 0 (bit-and (ld h (+ rec 56)) 1)) (and (>= off lo) (< off hi)))
+                           (+ sum (car-entry-size (ld h (+ rec 48)))) sum)))))))
+(defn- compact-disk [h :i64 keep :i64 auto? :bool est-bytes :i64] :bool
+  (if (or (not (disk? h)) (or (= 0 (g h V-DWROTE)) (= 0 (vlen h (g h V-HEADS))))) false
+    (let [kept (select-kept-heads h keep)
+          _ (mark-kept-commits h kept)
+          dlog (g h V-DLOG) nd (vlen h dlog) e0 (g h V-END)
+          dropped (- (vlen h (g h V-HEADS)) (vlen h kept))
+          ;; Valid cut points: {at, chain_before_ptr}. Start with DISK-START, stop before first unkept head.
+          cuts (vnew h) cchains (vnew h)
+          _ (do (vput h cuts DISK-START) (vput h cchains (g h V-DLABH)))
+          _ (loop [i 0]
+              (when (< i nd)
+                (let [r (vat h dlog i) k (ld h (+ r 8))]
+                  (when (or (= k 1) (has-head-seq? h kept (ld h (+ r 16))))
+                    (do (vput h cuts (ld h (+ r 24))) (vput h cchains (+ r 32)) (recur (+ i 1)))))))
+          nc (vlen h cuts)
+          ;; For auto mode, skip leading >=90%-live cold packs first to avoid rewriting cold data
+          cold-idx (if (not auto?) 0
+                     (loop [i 0]
+                       (if (>= (+ i 1) nc) i
+                         (let [r (vat h dlog i)]
+                           (if (and (= 1 (ld h (+ r 8)))
+                                    (>= (* 10 (pack-live-bytes h r)) (* 9 (- (ld h (+ r 24)) (ld h r) UNIT))))
+                             (recur (+ i 1)) i)))))
+          urgent? (and auto? (> (+ e0 est-bytes) (- (g h V-DSIZE) (* 2 UNIT))))
+          info (alloc h 32)
+          ;; Try candidates: [cold-idx .. nc-1], then if auto? and not found, [0 .. cold-idx-1]
+          order (vnew h)
+          _ (do (loop [i cold-idx] (when (< i nc) (do (vput h order i) (recur (+ i 1)))))
+                (loop [i 0] (when (< i cold-idx) (do (vput h order i) (recur (+ i 1))))))
+          pick (loop [k 0]
+                 (if (= k (vlen h order)) -1
+                   (let [idx (vat h order k) pk (vat h cuts idx)
+                         mode (eval-cut h pk kept info)
+                         l-suf (ld h (+ info 8)) target-end (+ pk l-suf) shrink (- e0 target-end)
+                         worth? (cond (= mode 0) false
+                                      (and (<= shrink 0) (= dropped 0)) false
+                                      (not auto?) true
+                                      urgent? (> shrink 0)
+                                      :else (and (>= shrink 262144) (>= (* shrink 4) (- e0 pk))))]
+                     (if worth? idx (recur (+ k 1))))))]
+      (if (< pick 0)
+        (let [l0 (if auto? 0 (do (eval-cut h DISK-START kept info) (ld h (+ info 8))))
+              already? (and (<= (- e0 (+ DISK-START l0)) 0) (= dropped 0))]
+          (do (vfree h cuts) (vfree h cchains) (vfree h order) (vfree h kept) (c1 h F-FREE info)
+              (when (not auto?)
+                (if already? 0 (die h "not enough free space to compact safely")))
+              false))
+        (let [pk (vat h cuts pick) mode (eval-cut h pk kept info)
+              stage-at (ld h (+ info 16))
+              new-did (alloc h 16) chain-before (alloc h 32)]
+          (do (if (= pk DISK-START)
+                (do (c2 h F-RANDOM new-did 16) (label-hash-of h new-did chain-before))
+                (do (copy h new-did (g h V-DID) 16) (copy h chain-before (vat h cchains pick) 32)))
+              (if (= mode 1)
+                (exec-compact-mode1 h pk kept new-did chain-before stage-at)
+                (exec-compact-mode2 h pk kept new-did chain-before))
+              (load-disk-state h true)
+              (c1 h F-FREE new-did) (c1 h F-FREE chain-before)
+              (vfree h cuts) (vfree h cchains) (vfree h order) (vfree h kept) (c1 h F-FREE info)
+              true))))))
+(defn- env-keep [h :i64] :i64
+  (let [k (cstr h "AWAI_KEEP") p (c1 h F-GETENV k)
+        n (if (= p 0) 1 (let [v (number h p)] (do (need h (> v 0) "bad number") v)))]
+    (do (c1 h F-FREE k) n)))
+(defn- auto-compact-before-save [h :i64 base :i64 changes :i64] :i64
+  (when (and (disk? h) (not= base 0))
+    (let [k (cstr h "AWAI_NO_AUTO_COMPACT") no (c1 h F-GETENV k)
+          skip? (and (not= no 0) (= 49 (lb h no)))]
+      (do (c1 h F-FREE k)
+          (when (not skip?)
+            (let [n (vlen h changes)
+                  est (+ 262144 (loop [i 0 sum 0]
+                                  (if (= i n) sum
+                                    (let [c (vat h changes i)]
+                                      (recur (+ i 1) (if (adds? h c) (+ sum (round-up (+ (ld h (+ c 48)) 4096))) sum))))))
+                  used (- (g h V-END) DISK-START) usable (- (g h V-DSIZE) DISK-START UNIT)]
+              (when (or (> (+ (g h V-END) est) (- (g h V-DSIZE) (* 2 UNIT)))
+                        (> (+ (* 2 used) est) usable))
+                (do (compact-disk h (env-keep h) true est) 0))))))))
+(defn- compact-cmd [h :i64] :i64
+  (let [path (arg h 2) key-file (arg h 3)
+        _ (need h (and (= 0 (s32 (c2 h F-LSTAT path (g h V-STAT)))) (regular? h)) "compact is only for AwaiFS disks")
+        keep (if (> (g h V-ARGC) 4) (let [n (number h (arg h 4))] (do (need h (> n 0) "bad number") n)) (env-keep h))
+        _ (open-drive h path key-file true)
+        _ (need h (> (vlen h (g h V-HEADS)) 0) "nothing is saved here")
+        old-end (g h V-END)
+        did? (compact-disk h keep false 0)
+        nkept (vlen h (g h V-HEADS))]
+    (if did?
+      (print-text h (string-concat "compacted " (string-concat (string-from-i64 nkept)
+                     (string-concat " commits, " (string-concat (string-from-i64 old-end)
+                     (string-concat " -> " (string-concat (string-from-i64 (g h V-END)) " bytes\n")))))))
+      (print-text h (string-concat "already compact, " (string-concat (string-from-i64 nkept)
+                     (string-concat " commits, " (string-concat (string-from-i64 (g h V-END)) " bytes\n"))))))))
 
 ;; ---- block store ----------------------------------------------------------------------------------------------
 ;; A record is 64 bytes: hash (32), pack (8), offset (8), length (8). The table maps a hash to its record, plus one.
@@ -345,7 +1158,7 @@
   (do (when (>= (* 2 (g h V-NREC)) (g h V-TCAP)) (grow-index h))
       (let [at (+ (g h V-TABLE) (* 8 (slot-of h hash))) old (ld h at)
             i (if (= old 0) (g h V-NREC) (- old 1)) rec (+ (g h V-RECS) (* i 64))]
-        (do (when (= old 0) (do (copy h rec hash 32) (st h at (+ i 1)) (g! h V-NREC (+ i 1))))
+        (do (when (= old 0) (do (copy h rec hash 32) (st h (+ rec 56) 0) (st h at (+ i 1)) (g! h V-NREC (+ i 1))))
             (st h (+ rec 32) pack) (st h (+ rec 40) offset) (st h (+ rec 48) n)))))
 (defn- record [h :i64 hash :i64] :i64 ; its address, or 0
   (let [r (ld h (+ (g h V-TABLE) (* 8 (slot-of h hash))))] (if (= r 0) 0 (+ (g h V-RECS) (* (- r 1) 64)))))
@@ -1844,6 +2657,7 @@
                    (if (= i n) 0
                      (let [c (vat h changes i) found (if (= 0 (find-item h root c)) 0 1)]
                        (do (st h (+ c 88) found) (need h (or (adds? h c) (= found 1)) "missing-path") (recur (+ i 1))))))
+        _ (auto-compact-before-save h base changes)
         _ (store-contents h root changes threads)
         saved (vnew h) _ (loop [i 0] (if (= i n) 0 (let [c (vat h changes i)] (do (when (not (and (adds? h c) (lost? h (ld h (+ c 40))))) (vput h saved c)) (recur (+ i 1))))))
         _ (need h (or (= n 0) (> (vlen h saved) 0)) "nothing could be saved")
@@ -2377,8 +3191,7 @@
                           (when (newer? h)
                             (do (run-sql-c h (g h V-DB) (ld h (+ tc 80)))
                                 (g! h V-SOFT 0)
-                                (when (disk? h)
-                                  (let [u (alloc h UNIT)] (do (g! h V-CHANGED (changed-at h)) (read-log h u 0) (c1 h F-FREE u))))
+                                (when (disk? h) (reload-disk h))
                                 (hold h w)
                                 (run-sql-c h (g h V-DB) (ld h (+ tc 72)))))
                           (exec-sql h (g h V-DB) qbuf qlen true)))
@@ -2398,8 +3211,7 @@
           (if (= b 0)
             (let [cur (if (newer? h)
                         (do (g! h V-SOFT 0)
-                            (when (disk? h)
-                              (let [u (alloc h UNIT)] (do (g! h V-CHANGED (changed-at h)) (read-log h u 0) (c1 h F-FREE u))))
+                            (when (disk? h) (reload-disk h))
                             (hold h w))
                         cur)]
               (do (if (or (= big 1) (= qlen 0))
@@ -2561,6 +3373,7 @@
           (is? h command "ask") (ask h)
           (is? h command "serve") (serve h w)
           (is? h command "format") (let [p (arg h 3)] (do (format-disk h (arg h 2) (number h p)) (print-text h "formatted\n")))
+          (is? h command "compact") (compact-cmd h)
           :else
       (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
             save? (or (is? h command "save") (is? h command "save-dir"))
@@ -2612,7 +3425,7 @@
               (is? h command "links") (links h (if (= head 0) 0 (ld h (+ head 48))))
               (is? h command "grep") (grep h root w)
               (is? h command "sql") (sql-cmd h head root)
-              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | find | search | links | grep | sql | serve  DRIVE KEY ... | ask SOCKET COMMAND ...")))
+              :else (die h "format FILE MEBIBYTES | compact DISK KEY [KEEP] | save | save-dir | list | cat | hash | restore | verify | find | search | links | grep | sql | serve  DRIVE KEY ... | ask SOCKET COMMAND ...")))
 
 ;; ---- a process that stays -------------------------------------------------------------------------------------------
 ;; `serve` starts a holder, and starts it again if it ends. The holder keeps the newest commit in memory, with all names, tags
@@ -2715,7 +3528,7 @@
                   :else
                   (let [new? (newer? h) ; looked at before the question is taken: who starts again leaves it waiting
                         _ (when (and new? (> updates 10000)) (c1 h F-EXIT 75))
-                        head (if new? (do (c2 h F-SIGNAL 20 0) (when (disk? h) (do (g! h V-CHANGED (changed-at h)) (read-log h (alloc h UNIT) 0))) (hold h w)) head) updates (if new? (+ updates 1) updates)
+                        head (if new? (do (c2 h F-SIGNAL 20 0) (when (disk? h) (reload-disk h)) (hold h w)) head) updates (if new? (+ updates 1) updates)
                         fd (s32 (c3 h F-ACCEPT (g h V-LISTEN) 0 0))]
                     (if (< fd 0) (recur head updates)
                       (do (when (= 0 (s32 (c1 h F-FORK 0))) (reply h fd head w))

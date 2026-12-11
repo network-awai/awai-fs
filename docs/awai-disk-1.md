@@ -1,12 +1,13 @@
 # awai-disk-1
 
-An `awai-graph-v1` drive in one file of fixed size, with no file system inside it (AWAI-4414). Status: native only,
-tried on files only, with made-up data. **It cannot be mounted, reuses no space, and does not open real disks.** Not
+An `awai-graph-v1` drive in one file of fixed size, with no file system inside it (AWAI-4414, space reuse in AWAI-4421). Status: native only,
+tried on files only, with made-up data. **It does not open real disks.** Not
 independently reviewed.
 
 ```
 awaifs format FILE MEBIBYTES          makes a new file; never overwrites one
 awaifs save-dir FILE KEY DIR TIME     and the other commands, with FILE in place of the drive's directory
+awaifs compact FILE KEY [KEEP]        reclaim space from expired commits and dead blocks (see native/DISK-RECLAIM.md)
 ```
 
 ## Layout
@@ -18,6 +19,7 @@ other 224.
 |---|---|
 | 0, and the last | label: `AWAIDSK1`, version 1, size, 4096, then at 32 a random id of 16 bytes. The last serves if the first is damaged |
 | 1, 2 | marks, used in turn: `AWAIMRK1`, how far the log goes, the id at 32 |
+| 3, 4 | transient compaction journal (`AWAIGC01`) during space reuse only; all zeros at rest (`native/DISK-RECLAIM.md`) |
 | from 8 | the log |
 
 The log is records, each at the start of a unit: `AWAIREC1`, kind, n, its own place, the id at 32, and at 48 the last 32
