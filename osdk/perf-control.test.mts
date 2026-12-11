@@ -31,7 +31,7 @@ test("advance-stage needs a passing measurement of that stage and a merged pull 
   for (const bad of [{ url: "https://github.com/other/repo/pull/9" }, { mergeCommit: "" }, { mergedAt: "" }]) {
     assert.throws(() => replay(good, { ...advance, pullRequest: { ...pullRequest, ...bad } }), /PERF_MERGED_PULL_REQUEST_REQUIRED/);
   }
-  assert.throws(() => replay(run("r", "F8", []), { ...advance, stageId: "F8", runId: "r" }), /PERF_ACCEPTANCE_NOT_DEFINED/);
+  assert.throws(() => replay(run("r", "F8", []), { ...advance, stageId: "F8", runId: "r" }), /PERF_ACCEPTANCE_NOT_MET/);
   assert.throws(() => replay({ ...good, stageId: "toString" }), /PERF_UNKNOWN_STAGE/);
 });
 
