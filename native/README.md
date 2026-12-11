@@ -10,6 +10,7 @@ node node_modules/nbb/cli.js -cp src native/compare.cljs awaifs <empty directory
 awaifs save     DRIVE KEY OPERATIONS TIME     awaifs list    DRIVE KEY
 awaifs save-dir DRIVE KEY DIRECTORY TIME      awaifs cat     DRIVE KEY PATH
 awaifs restore  DRIVE KEY NEW-DIRECTORY       awaifs hash    DRIVE KEY PATH
+awaifs verify   DRIVE KEY
 awaifs search   DRIVE KEY LIMIT DIR AFTER TAG... [-- TAG...]
 ```
 
@@ -26,6 +27,23 @@ Kotoba, as macOS has none; no C library is added.
 
 **Same results.** Without compression, both implementations make the same commit, byte for byte. Compressed chunks may
 differ, since each has its own Zstandard writer; each reads the other's.
+
+**Before trusting it with files.** A security review on 2026-12-11, by a separate AI agent and not an outside auditor, found
+two ways a save could report success and not be readable; both are fixed. What remains true:
+
+- It is fit for a second copy that is checked with `verify` after each save. It is not fit for the only copy.
+- A restore goes past damage: it names each file it could not restore, leaves none in part, and exits with an error.
+- A file counts as unchanged when its size, time (milliseconds) and mode are as saved. `AWAI_ALL=1` reads every file, and
+  stores again any of their blocks that are damaged.
+- `save-dir` refuses to save that most files are gone, unless `--remove` follows TIME.
+- Nothing shows that newer commits were taken away. `AWAI_MIN_SEQUENCE=N` refuses a drive older than commit N.
+- Use one key per drive: a key does not say which drive it is for.
+- Do not let a sync service merge one drive written on two machines: their packs and heads would share names.
+- Symbolic links, empty directories and extended attributes are not saved. A directory containing its own drive saves it too.
+- One file that cannot be read, or that changes while it is read, stops the save and is named.
+- A killed save leaves a `.pending-` file that nothing removes.
+- `AWAI_SEQUENCE=N` reads commit N instead of the newest, for when the newest is damaged.
+- Damage to the list of files, rather than to their contents, is not repaired by saving again.
 
 **Not here.** Reclaiming space, history and differences between commits, and the Finder service stay in `.cljc`. Not used
 by any product, and not independently reviewed.
