@@ -1,0 +1,65 @@
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save", "load1": 5.6, "ms": 1424}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.3, "ms": 95}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 6.3, "ms": 339}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 6.3, "ms": 97}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 6.3, "ms": 104}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 655, "storedBytes": 268558975}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 755}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.6, "ms": 15, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save", "load1": 6.6, "ms": 614, "storedBytes": 42487028}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 6.6, "ms": 2500}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 7.8, "ms": 65, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 7.8, "ms": 39}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 7.8, "ms": 76}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save", "load1": 7.8, "ms": 4746}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.3, "ms": 126}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 11.3, "ms": 363}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 11.3, "ms": 113}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 11.3, "ms": 106}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save", "load1": 11.3, "ms": 359, "storedBytes": 268558975}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "restore", "load1": 11.3, "ms": 406}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.6, "ms": 15, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.6, "ms": 385, "storedBytes": 42487028}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.6, "ms": 1464}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.6, "ms": 63, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.6, "ms": 50}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.6, "ms": 78}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save", "load1": 10.6, "ms": 861}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.2, "ms": 68}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.2, "ms": 313}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.2, "ms": 103}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.2, "ms": 108}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save", "load1": 10.2, "ms": 362, "storedBytes": 268558975}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "restore", "load1": 10.2, "ms": 406}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.9, "ms": 18, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.9, "ms": 379, "storedBytes": 42487028}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 9.9, "ms": 1470}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.9, "ms": 74, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 9.9, "ms": 42}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.9, "ms": 88}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save", "load1": 9.6, "ms": 847}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.6, "ms": 65}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.6, "ms": 318}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.6, "ms": 96}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.6, "ms": 103}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save", "load1": 9.6, "ms": 350, "storedBytes": 268558975}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "restore", "load1": 10.3, "ms": 422}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.3, "ms": 14, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.3, "ms": 386, "storedBytes": 42487028}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.3, "ms": 1470}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.3, "ms": 60, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.3, "ms": 42}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.3, "ms": 81}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save", "load1": 9.5, "ms": 853}
+{"run": 1, "tool": "kopia-server", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 9.5, "ms": 67}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save", "load1": 9.5, "ms": 378}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 9.5, "ms": 112}
+{"run": 1, "tool": "kopia-server", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 9.5, "ms": 97}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save", "load1": 9.5, "ms": 360, "storedBytes": 268558975}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "restore", "load1": 10.3, "ms": 443}
+{"run": 1, "tool": "awai-resident", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 10.3, "ms": 14, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save", "load1": 10.3, "ms": 388, "storedBytes": 42487028}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "restore", "load1": 10.3, "ms": 1488}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save again, unchanged", "load1": 10.3, "ms": 57, "addedBytes": 0}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "save one named file", "load1": 10.3, "ms": 46}
+{"run": 1, "tool": "awai-resident", "data": "10,000 files of 4 KiB", "step": "find and save one changed file", "load1": 10.3, "ms": 79}

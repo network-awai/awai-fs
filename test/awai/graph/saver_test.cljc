@@ -62,6 +62,19 @@
        (is (= :head-conflict (code #(save (racing 99) source {:op "save-file" :path "mine"}))) "it gives up")
        (is (= "m" (get (contents (open dir)) "mine")))))))
 
+;; The drive it warms up with must be left as it was, and nothing may stay behind.
+(deftest warming-up-leaves-nothing
+  (in-dirs
+   (fn [dir source]
+     (let [d (open dir) left #(set (filter (fn [name] (re-find #"^awai-warm-" name)) (fs/readdirSync (os/tmpdir)))) before (left)]
+       (saver/warm-up! d)
+       (is (= before (left)))
+       (is (nil? (drive/head d)))
+       (is (empty? @(:nodes (:ctx d))))
+       (put! source "a" "1")
+       (is (= {:sequence 1 :changed 1} (save d source {:op "save"})))
+       (is (= {"a" "1"} (contents (open dir))))))))
+
 (defn ask [socket body & [method]]
   (js/Promise. (fn [resolve]
                  (let [request (http/request #js {:socketPath socket :path "/" :method (or method "POST") :agent false}

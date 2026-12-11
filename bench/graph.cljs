@@ -31,7 +31,8 @@
     "save-file" (do (drive/commit! d (drive/head d) (saver/one-file kind x) 0)
                     (out {:stage "graph-save-file"}))
     ;; Stays running, to be asked to save the directory `kind` through the socket `x`.
-    "serve" (saver/start #(drive/open-drive (batch/batch-store (str dir "/blocks")) dir (js/Uint8Array.from (js/Buffer.alloc 32 9)) {:spawn spawn :threads threads})
+    "serve" (saver/start #(doto (drive/open-drive (batch/batch-store (str dir "/blocks")) dir (js/Uint8Array.from (js/Buffer.alloc 32 9)) {:spawn spawn :threads threads})
+                            saver/warm-up!)
                          kind x #(println "ready"))
     "restore-dir" (let [head (drive/head d)]
                     (doseq [{name :path} (drive/files d head)]
