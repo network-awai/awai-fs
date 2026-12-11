@@ -339,7 +339,7 @@
       (let [^js r (save-dir dir src)]
         (if (= 0 (.-status r))
           (let [data (.-stdout (native "cat" dir (file "key") "f"))] (check (str "busy " k ": one time") (.equals data (js/Buffer.alloc 60000000 (aget data 0)))))
-          (check (str "busy " k ": it says so") (refused? r "source-changed")))))
+          (check (str "busy " k ": it says so") (and (refused? r "nothing could be saved") (refused? r "not saved, as it cannot be read or is changing") (= "" (text r)))))))
     (.kill writer "SIGKILL")))
 (let [dir (file "long-pack") src (fresh "long-pack-src" {"f" "x"})] ; a pack that ends with its page
   (save-dir dir src)
@@ -373,5 +373,40 @@
       (let [^js r (native "restore" d (file "key") out)] (check (str name " pack: ends with an error, not a crash") (and (not= 0 (.-status r)) (nil? (.-signal r)))))
       (let [^js r (cp/spawnSync program #js ["restore" d (file "key") (str out "-1")] #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_SEQUENCE "1"})})]
         (check (str name " pack: the older commit is all restored, and the damage is reported") (and (not= 0 (.-status r)) (or (= name "short") (right? (str out "-1")))))))))
+;; ---- 8. save-dir goes past what it cannot read
+(let [dir (file "go-on") q (fn [k] (stream (str "g" k) (if (even? k) 100 30000)))
+      src (fresh "go-on-src" (into {} (concat (map (fn [k] [(str "f" k) (q k)]) (range 90)) (map (fn [k] [(str "dir/f" k) (q k)]) (range 10)) [["dirt" "x"]])))
+      listed (fn [] (set (map #(nth (str/split % #" ") 3) (str/split-lines (text (native "list" dir (file "key")))))))
+      names (fn [] (set (concat (map #(str "f" %) (range 90)) (map #(str "dir/f" %) (range 10)) ["dirt"])))]
+  (doseq [f ["f4" "f5"]] (fs/chmodSync (path/join src f) 0))
+  (doseq [threads [0 6]]
+    (let [d (file (str "go-on-" threads)) ^js r (native-env threads "save-dir" d (file "key") src 1) out (file (str "go-on-out" threads))]
+      (check "saves the rest, and says so" (and (= 3 (.-status r)) (str/starts-with? (text r) "1 ") (str/includes? (.toString (.-stderr r)) "f4") (str/includes? (.toString (.-stderr r)) "f5")))
+      (check "verifies" (= "commit 1, 99 files\n" (text (native "verify" d (file "key")))))
+      (native "restore" d (file "key") out)
+      (check "restores the rest" (and (every? (fn [k] (let [p (path/join out (str "f" k))] (if (#{4 5} k) (not (fs/existsSync p)) (.equals (q k) (fs/readFileSync p))))) (range 90)) (whole? d)))))
+  (doseq [f ["f4" "f5"]] (fs/chmodSync (path/join src f) 420))
+  (check "saves all" (= 0 (.-status (save-dir dir src))))
+  (check "has all" (= (names) (listed)))
+  (doseq [f ["f4" "f5"]] (fs/writeFileSync (path/join src f) "new") (fs/chmodSync (path/join src f) 0))
+  (fs/chmodSync (path/join src "dir") 0)
+  (fs/unlinkSync (path/join src "f6"))
+  (let [^js r (save-dir dir src)]
+    (check "a directory that can't be read isn't taken as emptied" (and (= 3 (.-status r)) (= (disj (names) "f6") (listed))))
+    (check "a file that can't be read keeps what was saved" (and (.equals (q 4) (.-stdout (native "cat" dir (file "key") "f4"))) (.equals (q 5) (.-stdout (native "cat" dir (file "key") "f5"))))))
+  (let [^js r (save-dir dir src)] (check "when nothing can be saved: an error, no commit" (and (not= 0 (.-status r)) (= "" (text r)) (= 2 (sequence-of dir)))))
+  (fs/chmodSync (path/join src "dir") 493) (doseq [f ["f4" "f5"]] (fs/chmodSync (path/join src f) 420))
+  (check "then all is saved" (= 0 (.-status (save-dir dir src))))
+  (check "and right" (and (= "new" (text (native "cat" dir (file "key") "f4"))) (whole? dir))))
+
+(let [dir (file "lost-place") q (fn [k] (stream (str "p" k) 100000)) src (fresh "lost-place-src" (into {} (map (fn [k] [(str "f" k) (q k)]) (range 10))))]
+  (save-dir dir src)
+  (let [pack (first (packs dir)) data (fs/readFileSync pack)
+        at (loop [k 0 at 18] (if (= k 4) at (recur (inc k) (.indexOf data (js/Buffer.from "01551220" "hex") (inc at)))))]
+    (aset data (- at 3) 255) (aset data (- at 2) 255) (aset data (- at 1) 255) ; the length before a block
+    (fs/chmodSync pack 420) (fs/writeFileSync pack data)
+    (let [[^js r out] (restored dir) right (filter (fn [k] (let [p (path/join out (str "f" k))] (and (fs/existsSync p) (.equals (q k) (fs/readFileSync p))))) (range 10))]
+      (check "losing the place in a pack costs one file" (and (not= 0 (.-status r)) (= 9 (count right)) (= 9 (count (fs/readdirSync out))))))))
+
 (println (pr-str @counts))
 (when (pos? (:bad @counts)) (js/process.exit 1))
