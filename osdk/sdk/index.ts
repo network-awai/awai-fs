@@ -18,12 +18,14 @@ export {
   BenchRun,
   CiphertextPack,
   CustodyEnvelope,
+  FormatFeature,
   PerfBlocker,
   PerfBottleneck,
   PerfDecision,
   PerfMetric,
   PerfStage,
   PrivateForestRoot,
+  StorageFormat,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';

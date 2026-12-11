@@ -287,3 +287,45 @@ export const advanceStage = defineModifyObjectAction({
   displayName: "Advance Stage",
   description: "Accept a stage; perf-control refuses it without a passing measurement and a merged pull request.",
 });
+
+// How AwaiFS compares with other storage formats and file systems (AWAI-4411). Rules are in storage-formats.mts.
+
+export const storageFormat = defineObject({
+  apiName: "StorageFormat",
+  displayName: "Storage Format",
+  pluralDisplayName: "Storage Formats",
+  description: "A format that keeps files: a store kept inside another file system, or a file system of its own.",
+  primaryKeyPropertyApiName: "formatId",
+  titlePropertyApiName: "name",
+  properties: {
+    formatId: str(),
+    name: str(),
+    category: str(),
+    status: str(),
+    checkedAt: str(),
+  },
+});
+
+export const formatFeature = defineObject({
+  apiName: "FormatFeature",
+  displayName: "Format Feature",
+  pluralDisplayName: "Format Features",
+  description: "One feature of a storage format: yes, partial, no or unknown. With no source it was not checked against one.",
+  primaryKeyPropertyApiName: "featureId",
+  titlePropertyApiName: "feature",
+  properties: {
+    featureId: str(),
+    formatId: str(),
+    feature: str(),
+    state: str(),
+    detail: str(),
+    source: str(),
+  },
+});
+
+export const storageFormatFeatures = defineLink({
+  apiName: "storage-format-features",
+  one: { object: storageFormat, metadata: { apiName: "features" } },
+  toMany: { object: formatFeature, metadata: { apiName: "format" } },
+  manyForeignKeyProperty: "formatId",
+});
