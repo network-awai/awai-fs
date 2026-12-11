@@ -47,7 +47,7 @@ export const PERF_STAGES: Readonly<Record<string, { linearIssue: string; accepta
   F4: { linearIssue: "AWAI-4400", acceptance: [{ metric: "file.seal.rate", atLeast: 300 }, { metric: "file.read.rate", atLeast: 500 }] },
   F5: { linearIssue: "AWAI-4401", acceptance: [{ metric: "search.p95", atMost: 100 }, { metric: "index.rebuild", atMost: 60 }] },
   F6: { linearIssue: "AWAI-4402", acceptance: [{ metric: "git.overhead", atMost: 5 }, { metric: "build.overhead", atMost: 5 }] },
-  F7: { linearIssue: "AWAI-4403", acceptance: [] },
+  F7: { linearIssue: "AWAI-4403", acceptance: [{ metric: "oracle.differences", atMost: 0 }, { metric: "file.seal.rate", atLeast: 617 }, { metric: "file.read.rate", atLeast: 978 }] },
   F8: { linearIssue: "AWAI-4404", acceptance: [] },
 };
 

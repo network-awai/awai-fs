@@ -4,7 +4,7 @@ An encrypted, versioned file store for one owner's own storage (AWAI-4398). WNFS
 export; nothing converts between the two silently. Owner decisions of 2026-12-10: a new format, keyed hashes instead
 of RSA labels, deduplication with the owner's key on the owner's own storage only.
 
-Status: implemented in `.cljc` under `src/awai/graph/`, not used by any product. Not independently reviewed.
+Status: implemented in `.cljc` under `src/awai/graph/` and in Kotoba under `native/`, not used by any product. Not independently reviewed.
 
 ## Objects
 
@@ -30,7 +30,7 @@ A ref is the only way to read an object, and refs are stored only inside other e
 
 `content` is file bytes (512 or fewer), or `[0, refs]` for up to 8 chunks, or `[1, refs]` for lists of chunks.
 
-**Compression.** A chunk is compressed at level 3 only if that saves at least 1/16. The key is derived from the bytes
+**Compression.** A chunk is compressed (the `.cljc` writer uses level 3) only if that saves at least 1/16. The key is derived from the bytes
 that are encrypted, after compression. Deriving it from the file data would be unsafe: two Zstandard versions could
 produce different bytes under one key and nonce.
 

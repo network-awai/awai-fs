@@ -5,7 +5,7 @@
   bytes may differ, so each must read what the other wrote."
   (:require [awai.graph.drive :as drive] [awai.graph.tags :as tags] [awai.wnfs.batch-store :as batch] [awai.wnfs.private-tree :as tree]
             [clojure.string :as str]
-            ["node:child_process" :as cp] ["node:crypto" :as crypto] ["node:fs" :as fs] ["node:path" :as path]))
+            ["node:child_process" :as cp] ["node:crypto" :as crypto] ["node:fs" :as fs] ["node:path" :as path] ["node:zlib" :as zlib]))
 
 (def args (vec *command-line-args*))
 (def program (path/resolve (first args)))
@@ -191,7 +191,80 @@
     (let [d (copy) h (path/join d "head-00000001") b (fs/readFileSync h)] (aset b at (bit-xor (aget b at) 1)) (fs/writeFileSync h b)
       (check (str "refuses a changed head at " at) (refused? (native "list" d (file "key")) "authentication failed")) (fs/rmSync d #js {:recursive true})))
   (let [d (copy)] (fs/renameSync (path/join d "head-00000001") (path/join d "head-00000002")) (check "refuses a renamed head" (refused? (native "list" d (file "key")) "authentication failed")) (fs/rmSync d #js {:recursive true}))
-  (let [out (file "once")] (native "restore" good (file "key") out) (check "a restore never replaces a file" (refused? (native "restore" good (file "key") out) "cannot create a file"))))
+  (let [out (file "once")] (native "restore" good (file "key") out) (check "a restore never adds to a directory that exists" (refused? (native "restore" good (file "key") out) "cannot create the directory"))))
+
+;; ---- 4. Zstandard, against Node's
+(let [z zlib
+      inputs (concat (map (fn [n] (stream (str "z" n) n)) [1 5 100 5000 262104])
+                     (map (fn [n] (words (str "w" n) n)) [1 63 64 65 500 1023 1024 1025 9000 16383 16384 131071 131072 131073 262104])
+                     [(js/Buffer.alloc 262104) (js/Buffer.alloc 1) (fs/readFileSync "src/awai/graph/drive.cljc") (.subarray (fs/readFileSync program) 0 262104)]
+                     (for [k (range 40)] ; copies of itself at random distances, and random bytes of a few kinds
+                       (let [r (stream (str "g" k) 600000) n (+ 1 (mod (.readUInt32LE r 0) 262104)) kinds (+ 1 (mod (aget r 4) 250)) b (js/Buffer.alloc n)]
+                         (loop [i 0 at 8]
+                           (if (>= i n) b
+                             (let [copy? (and (> i 20) (not= 0 (mod (aget r at) 3))) back (+ 1 (mod (.readUInt32LE r (+ at 1)) i)) len (min (- n i) (+ 1 (mod (.readUInt16LE r (+ at 5)) 400)))]
+                               (dotimes [j len] (aset b (+ i j) (if copy? (aget b (- (+ i j) back)) (mod (aget r (+ at 7 (mod j 60))) kinds))))
+                               (recur (+ i len) (+ 8 (mod (+ at 70) 590000)))))))))]
+  (doseq [[i data] (map-indexed vector inputs)]
+    (fs/writeFileSync (file "z") data)
+    (let [^js r (native "zstd-test" (file "z") "c")]
+      (check (str "Node opens native's Zstandard " i) (try (.equals data (.zstdDecompressSync z (.-stdout r))) (catch :default _ false))))
+    (doseq [level [-5 1 3 9 19]]
+      (fs/writeFileSync (file "z") (.zstdCompressSync z data #js {:params (js/Object.fromEntries #js [#js [(.. z -constants -ZSTD_c_compressionLevel) level]])}))
+      (check (str "native opens Node's Zstandard " i " " level) (.equals data (.-stdout (native "zstd-test" (file "z") "d")))))))
+
+;; ---- 5. stopping, competing and failing. A saved commit must be whole; an answer must mean it was saved.
+(defn whole? [dir] ; every file of the newest commit reads, in both
+  (let [out (file (str "w" (swap! step inc))) ^js r (native "restore" dir (file "key") out)]
+    (fs/rmSync out #js {:recursive true :force true})
+    (and (= 0 (.-status r)) (with-cljc dir (fn [d] (let [head (drive/head d)] (doseq [f (drive/files d head)] (read-cljc d head (:path f))) true))))))
+(defn sequence-of [dir] (with-cljc dir (fn [d] (or (:sequence (drive/head d)) 0))))
+(let [dir (file "kill") src (file "kill-src")]
+  (fs/mkdirSync src)
+  (dotimes [i 400] (fs/writeFileSync (path/join src (str "f" i)) (stream (str "k" i) 6000)))
+  (native "save-dir" dir (file "key") src 1)
+  (dotimes [n 60]
+    (dotimes [i 400] (fs/writeFileSync (path/join src (str "f" i)) (stream (str "k" n "." i) (+ 600 (mod (* i n) 20000)))))
+    (let [before (sequence-of dir)
+          ^js r (cp/spawnSync program #js ["save-dir" dir (file "key") src (str (+ 2 n))] #js {:timeout (+ 1 (mod (* n 7) 60)) :killSignal "SIGKILL"})
+          after (sequence-of dir)]
+      (check (str "kill " n ": old or new") (contains? #{before (inc before)} after))
+      (check (str "kill " n ": an answer means saved") (or (= "" (text r)) (= after (inc before))))
+      (when (= 0 (mod n 6)) (check (str "kill " n ": whole") (whole? dir)))))
+  (check "after the kills, a save works" (= 0 (.-status (native "save-dir" dir (file "key") src 99))))
+  (check "after the kills: whole" (whole? dir)))
+(let [dir (file "race")]
+  (fs/writeFileSync (file "f") (stream "f" 5000))
+  (dotimes [n 15]
+    (let [before (sequence-of dir)
+          script (apply str (map (fn [k] (fs/writeFileSync (file (str "race-ops" k)) (str "Ar" n "-" k "\u0000" (file "f") "\u00000\u0000420\u0000"))
+                                         (str "'" program "' save '" dir "' '" (file "key") "' '" (file (str "race-ops" k)) "' 1 > '" (file (str "race-out" k)) "' 2>/dev/null &\n")) (range 6)))
+          _ (cp/spawnSync "sh" #js ["-c" (str script "wait")])
+          answers (filter #(not= "" %) (map #(.toString (fs/readFileSync (file (str "race-out" %)))) (range 6)))
+          after (sequence-of dir)]
+      (check (str "race " n ": as many answers as commits") (= (- after before) (count answers)))
+      (check (str "race " n ": no two answers for one number") (apply distinct? (or (seq (map #(first (str/split % #" ")) answers)) [0])))
+      (check (str "race " n ": at least one") (pos? (count answers)))))
+  (check "after the races: whole" (whole? dir)))
+(let [dir (file "full") big (file "full-src")]
+  (fs/writeFileSync big (stream "full" 20000000)) (fs/writeFileSync (file "ops") (str "Abig\u0000" big "\u00000\u0000420\u0000"))
+  (native "save-dir" dir (file "key") (file "kill-src") 1)
+  (let [before (sequence-of dir)
+        ^js r (cp/spawnSync "sh" #js ["-c" (str "trap '' XFSZ; ulimit -f 8000; '" program "' save '" dir "' '" (file "key") "' '" (file "ops") "' 2")])]
+    (check "a write that fails is not reported as saved" (and (not= 0 (.-status r)) (= "" (text r)) (= before (sequence-of dir))))
+    (check "after a failed write: whole" (whole? dir)))
+  ;; A worker that dies must end the save.
+  (let [_ (fs/writeFileSync big (js/Buffer.alloc 200000000 (words "full" 1000000))) before (sequence-of dir)
+        ^js r (cp/spawnSync "sh" #js ["-c" (str "'" program "' save '" dir "' '" (file "key") "' '" (file "ops") "' 2 & p=$!; k=; n=0; while [ -z \"$k\" ] && [ $n -lt 20 ]; do k=$(pgrep -P $p | head -1); n=$((n+1)); done; [ -n \"$k\" ] && kill -9 $k && echo killed >&2; wait $p")])
+        killed? (str/includes? (.toString (.-stderr r)) "killed") after (sequence-of dir)]
+    (check "a worker's death never leaves half" (if (= "" (text r)) (= before after) (= (inc before) after)))
+    (println (str "worker killed: " killed? ", saved: " (> after before)))
+    (check "after it: whole" (whole? dir))))
+(let [dir (file "grow") src (file "growing")]
+  (fs/writeFileSync src (stream "a" 3000000)) (fs/writeFileSync (file "ops") (str "Ax\u0000" src "\u00000\u0000420\u0000Ay\u0000" src "\u00000\u0000420\u0000"))
+  (native "save" dir (file "key") (file "ops") 1)
+  (fs/truncateSync (file "key") 32)
+  (check "two names for one file" (whole? dir)))
 
 (println (pr-str @counts))
 (when (pos? (:bad @counts)) (js/process.exit 1))

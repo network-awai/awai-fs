@@ -285,7 +285,7 @@
 ;; Reads everything a writer of awai-graph-v1 may produce. Writes plain frames: greedy matches, Huffman literals, and
 ;; the predefined sequence tables. All input has been authenticated; anything odd still ends the process.
 (def Z-HUF 12288) (def Z-NORM 28672) (def Z-NEXT 30720) (def Z-WEIGHT 32768) (def Z-LL 34816) (def Z-ML 35200)
-(def Z-PRE 35840) (def Z-AL 37376) (def Z-WTAB 37888) (def Z-ENC 40960) (def Z-HIST 45568) (def Z-CODE 47616)
+(def Z-PRE 35840) (def Z-AL 37376) (def Z-WTAB 37888) (def Z-ENC 1310720) (def Z-SCRATCH 1376256) (def Z-HIST 45568) (def Z-CODE 47616)
 (def Z-TREE 49664) (def Z-SEQ 65536) (def Z-LIT 2097152) (def Z-HASH 3145728) (def Z-OUT 4194304)
 (def V-LITN 2512) (def V-HBITS 2520) (def V-HTL 2528) (def V-ANCHOR 2536)
 (defn- zt [h :i64 o :i64] :i64 (+ (g h V-ZT) o))
@@ -505,30 +505,61 @@
     (do (st h p (bit-or (ld h p) (shl v (bit-and pos 7)))) (g! h V-ZPOS (+ pos n)))))
 (defn- zput-start [h :i64 p :i64 room :i64] :i64 (do (c3 h F-MEMSET p 0 room) (g! h V-ZBIT p) (g! h V-ZPOS 0)))
 (defn- zput-end [h :i64] :i64 (do (zput h 1 1) (shr (+ 7 (g h V-ZPOS)) 3)))
-;; An encoding table: states (64 words), then the two numbers of each symbol (64 words each).
-(defn- enc-table [h :i64 which :i64] :i64
-  (let [t (zt h (+ Z-ENC (* which 1536))) al (if (= which 1) 5 6) size (shl 1 al) c (predefined h which) table (zt h (* which 4096))]
+;; An encoding table, from the counts in Z-NORM: states (256 words), then the two numbers of each symbol (64 words each).
+;; Tables 0 to 2 are the predefined ones, 4 to 6 those made for a block, 3 that of Huffman weights.
+(defn- enc-table [h :i64 which :i64 c :i64 al :i64] :i64
+  (let [t (zt h (+ Z-ENC (* which 4096))) size (shl 1 al) table (zt h Z-SCRATCH)]
     (do (fse-build h table c al)
         (loop [s 0 total 0]
           (if (= s c) 0
-            (let [x (ld h (+ (zt h Z-NORM) (* s 8))) n (if (= x -1) 1 x) at (+ t 512 (* s 8))]
-              (do (loop [u 0 k total] ; this symbol's states, in order
-                    (if (= u size) 0
-                      (if (= s (bit-and 255 (ld h (+ table (* u 8)))))
-                        (do (st h (+ t (* k 8)) (+ size u)) (recur (+ u 1) (+ k 1)))
-                        (recur (+ u 1) k))))
+            (let [x (ld h (+ (zt h Z-NORM) (* s 8))) n (if (= x -1) 1 x) at (+ t 2048 (* s 8))]
+              (do (when (> n 0)
+                    (loop [u 0 k total] ; this symbol's states, in order
+                      (if (= u size) 0
+                        (if (= s (bit-and 255 (ld h (+ table (* u 8)))))
+                          (do (st h (+ t (* k 8)) (+ size u)) (recur (+ u 1) (+ k 1)))
+                          (recur (+ u 1) k)))))
                   (if (= n 1)
                     (do (st h at (- (shl al 16) size)) (st h (+ at 512) (- total 1)))
-                    (let [b (- al (highbit (- n 1)))] (do (st h at (- (shl b 16) (shl n b))) (st h (+ at 512) (- total n)))))
+                    (when (> n 1)
+                      (let [b (- al (highbit (- n 1)))] (do (st h at (- (shl b 16) (shl n b))) (st h (+ at 512) (- total n))))))
                   (recur (+ s 1) (+ total n)))))))))
 (defn- enc-start [h :i64 which :i64 s :i64] :i64
-  (let [t (zt h (+ Z-ENC (* which 1536))) d (ld h (+ t 512 (* s 8))) f (ld h (+ t 1024 (* s 8)))
+  (let [t (zt h (+ Z-ENC (* which 4096))) d (ld h (+ t 2048 (* s 8))) f (ld h (+ t 2560 (* s 8)))
         nb (shr (+ d 32768) 16) v (- (shl nb 16) d)]
     (ld h (+ t (* 8 (+ f (shr v nb)))))))
 (defn- enc-next [h :i64 which :i64 state :i64 s :i64] :i64
-  (let [t (zt h (+ Z-ENC (* which 1536))) nb (shr (+ state (ld h (+ t 512 (* s 8)))) 16)]
+  (let [t (zt h (+ Z-ENC (* which 4096))) nb (shr (+ state (ld h (+ t 2048 (* s 8)))) 16)]
     (do (zput h (bit-and state (mask nb)) nb)
-        (ld h (+ t (* 8 (+ (ld h (+ t 1024 (* s 8))) (shr state nb))))))))
+        (ld h (+ t (* 8 (+ (ld h (+ t 2560 (* s 8))) (shr state nb))))))))
+;; Turns the counts in Z-NORM into shares of 2^al; -1 is a share below one. False if only one symbol occurs.
+(defn- normalise? [h :i64 c :i64 total :i64 al :i64] :bool
+  (let [norm (zt h Z-NORM) size (shl 1 al)
+        distinct (loop [s 0 d 0] (if (= s c) d (recur (+ s 1) (if (> (ld h (+ norm (* s 8))) 0) (+ d 1) d))))]
+    (if (or (< distinct 2) (> distinct size)) false
+      (let [used (loop [s 0 used 0]
+                   (if (= s c) used
+                     (let [p (+ norm (* s 8)) x (ld h p) n (if (= x 0) 0 (quot (* x size) total))]
+                       (do (when (and (> x 0) (= n 0)) (st h p -1)) (when (> n 0) (st h p n))
+                           (recur (+ s 1) (+ used (if (= x 0) 0 (if (= n 0) 1 n))))))))]
+        (do (loop [rest (- size used)] ; the largest takes up the difference
+              (if (= rest 0) 0
+                (let [top (loop [s 1 best 0] (if (= s c) best (recur (+ s 1) (if (> (ld h (+ norm (* s 8))) (ld h (+ norm (* best 8)))) s best))))
+                      p (+ norm (* top 8)) x (ld h p) step (if (> rest 0) rest -1)]
+                  (do (st h p (+ x step)) (recur (- rest step))))))
+            (loop [s 0 ok true] (if (= s c) ok (recur (+ s 1) (and ok (not= (ld h (+ norm (* s 8))) size))))))))))
+(defn- write-table [h :i64 al :i64 out :i64] :i64 ; the description of the shares in Z-NORM; its length
+  (let [norm (zt h Z-NORM)]
+    (do (zput-start h out 512) (zput h (- al 5) 4)
+        (loop [s 0 left (shl 1 al)]
+          (if (<= left 0) (shr (+ 7 (g h V-ZPOS)) 3)
+            (let [x (ld h (+ norm (* s 8))) v (+ x 1) b (+ 1 (highbit (+ left 1))) low (mask (- b 1)) t (- (mask b) (+ left 1))]
+              (do (cond (< v t) (zput h v (- b 1)) (<= v low) (zput h v b) :else (zput h (+ v t) b))
+                  (if (= x 0)
+                    (let [run (loop [n 0] (if (= 0 (ld h (+ norm (* 8 (+ s 1 n))))) (recur (+ n 1)) n))]
+                      (do (loop [n run] (if (>= n 3) (do (zput h 3 2) (recur (- n 3))) (zput h n 2)))
+                          (recur (+ s 1 run) left)))
+                    (recur (+ s 1) (- left (if (= x -1) 1 x)))))))))))
 (defn- ladder-code [h :i64 p :i64 from :i64 top :i64 v :i64] :i64 ; the highest code whose base is at most v
   (loop [c top] (if (or (= c from) (<= (bit-and 4294967295 (ld h (+ p (* c 8)))) v)) c (recur (- c 1)))))
 (defn- ll-code [h :i64 v :i64] :i64 (if (< v 16) v (ladder-code h (zt h Z-LL) 16 35 v)))
@@ -539,17 +570,35 @@
           (and (< n most) (= (lb h (+ a n)) (lb h (+ b n)))) (recur (+ n 1))
           :else n)))
 ;; Finds matches for src[from, to): 24 bytes each at Z-SEQ (literals, length, offset). The rest starts at V-ANCHOR.
+;; Two tables of where things were last seen: by 8 bytes, and by 5. The last offset is tried first.
+(defn- hash8 [w :i64 b :i64] :i64 (shr (* w -7046029288634856825) (- 64 b)))
+(defn- hash5 [w :i64 b :i64] :i64 (shr (* (shl w 24) 889523592379) (- 64 b)))
+(defn- seen! [h :i64 src :i64 i :i64 b :i64] :i64
+  (let [w (ld h (+ src i)) t (zt h Z-HASH)]
+    (do (st h (+ t (* 8 (hash8 w b))) (+ i 1)) (st h (+ t 524288 (* 8 (hash5 w b))) (+ i 1)))))
 (defn- find-matches [h :i64 src :i64 from :i64 to :i64] :i64
-  (let [ht (zt h Z-HASH) b (g h V-HBITS) m (mask b) seqs (zt h Z-SEQ) limit (- to 12)]
-    (loop [i from anchor from k 0]
+  (let [t8 (zt h Z-HASH) t5 (+ t8 524288) b (g h V-HBITS) seqs (zt h Z-SEQ) limit (- to 12)]
+    (loop [i from anchor from k 0 last (g h V-R0)]
       (if (>= i limit) (do (g! h V-ANCHOR anchor) k)
-        (let [w (l32 h (+ src i)) slot (+ ht (* 8 (bit-and (shr (* w 2654435761) (- 32 b)) m))) cand (- (ld h slot) 1)]
-          (do (st h slot (+ i 1))
-              (if (and (>= cand 0) (= w (l32 h (+ src cand))))
-                (let [n (match-length h (+ src cand) (+ src i) (- to i)) q (+ seqs (* k 24))]
-                  (do (st h q (- i anchor)) (st h (+ q 8) n) (st h (+ q 16) (- i cand))
-                      (recur (+ i n) (+ i n) (+ k 1))))
-                (recur (+ i 1 (shr (- i anchor) 7)) anchor k))))))))
+        (let [w (ld h (+ src i)) p8 (+ t8 (* 8 (hash8 w b))) p5 (+ t5 (* 8 (hash5 w b))) c8 (- (ld h p8) 1) c5 (- (ld h p5) 1)
+              again (- (+ i 1) last)
+              _ (do (st h p8 (+ i 1)) (st h p5 (+ i 1)))
+              ;; Where a match starts here, or just after: start * 2^32 + where it was seen; -1 for none.
+              found (cond (and (>= again 0) (= (l32 h (+ src i 1)) (l32 h (+ src again)))) (bit-or (shl (+ i 1) 32) again)
+                          (and (>= c8 0) (= w (ld h (+ src c8)))) (bit-or (shl i 32) c8)
+                          (and (>= c5 0) (= (bit-and w 1099511627775) (bit-and (ld h (+ src c5)) 1099511627775)))
+                          (let [w1 (ld h (+ src i 1)) q (+ t8 (* 8 (hash8 w1 b))) c1 (- (ld h q) 1)]
+                            (do (st h q (+ i 2))
+                                (if (and (>= c1 0) (= w1 (ld h (+ src c1)))) (bit-or (shl (+ i 1) 32) c1) (bit-or (shl i 32) c5))))
+                          :else -1)]
+          (if (< found 0) (recur (+ i 1 (shr (- i anchor) 8)) anchor k last)
+            (let [s0 (shr found 32) c0 (bit-and found 4294967295)
+                  back (loop [x 0] (if (and (and (> (- s0 x) anchor) (> (- c0 x) 0)) (= (lb h (+ src s0 (- 0 x 1))) (lb h (+ src c0 (- 0 x 1))))) (recur (+ x 1)) x))
+                  start (- s0 back) cand (- c0 back)
+                  n (match-length h (+ src cand) (+ src start) (- to start)) end (+ start n) q (+ seqs (* k 24))]
+              (do (st h q (- start anchor)) (st h (+ q 8) n) (st h (+ q 16) (- start cand))
+                  (when (< end limit) (do (seen! h src (+ i 2) b) (seen! h src (- end 2) b)))
+                  (recur end end (+ k 1) (- start cand))))))))))
 (defn- le [h :i64 p :i64 v :i64 n :i64] :i64 (loop [i 0] (if (= i n) n (do (sb h (+ p i) (shr v (* 8 i))) (recur (+ i 1))))))
 (defn- raw-literals [h :i64 lit :i64 m :i64 out :i64] :i64
   (let [head (cond (< m 32) (le h out (shl m 3) 1) (< m 4096) (le h out (bit-or 4 (shl m 4)) 2) :else (le h out (bit-or 12 (shl m 4)) 3))]
@@ -587,6 +636,27 @@
         (if (< i 0) 0
           (let [c (ld h (+ (zt h Z-CODE) (* 8 (lb h (+ lit i)))))] (do (zput h (bit-and c 65535) (shr c 32)) (recur (- i 1))))))
       (zput-end h)))
+;; The weights at Z-WEIGHT of symbols 0 to top - 1, packed if that is shorter. The bytes used; 0 if they cannot be written.
+(defn- write-weights [h :i64 top :i64 out :i64] :i64
+  (let [w (zt h Z-WEIGHT) norm (zt h Z-NORM) plain (if (> top 128) 1000 (+ 1 (shr (+ top 1) 1)))
+        _ (do (c3 h F-MEMSET norm 0 2048)
+              (loop [i 0] (if (= i top) 0 (let [p (+ norm (* 8 (ld h (+ w (* 8 i)))))] (do (st h p (+ 1 (ld h p))) (recur (+ i 1)))))))
+        al (if (< top 40) 5 6)
+        packed (if (or (< top 8) (not (normalise? h 12 top al))) 1000
+                 (let [head (write-table h al (+ out 1)) _ (enc-table h 3 12 al)]
+                   (do (zput-start h (+ out 1 head) 512)
+                       (loop [i (- top 1) s1 0 s2 0] ; even symbols belong to the first state
+                         (if (< i 0) (do (zput h (bit-and s2 (mask al)) al) (zput h (bit-and s1 (mask al)) al))
+                           (let [x (ld h (+ w (* 8 i))) s (if (= 0 (bit-and i 1)) s1 s2)
+                                 new (if (= s 0) (enc-start h 3 x) (enc-next h 3 s x))]
+                             (if (= 0 (bit-and i 1)) (recur (- i 1) new s2) (recur (- i 1) s1 new)))))
+                       (+ head (zput-end h)))))]
+    (cond (and (< packed 128) (< (+ packed 1) plain)) (do (sb h out packed) (+ packed 1))
+          (= plain 1000) 0
+          :else (do (sb h out (+ 127 top))
+                    (loop [i 0] (if (>= i top) plain
+                                  (let [a (ld h (+ w (* 8 i))) b (if (< (+ i 1) top) (ld h (+ w (* 8 (+ i 1)))) 0)]
+                                    (do (sb h (+ out 1 (shr i 1)) (bit-or (shl a 4) b)) (recur (+ i 2))))))))))
 ;; The literals section: Huffman where that is smaller.
 (defn- write-literals [h :i64 lit :i64 m :i64 out :i64] :i64
   (let [hist (zt h Z-HIST)
@@ -595,7 +665,7 @@
             (loop [i 0] (if (= i m) 0 (let [p (+ hist (* 8 (lb h (+ lit i))))] (do (st h p (+ 1 (ld h p))) (recur (+ i 1)))))))
         top (loop [s 255] (if (or (= s 0) (> (ld h (+ hist (* 8 s))) 0)) s (recur (- s 1))))
         distinct (loop [s 0 n 0] (if (= s 256) n (recur (+ s 1) (if (> (ld h (+ hist (* 8 s))) 0) (+ n 1) n))))]
-    (if (or (or (< m 64) (> top 128)) (< distinct 2)) (raw-literals h lit m out)
+    (if (or (< m 64) (< distinct 2)) (raw-literals h lit m out)
       (let [tl (loop [again 0] (let [n (huf-lengths h)]
                           (if (<= n 11) n
                             (do (loop [s 0] (if (= s 256) 0
@@ -611,11 +681,8 @@
                               (do (st h (+ (zt h Z-CODE) (* 8 s)) (bit-or (shr at (- tl len)) (shl len 32)))
                                   (recur x (+ s 1) (+ at (shl 1 (- x 1))))))))
             head (cond (< m 1024) 3 (< m 16384) 4 :else 5)
-            tree (+ 1 (shr (+ top 1) 1)) p (+ out head)
-            _ (sb h p (+ 127 top))
-            _ (loop [i 0] (if (>= i top) 0
-                            (let [a (ld h (+ w (* 8 i))) b (if (< (+ i 1) top) (ld h (+ w (* 8 (+ i 1)))) 0)]
-                              (do (sb h (+ p 1 (shr i 1)) (bit-or (shl a 4) b)) (recur (+ i 2))))))
+            p (+ out head)
+            tree (write-weights h top p)
             s0 (+ p tree) each (quot (+ m 3) 4)
             packed (if (< m 1024) (huf-write h lit m s0)
                      (let [a (huf-write h lit each (+ s0 6)) b (huf-write h (+ lit each) each (+ s0 6 a))
@@ -623,30 +690,44 @@
                            d (huf-write h (+ lit (* 3 each)) (- m (* 3 each)) (+ s0 6 a b c))]
                        (do (le h s0 a 2) (le h (+ s0 2) b 2) (le h (+ s0 4) c 2) (+ 6 a b c d))))
             total (+ tree packed)]
-        (if (>= (+ head total) m) (raw-literals h lit m out)
+        (if (or (= tree 0) (>= (+ head total) m)) (raw-literals h lit m out)
           (do (cond (= head 3) (le h out (bit-or 2 (bit-or (shl m 4) (shl total 14))) 3)
                     (= head 4) (le h out (bit-or 10 (bit-or (shl m 4) (shl total 18))) 4)
                     :else (le h out (bit-or 14 (bit-or (shl m 4) (shl total 22))) 5))
               (+ head total)))))))
+(defn- seq-code [h :i64 q :i64 which :i64] :i64
+  (cond (= which 0) (ll-code h (ld h q)) (= which 1) (highbit (ld h (+ q 16))) :else (ml-code h (ld h (+ q 8)))))
+;; Chooses the table for one of the three codes, writing its description if it is a new one: accuracy | new? << 8 | bytes << 16.
+(defn- choose-table [h :i64 which :i64 k :i64 out :i64] :i64
+  (let [pre (if (= which 1) 5 6) al (if (> k 2000) 8 (if (> k 500) 7 6)) norm (zt h Z-NORM) seqs (zt h Z-SEQ)
+        _ (do (c3 h F-MEMSET norm 0 2048)
+              (when (>= k 64)
+                (loop [i 0] (if (= i k) 0 (let [p (+ norm (* 8 (seq-code h (+ seqs (* i 24)) which)))] (do (st h p (+ 1 (ld h p))) (recur (+ i 1))))))))]
+    (if (or (< k 64) (not (normalise? h 64 k al))) pre
+      (let [n (write-table h al out)] (do (enc-table h (+ 4 which) 64 al) (bit-or al (bit-or 256 (shl n 16))))))))
 (defn- write-sequences [h :i64 k :i64 out :i64] :i64
   (if (= k 0) (le h out 0 1)
     (let [head (cond (< k 128) (le h out k 1) (< k 32512) (do (sb h out (+ 128 (shr k 8))) (sb h (+ out 1) k) 2)
                      :else (do (sb h out 255) (le h (+ out 1) (- k 32512) 2) 3))
-          seqs (zt h Z-SEQ)]
-      (do (sb h (+ out head) 0) (zput-start h (+ out head 1) (+ 64 (* k 16)))
+          seqs (zt h Z-SEQ) p (+ out head 1)
+          cl (choose-table h 0 k p) p1 (+ p (shr cl 16)) co (choose-table h 1 k p1) p2 (+ p1 (shr co 16)) cm (choose-table h 2 k p2) p3 (+ p2 (shr cm 16))
+          new (new-table cl) tl (if (= new 0) 0 4) to (if (= 0 (new-table co)) 1 5) tm (if (= 0 (new-table cm)) 2 6)
+          al (bit-and cl 255) ao (bit-and co 255) am (bit-and cm 255)]
+      (do (sb h (+ out head) (+ (if (= tl 4) 128 0) (if (= to 5) 32 0) (if (= tm 6) 8 0))) (zput-start h p3 (+ 64 (* k 16)))
           (loop [i (- k 1) sl 0 so 0 sm 0]
-            (if (< i 0) (do (zput h (bit-and sm 63) 6) (zput h (bit-and so 31) 5) (zput h (bit-and sl 63) 6))
+            (if (< i 0) (do (zput h (bit-and sm (mask am)) am) (zput h (bit-and so (mask ao)) ao) (zput h (bit-and sl (mask al)) al))
               (let [q (+ seqs (* i 24)) ll (ld h q) ml (ld h (+ q 8)) ov (ld h (+ q 16))
-                    cl (ll-code h ll) cm (ml-code h ml) co (highbit ov) last? (= i (- k 1))
-                    so (if last? (enc-start h 1 co) (enc-next h 1 so co))
-                    sm (if last? (enc-start h 2 cm) (enc-next h 2 sm cm))
-                    sl (if last? (enc-start h 0 cl) (enc-next h 0 sl cl))
-                    xl (ld h (zt h (+ Z-LL (* 8 cl)))) xm (ld h (zt h (+ Z-ML (* 8 cm))))]
+                    dl (ll-code h ll) dm (ml-code h ml) dc (highbit ov) last? (= i (- k 1))
+                    no (if last? (enc-start h to dc) (enc-next h to so dc))
+                    nm (if last? (enc-start h tm dm) (enc-next h tm sm dm))
+                    nl (if last? (enc-start h tl dl) (enc-next h tl sl dl))
+                    xl (ld h (zt h (+ Z-LL (* 8 dl)))) xm (ld h (zt h (+ Z-ML (* 8 dm))))]
                 (do (zput h (- ll (bit-and xl 4294967295)) (shr xl 32))
                     (zput h (- ml (bit-and xm 4294967295)) (shr xm 32))
-                    (zput h (- ov (shl 1 co)) co)
-                    (recur (- i 1) sl so sm)))))
-          (+ head 1 (zput-end h))))))
+                    (zput h (- ov (shl 1 dc)) dc)
+                    (recur (- i 1) nl no nm)))))
+          (+ (- p3 out) (zput-end h))))))
+(defn- new-table [choice :i64] :i64 (bit-and 1 (shr choice 8)))
 (defn- random-like? [h :i64 p :i64 n :i64] :bool ; from 2,048 bytes of it
   (let [hist (zt h Z-HIST) step (quot n 2048)]
     (if (= step 0) false
@@ -661,15 +742,17 @@
                 (if (= i k) (do (copy h (+ lit m) (+ src at) rest) (+ m rest))
                   (let [q (+ seqs (* i 24)) ll (ld h q) ml (ld h (+ q 8)) off (ld h (+ q 16))]
                     (do (copy h (+ lit m) (+ src at) ll)
-                        (if (and (> ll 0) (= off (g h V-R0))) (st h (+ q 16) 1)
-                          (do (st h (+ q 16) (+ off 3)) (offset-of h (+ off 3) ll)))
+                        (let [a (g h V-R0) b (g h V-R1) c (g h V-R2)
+                              v (if (> ll 0) (cond (= off a) 1 (= off b) 2 (= off c) 3 :else (+ off 3))
+                                  (cond (= off b) 1 (= off c) 2 (= off (- a 1)) 3 :else (+ off 3)))]
+                          (do (st h (+ q 16) v) (offset-of h v ll)))
                         (recur (+ i 1) (+ at ll ml) (+ m ll))))))
             a (write-literals h lit m out)
             n (if (>= a (- to from)) a (+ a (write-sequences h k (+ out a))))]
         (if (< n (- to from)) n (do (g! h V-R0 r0) (g! h V-R1 r1) (g! h V-R2 r2) 0))))))
 (defn- zstd [h :i64 src :i64 n :i64 out :i64] :i64
   (let [b (cond (< n 8192) 11 (< n 65536) 14 :else 16)]
-    (do (g! h V-HBITS b) (c3 h F-MEMSET (zt h Z-HASH) 0 (shl 8 b)) (zstart h)
+    (do (g! h V-HBITS b) (c3 h F-MEMSET (zt h Z-HASH) 0 (shl 8 b)) (c3 h F-MEMSET (zt h (+ Z-HASH 524288)) 0 (shl 8 b)) (zstart h)
         (le h out 4247762216 4) (sb h (+ out 4) 160) (le h (+ out 5) n 4)
         (loop [from 0 p 9]
           (let [to (least n (+ from 131072)) size (- to from) last (if (= to n) 1 0)
@@ -687,7 +770,7 @@
       (words h (zt h Z-PRE) [4 3 2 2 2 2 2 2 2 2 2 2 2 1 1 1 2 2 2 2 2 2 2 2 2 3 2 1 1 1 1 1 -1 -1 -1 -1])
       (words h (zt h (+ Z-PRE 512)) [1 1 1 1 1 1 2 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 -1 -1 -1 -1 -1])
       (words h (zt h (+ Z-PRE 1024)) [1 4 3 2 2 2 2 2 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 -1 -1 -1 -1 -1 -1 -1])
-      (enc-table h 0) (enc-table h 1) (enc-table h 2)))
+      (enc-table h 0 (predefined h 0) 6) (enc-table h 1 (predefined h 1) 5) (enc-table h 2 (predefined h 2) 6)))
 
 ;; ---- DAG-CBOR -------------------------------------------------------------------------------------------------
 ;; Encoding goes to V-ENCBUF at V-SIGN; decoding reads from V-CPOS to V-CEND, strictly.
@@ -1205,7 +1288,7 @@
         (if (not= inline 0) (deliver h inline (entry-field h entry 0) entry 1) (run-units h threads)))))
 (defn- restore [h :i64 root :i64 threads :i64] :i64
   (let [entries (entries-of h root) units (unit-list h)]
-    (do (g! h V-MODE 3) (c2 h F-MKDIR (g h V-OUTDIR) 448)
+    (do (g! h V-MODE 3) (need h (= 0 (s32 (c2 h F-MKDIR (g h V-OUTDIR) 448))) "cannot create the directory")
         (loop [i 0] (if (= i (vlen h entries)) 0
                       (let [e (vat h entries i) inline (entry-units h e units)]
                         (do (when (not= inline 0) (deliver h inline (entry-field h e 0) e 1)) (recur (+ i 1))))))
