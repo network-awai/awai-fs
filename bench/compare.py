@@ -61,6 +61,13 @@ class Resident(Awai):
     def update(self, src, changed): assert self.ask(op='save-file', path=changed) == 1
     def end(self):
         if self.process: self.process.kill(); self.process.wait(); shutil.rmtree(self.private)
+class Native(Tool):
+    """The program built by native/build.sh (AWAI-4403), from a fresh start each time. $AWAI_NATIVE names it."""
+    def n(self, *a): return run([os.environ['AWAI_NATIVE'], a[0], self.store, work + '/native-key', *a[1:]], AWAI_THREADS='8')
+    def init(self):
+        with open(work + '/native-key', 'wb') as f: f.write(os.urandom(32))
+    def save(self, src): self.n('save-dir', src, '0')
+    def restore(self, to): self.n('restore', to)
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -90,7 +97,7 @@ class Cryptomator(Tool):
     def update(self, src, changed):
         one = os.path.join(work, 'one'); shutil.rmtree(one, ignore_errors=True); os.makedirs(os.path.dirname(os.path.join(one, changed)))
         shutil.copy2(os.path.join(src, changed), os.path.join(one, changed)); return self.c('save', one)
-make_tool = {'awai': Awai, 'awai-resident': Resident, 'restic': Restic, 'kopia': Kopia, 'kubo': Kubo, 'rs-wnfs': Wnfs, 'cryptomator': Cryptomator}
+make_tool = {'awai': Awai, 'awai-resident': Resident, 'awai-native': Native, 'restic': Restic, 'kopia': Kopia, 'kubo': Kubo, 'rs-wnfs': Wnfs, 'cryptomator': Cryptomator}
 
 os.makedirs(work, exist_ok=True)
 data = {'one 256 MiB file': make('big', 1, 268435456), '10,000 files of 4 KiB': make('small', 10000, 4096)}
