@@ -223,6 +223,67 @@
                  total @total]
              (when-not (= total size) (m/reject :file-size))))))
 
+     (defn- entry-version
+       "Changes when anything a reader can see of the file does. A hash, because the entry itself holds keys."
+       [entry]
+       (.toString (.digest (.update (crypto/createHash "sha256") (o/encode entry))) "hex"))
+     (defn- file-item [entry] (assoc (entry-map entry) :version (entry-version entry)))
+     (defn after
+       "Where `children` goes on after an item. \"0\" is the character after \"/\", so it is past a directory's contents."
+       [{:keys [path dir?]}]
+       (str (subs path (inc (.lastIndexOf path "/"))) (if dir? "0" "\u0000")))
+     (defn- below [ctx root dir]
+       (let [under (if (= dir "") "" (str dir "/"))]
+         (fn [from] (first (filter #(str/starts-with? (aget % 0) under) (take 1 (t/entries ctx root (str under from))))))))
+     (defn children
+       "Lazy contents of a directory (\"\" is the top): files as {:path :size :mtime :mode :version}, directories as
+  {:path :dir? true}. Whatever is inside a directory is skipped, not read. The order is that of the stored paths, where a
+  directory's name counts as ending in \"/\". `from` is `after` of an item, to go on past it."
+       ([drive head dir] (children drive head dir ""))
+       ([{:keys [ctx]} head dir from]
+        (when-not (= dir "") (t/admit-path dir))
+        (let [next-entry (below ctx (:root head) dir) start (if (= dir "") 0 (inc (.-length dir)))]
+          ((fn items [from]
+             (lazy-seq
+              (when-let [entry (when (:root head) (next-entry from))]
+                (let [path (aget entry 0) slash (.indexOf path "/" start)
+                      item (if (neg? slash) (file-item entry) {:path (subs path 0 slash) :dir? true})]
+                  (cons item (items (after item)))))))
+           from))))
+     (defn item
+       "One file or directory, as in `children`; nil if there is none."
+       [{:keys [ctx]} head path]
+       (when (:root head)
+         (t/admit-path path)
+         (if-let [entry (t/lookup ctx (:root head) path)]
+           (file-item entry)
+           (when ((below ctx (:root head) path) "") {:path path :dir? true}))))
+     (defn changes
+       "What differs at `head` from the older commit `sequence`: {:updated [item ...] :removed [{:path :dir?} ...]}, or nil
+  if that commit cannot be reached within `limit` commits. Items are those of `children`."
+       [{:keys [ctx] :as drive} head sequence limit]
+       (let [base (first (drop-while #(> (:sequence %) sequence) (take limit (take-while some? (iterate #(parent drive %) head)))))]
+         (when (or (= 0 sequence) (= sequence (:sequence base)))
+           (let [base (when (pos? sequence) base)
+                 nodes (fn [commit] (let [seen (volatile! #{})]
+                                      (t/walk-nodes ctx (:root commit) #(do (vswap! seen conj (.toString (js/Buffer.from %) "latin1")) true) identity)
+                                      @seen))
+                 only (fn [commit other] ; entries below the nodes that `other` does not share
+                        (let [shared (nodes other) found (volatile! {})]
+                          (t/walk-nodes ctx (:root commit) #(not (contains? shared (.toString (js/Buffer.from %) "latin1")))
+                                        #(vswap! found assoc (aget % 0) %))
+                          @found))
+                 old (only base head) new (only head base)
+                 updated (filter (fn [[path entry]] (not (some-> (get old path) entry-version (= (entry-version entry))))) new)
+                 removed (remove #(contains? new %) (keys old))
+                 dirs (fn [paths] (into (sorted-set) (mapcat ancestors-of) paths))
+                 dir? (fn [commit path] (some-> (item drive commit path) :dir?))]
+             {:updated (into (mapv (fn [path] {:path path :dir? true}) (dirs (map first updated)))
+                             (map (comp file-item second)) (sort-by first updated))
+              :removed (into (mapv (fn [path] {:path path}) (sort removed))
+                             (comp (remove #(dir? head %)) (map (fn [path] {:path path :dir? true})))
+                             (reverse (dirs removed)))}))))
+
      (defn copy-live!
        "Copies the newest `keep` commits, and every object they use, to `target` (a drive with no heads, same secret).
   That leaves out unreferenced objects and merges small packs. The source is not changed. Older commits are not
