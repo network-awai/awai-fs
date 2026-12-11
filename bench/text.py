@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""AWAI-4411: compressible data, 64 MiB of it, with the native program and Kopia.
+"""AWAI-4411: compressible data, 64 MiB of it, with the native program and other stores.
 
-  bench/text.py AWAIFS KOPIA WORK RUNS OUT.jsonl
+  bench/text.py AWAIFS TOOLS WORK RUNS OUT.jsonl
 
 Two made-up kinds: words (random words, hard to compress) and log (lines like a server's log, easy). Each step is one
 process, timed from start to exit; every restore is compared byte for byte. Kopia has no compression unless told, so it
-is measured with each of its fast kinds, and without. The order of the tools turns round with every run."""
+is measured with each of its fast kinds, and without. The order of the tools turns round with every run.
+TOOLS holds kopia, restic and wnfsbench; `ipfs` and `clojure` come from PATH. Cryptomator's JVM start is left out, and the
+Cryptomator and rs-wnfs programs never ask for a flush to disk. Kubo does not encrypt."""
 import filecmp, json, os, random, shutil, statistics, subprocess, sys, time
-awaifs, kopia, work, runs, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-env = dict(os.environ, KOPIA_PASSWORD='bench', KOPIA_CHECK_FOR_UPDATES='false', KOPIA_CACHE_DIRECTORY=work + '/cache')
+awaifs, bins, work, runs, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+kopia, here = bins + '/kopia', os.path.dirname(os.path.abspath(__file__))
+env = dict(os.environ, RESTIC_PASSWORD='bench', IPFS_PATH=work + '/store', KOPIA_PASSWORD='bench', KOPIA_CHECK_FOR_UPDATES='false', KOPIA_CACHE_DIRECTORY=work + '/cache')
 store, to = work + '/store', work + '/restored'
 def run(*a): return subprocess.run(a, env=env, check=True, capture_output=True, text=True).stdout
 def k(*a): return run(kopia, '--config-file', work + '/kopia.config', '--log-dir', work + '/kopia-log', '--no-use-keychain', *a)
 def timed(f):
     start = time.monotonic(); x = f(); return x, round((time.monotonic() - start) * 1000)
+def restic(*a): return run(bins + '/restic', '-r', store, '--cache-dir', work + '/cache', *a)
+def wnfs(op, d): return run(bins + '/wnfsbench', op, work + '/wnfs.json', store, d)
+def crypto(op, d): # its own clock
+    text = run('clojure', '-Sdeps', '{:paths [] :deps {org.cryptomator/cryptofs {:mvn/version "2.9.0"} org.slf4j/slf4j-nop {:mvn/version "2.0.16"}}}', '-M', here + '/Cryptofs.clj', op, store, d)
+    return round(float(text.split('ms')[-1]))
 def size(d): return sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(d) for f in fs)
 def clear():
     for d in (store, to, work + '/cache', work + '/kopia-log'): shutil.rmtree(d, ignore_errors=True)
@@ -30,7 +38,7 @@ for kind, text in kinds.items():
         t = text().encode()
         with open(work + '/data/%s/%d' % (kind, i), 'wb') as f: f.write((t * 2)[:4 << 20])
 with open(work + '/key', 'wb') as f: f.write(os.urandom(32))
-tools = ['awaifs'] + ['kopia ' + c for c in ('none', 'zstd-fastest', 'zstd', 's2-default')]
+tools = ['awaifs'] + ['kopia ' + c for c in ('none', 'zstd-fastest', 'zstd', 's2-default')] + ['restic', 'cryptomator', 'rs-wnfs', 'kubo']
 got = {}
 for n in range(runs):
     for kind in kinds:
@@ -40,6 +48,17 @@ for n in range(runs):
             if tool == 'awaifs':
                 _, saved = timed(lambda: run(awaifs, 'save-dir', store, work + '/key', src, '1'))
                 _, restored = timed(lambda: run(awaifs, 'restore', store, work + '/key', to))
+            elif tool == 'restic':
+                restic('init')
+                _, saved = timed(lambda: restic('backup', src, '--quiet'))
+                _, restored = timed(lambda: restic('restore', 'latest:' + src, '--target', to, '--quiet'))
+            elif tool == 'cryptomator': saved, restored = crypto('save', src), crypto('restore', to)
+            elif tool == 'rs-wnfs':
+                _, saved = timed(lambda: wnfs('save', src)); _, restored = timed(lambda: wnfs('restore', to))
+            elif tool == 'kubo':
+                run('ipfs', 'init', '--empty-repo')
+                id, saved = timed(lambda: run('ipfs', 'add', '-r', '-Q', '--offline', src).split()[-1])
+                _, restored = timed(lambda: run('ipfs', 'get', '--offline', '-o', to, id))
             else:
                 os.makedirs(store); k('repository', 'create', 'filesystem', '--path', store)
                 if tool != 'kopia none': k('policy', 'set', '--global', '--compression=' + tool.split()[1])
