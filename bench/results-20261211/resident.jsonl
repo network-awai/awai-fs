@@ -1,0 +1,414 @@
+{"tool": "folder", "what": "start", "ms": 387.482, "right": true}
+{"tool": "folder", "what": "start", "ms": 357.746, "right": true}
+{"tool": "folder", "what": "start", "ms": 330.659, "right": true}
+{"tool": "folder", "what": "start", "ms": 340.456, "right": true}
+{"tool": "folder", "what": "start", "ms": 325.809, "right": true}
+{"tool": "folder", "what": "start", "ms": 318.774, "right": true}
+{"tool": "folder", "what": "start", "ms": 320.205, "right": true}
+{"tool": "folder", "what": "start", "ms": 316.941, "right": true}
+{"tool": "folder", "what": "start", "ms": 322.123, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 133.989, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 424.106, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 9.545, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 11.446, "right": true}
+{"tool": "find", "what": "find 10", "ms": 26.828, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 146.044, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 133.425, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 33.302, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 135.48, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 16.247, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 144.434, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 11.599, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 24.061, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 611.929, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 678.597, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 15.741, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 9.921, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 18.144, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 16.228, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 44.377, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 11.853, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 134.246, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 8.859, "right": true}
+{"tool": "folder", "what": "list", "ms": 41.838, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 11.93, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 690.021, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 149.691, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 281.021, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 141.443, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 174.361, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 132.986, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 15.922, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 16.501, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 44.78, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 17.885, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 10.595, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 9.149, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 144.967, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 25.03, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 16.071, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 10.756, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 8.558, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 135.498, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 35.205, "right": true}
+{"tool": "folder", "what": "list", "ms": 44.285, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 11.961, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 250.836, "right": true}
+{"tool": "find", "what": "find 10", "ms": 30.019, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 667.313, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 407.494, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 146.566, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 11.744, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 662.178, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 130.11, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 11.664, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 665.769, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 244.428, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 16.161, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 136.478, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 11.59, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 144.865, "right": true}
+{"tool": "folder", "what": "list", "ms": 42.77, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 10.84, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 395.765, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 610.521, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 12.256, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 9.748, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 11.586, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 153.575, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 8.756, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 131.203, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 16.441, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 43.728, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 145.217, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 688.088, "right": true}
+{"tool": "find", "what": "find 10", "ms": 27.202, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 141.511, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 26.707, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 16.177, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 130.948, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 21.86, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 34.552, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 732.533, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 12.611, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 144.925, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 134.106, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 408.697, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 11.653, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 9.462, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 17.585, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 8.818, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 145.532, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 678.757, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 48.355, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 605.113, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 20.092, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 19.096, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 12.973, "right": true}
+{"tool": "find", "what": "find 10", "ms": 27.719, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 134.136, "right": true}
+{"tool": "folder", "what": "list", "ms": 44.166, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 12.837, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 26.126, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 684.302, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 147.115, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 12.475, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 15.358, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 154.288, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 11.336, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 237.781, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 123.319, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 32.563, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 130.136, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 144.89, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 721.077, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 15.793, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 17.118, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 11.033, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 8.833, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 8.939, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 237.719, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 674.806, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 144.748, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 596.458, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 11.917, "right": true}
+{"tool": "find", "what": "find 10", "ms": 25.633, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 146.722, "right": true}
+{"tool": "folder", "what": "list", "ms": 42.891, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 32.631, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 17.173, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 15.822, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 245.692, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 142.144, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 11.105, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 130.629, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 46.247, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 410.907, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 12.818, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 26.601, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 12.047, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 49.887, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 131.796, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 25.316, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 11.797, "right": true}
+{"tool": "folder", "what": "list", "ms": 43.112, "right": true}
+{"tool": "find", "what": "find 10", "ms": 27.078, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 11.805, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 142.696, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 16.952, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 125.342, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 253.257, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 142.751, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 9.432, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 12.106, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 835.954, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 12.921, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 636.088, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 150.342, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 430.439, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 11.255, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 18.39, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 139.228, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 33.727, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 687.87, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 11.445, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 139.77, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 16.523, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 16.987, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 16.169, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 31.023, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 130.163, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 134.434, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 12.375, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 9.416, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 129.615, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 242.097, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 26.48, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 18.354, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 48.074, "right": true}
+{"tool": "find", "what": "find 10", "ms": 27.541, "right": true}
+{"tool": "folder", "what": "list", "ms": 44.615, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 685.184, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 13.124, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 129.09, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 119.94, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 12.569, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 12.747, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 11.154, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 17.662, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 136.614, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 412.922, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 599.721, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 9.069, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 675.905, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 139.847, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 15.692, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 20.19, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 10.591, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 13.666, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 46.943, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 11.655, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 27.568, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 9.355, "right": true}
+{"tool": "find", "what": "find 10", "ms": 24.715, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 129.929, "right": true}
+{"tool": "folder", "what": "list", "ms": 43.711, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 130.505, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 136.018, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 32.914, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 142.418, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 120.797, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 16.95, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 155.447, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 415.419, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 605.091, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 234.39, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 680.403, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 17.226, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 127.265, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 11.98, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 14.694, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 12.621, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 10.467, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 669.062, "right": true}
+{"tool": "grep -r", "what": "grep 10", "ms": 660.299, "right": true}
+{"tool": "git ls-files", "what": "find 10", "ms": 17.512, "right": true}
+{"tool": "folder", "what": "grep 10", "ms": 11.798, "right": true}
+{"tool": "ripgrep", "what": "grep none", "ms": 130.249, "right": true}
+{"tool": "ripgrep", "what": "grep 10", "ms": 118.985, "right": true}
+{"tool": "git grep", "what": "grep 1363", "ms": 140.353, "right": true}
+{"tool": "folder", "what": "list", "ms": 43.347, "right": true}
+{"tool": "folder", "what": "1 tag", "ms": 11.196, "right": true}
+{"tool": "find", "what": "find 10", "ms": 26.269, "right": true}
+{"tool": "folder", "what": "links in, all", "ms": 47.95, "right": true}
+{"tool": "folder", "what": "grep none", "ms": 13.079, "right": true}
+{"tool": "folder", "what": "find 10", "ms": 8.687, "right": true}
+{"tool": "grep -r", "what": "grep 2 letters", "ms": 400.49, "right": true}
+{"tool": "git grep", "what": "grep 2 letters", "ms": 141.361, "right": true}
+{"tool": "fd", "what": "find 10", "ms": 14.801, "right": true}
+{"tool": "folder", "what": "2 tags", "ms": 10.937, "right": true}
+{"tool": "grep -r", "what": "grep none", "ms": 658.15, "right": true}
+{"tool": "folder", "what": "links in, 3 steps", "ms": 11.104, "right": true}
+{"tool": "grep -r", "what": "grep 1363", "ms": 590.756, "right": true}
+{"tool": "folder", "what": "grep 1363", "ms": 17.522, "right": true}
+{"tool": "folder", "what": "links out, all", "ms": 24.704, "right": true}
+{"tool": "folder", "what": "links out, 3 steps", "ms": 10.654, "right": true}
+{"tool": "ripgrep", "what": "grep 2 letters", "ms": 235.462, "right": true}
+{"tool": "git status", "what": "nothing changed", "ms": 32.915, "right": true}
+{"tool": "git grep", "what": "grep 10", "ms": 133.964, "right": true}
+{"tool": "git grep", "what": "grep none", "ms": 129.088, "right": true}
+{"tool": "ripgrep", "what": "grep 1363", "ms": 142.712, "right": true}
+{"tool": "folder", "what": "grep 2 letters", "ms": 25.031, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 39.752, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.035, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 36.214, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.697, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 37.752, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.031, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 36.252, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.774, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 38.631, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.37, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 34.867, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.384, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 36.014, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 21.253, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 35.954, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 20.825, "right": true}
+{"tool": "folder", "what": "save one file", "ms": 36.817, "right": true}
+{"tool": "folder", "what": "the first question after it", "ms": 21.951, "right": true}
+{"tool": "disk", "what": "start", "ms": 323.195, "right": true}
+{"tool": "disk", "what": "start", "ms": 312.481, "right": true}
+{"tool": "disk", "what": "start", "ms": 312.792, "right": true}
+{"tool": "disk", "what": "start", "ms": 357.078, "right": true}
+{"tool": "disk", "what": "start", "ms": 336.614, "right": true}
+{"tool": "disk", "what": "start", "ms": 332.743, "right": true}
+{"tool": "disk", "what": "start", "ms": 317.699, "right": true}
+{"tool": "disk", "what": "start", "ms": 318.66, "right": true}
+{"tool": "disk", "what": "start", "ms": 312.707, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 13.545, "right": true}
+{"tool": "disk", "what": "list", "ms": 43.33, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 12.462, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 8.591, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 11.767, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.123, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 23.331, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 9.024, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 17.477, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 48.663, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 26.378, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.224, "right": true}
+{"tool": "disk", "what": "list", "ms": 42.582, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.494, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 24.674, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 9.004, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.202, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 9.619, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 10.75, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 14.468, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 12.943, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 19.892, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 9.196, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 46.529, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 11.425, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 10.883, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 24.651, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 9.493, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 16.779, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.323, "right": true}
+{"tool": "disk", "what": "list", "ms": 42.74, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 11.21, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 10.312, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 10.648, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 14.895, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 46.319, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 10.91, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 18.774, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 9.707, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 44.603, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 14.18, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 8.583, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 10.601, "right": true}
+{"tool": "disk", "what": "list", "ms": 42.45, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 11.118, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 24.06, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 15.133, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.374, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 48.943, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 12.417, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 9.477, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 10.692, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 9.394, "right": true}
+{"tool": "disk", "what": "list", "ms": 45.405, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 12.377, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 16.591, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 26.902, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 18.834, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.814, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.873, "right": true}
+{"tool": "disk", "what": "list", "ms": 43.528, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.868, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 8.747, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 47.209, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 11.229, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 10.286, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 10.322, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 14.572, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 11.088, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 23.877, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 19.658, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 8.674, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 46.736, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 25.275, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 11.416, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 19.032, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 15.036, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 8.769, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 9.707, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 10.34, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 11.033, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.218, "right": true}
+{"tool": "disk", "what": "list", "ms": 42.289, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 8.979, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 10.792, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 10.609, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 8.343, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 16.188, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 11.145, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.92, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 12.079, "right": true}
+{"tool": "disk", "what": "list", "ms": 43.32, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 15.993, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 46.097, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.926, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 25.581, "right": true}
+{"tool": "disk", "what": "links in, all", "ms": 46.838, "right": true}
+{"tool": "disk", "what": "links in, 3 steps", "ms": 10.674, "right": true}
+{"tool": "disk", "what": "grep 1363", "ms": 16.784, "right": true}
+{"tool": "disk", "what": "find 10", "ms": 9.348, "right": true}
+{"tool": "disk", "what": "links out, 3 steps", "ms": 9.428, "right": true}
+{"tool": "disk", "what": "2 tags", "ms": 11.607, "right": true}
+{"tool": "disk", "what": "grep 2 letters", "ms": 25.736, "right": true}
+{"tool": "disk", "what": "list", "ms": 43.225, "right": true}
+{"tool": "disk", "what": "grep 10", "ms": 11.844, "right": true}
+{"tool": "disk", "what": "links out, all", "ms": 17.765, "right": true}
+{"tool": "disk", "what": "grep none", "ms": 11.912, "right": true}
+{"tool": "disk", "what": "1 tag", "ms": 11.873, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 26.799, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.308, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 21.631, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.201, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 22.248, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.088, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 23.351, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 16.5, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 22.963, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.609, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 22.356, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.389, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 22.137, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 16.783, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 21.357, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 17.139, "right": true}
+{"tool": "disk", "what": "save one file", "ms": 22.498, "right": true}
+{"tool": "disk", "what": "the first question after it", "ms": 16.948, "right": true}
