@@ -6,7 +6,7 @@
 TOOLS holds restic, kopia and wnfsbench; `ipfs` and `clojure` come from PATH, and awai is bench/compile.sh's output.
 Each step is one process, timed from start to exit, except cryptomator (its JVM start is left out) and awai-resident
 (saves go to a process that is already running). A step waits for
-the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. SMALL_ONLY=1 leaves out the 256 MiB file. Every restore is compared with
+the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. SMALL_ONLY=1 leaves out the 256 MiB file, BIG_ONLY=1 the small ones. Every restore is compared with
 the original, byte for byte. Failures and timeouts are recorded as such, never as 0.
 Kubo does not encrypt. The rs-wnfs and cryptomator programs here never ask for a flush to disk; the others do what they do by default.
 """
@@ -105,7 +105,7 @@ make_tool = {'awai': Awai, 'awai-resident': Resident, 'awai-native': Native, 're
 
 os.makedirs(work, exist_ok=True)
 data = {} if os.environ.get('SMALL_ONLY') else {'one 256 MiB file': make('big', 1, 268435456)}
-data['10,000 files of 4 KiB'] = make('small', 10000, 4096)
+if not os.environ.get('BIG_ONLY'): data['10,000 files of 4 KiB'] = make('small', 10000, 4096)
 for number in range(runs):
     for dataset, src in data.items():
         for name in only[number % len(only):] + only[:number % len(only)]: # nobody always goes first
