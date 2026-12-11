@@ -1,0 +1,80 @@
+{"run": 1, "tool": "awai-native", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 407, "storedBytes": 268558969}
+{"run": 1, "tool": "awai-native", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 314}
+{"run": 1, "tool": "awai-native", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.7, "ms": 25, "addedBytes": 0}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 6.7, "ms": 1082, "storedBytes": 268484490}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 6.7, "ms": 1050}
+{"run": 1, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.7, "ms": 217, "addedBytes": 5409}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 6.5, "ms": 1385, "storedBytes": 268484214}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 6.5, "ms": 887}
+{"run": 1, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.5, "ms": 705, "addedBytes": 4334}
+{"run": 1, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 6.5, "ms": 795, "storedBytes": 268665658}
+{"run": 1, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 1504}
+{"run": 1, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 8223, "storedBytes": 268798968}
+{"run": 1, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 7.0, "ms": 4541}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 7.7, "ms": 395, "storedBytes": 268507469}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 7.7, "ms": 781}
+{"run": 1, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.7, "ms": 475, "addedBytes": 964}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 7.7, "ms": 1305, "storedBytes": 268484510}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 7.3, "ms": 1564}
+{"run": 2, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.3, "ms": 243, "addedBytes": 5414}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 7.6, "ms": 1598, "storedBytes": 268476960}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 7.6, "ms": 962}
+{"run": 2, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.6, "ms": 777, "addedBytes": 4337}
+{"run": 2, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 7.6, "ms": 803, "storedBytes": 268665658}
+{"run": 2, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 8.3, "ms": 1701}
+{"run": 2, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 8.3, "ms": 8237, "storedBytes": 268798660}
+{"run": 2, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 7.9, "ms": 3906}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 8.8, "ms": 349, "storedBytes": 268507471}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 8.8, "ms": 918}
+{"run": 2, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.8, "ms": 549, "addedBytes": 965}
+{"run": 2, "tool": "awai-native", "data": "one 256 MiB file", "step": "save", "load1": 8.8, "ms": 296, "storedBytes": 268558969}
+{"run": 2, "tool": "awai-native", "data": "one 256 MiB file", "step": "restore", "load1": 8.8, "ms": 135}
+{"run": 2, "tool": "awai-native", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.8, "ms": 26, "addedBytes": 0}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 8.6, "ms": 1508, "storedBytes": 268478619}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 8.6, "ms": 950}
+{"run": 3, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 8.6, "ms": 780, "addedBytes": 4342}
+{"run": 3, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 8.6, "ms": 668, "storedBytes": 268665658}
+{"run": 3, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 8.7, "ms": 1395}
+{"run": 3, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 8.7, "ms": 7952, "storedBytes": 268798390}
+{"run": 3, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 8.0, "ms": 3727}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 7.3, "ms": 326, "storedBytes": 268507470}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 7.3, "ms": 888}
+{"run": 3, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.3, "ms": 435, "addedBytes": 963}
+{"run": 3, "tool": "awai-native", "data": "one 256 MiB file", "step": "save", "load1": 7.3, "ms": 232, "storedBytes": 268558969}
+{"run": 3, "tool": "awai-native", "data": "one 256 MiB file", "step": "restore", "load1": 7.3, "ms": 135}
+{"run": 3, "tool": "awai-native", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.3, "ms": 24, "addedBytes": 0}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 7.3, "ms": 1107, "storedBytes": 268484460}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 7.3, "ms": 1194}
+{"run": 3, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 7.1, "ms": 212, "addedBytes": 5398}
+{"run": 4, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 7.1, "ms": 937, "storedBytes": 268665658}
+{"run": 4, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 7.1, "ms": 1687}
+{"run": 4, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 7.0, "ms": 7866, "storedBytes": 268798726}
+{"run": 4, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 6.7, "ms": 3658}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 6.4, "ms": 312, "storedBytes": 268507469}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 6.4, "ms": 640}
+{"run": 4, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.4, "ms": 362, "addedBytes": 964}
+{"run": 4, "tool": "awai-native", "data": "one 256 MiB file", "step": "save", "load1": 6.4, "ms": 291, "storedBytes": 268558969}
+{"run": 4, "tool": "awai-native", "data": "one 256 MiB file", "step": "restore", "load1": 6.4, "ms": 119}
+{"run": 4, "tool": "awai-native", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.4, "ms": 26, "addedBytes": 0}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 6.2, "ms": 1049, "storedBytes": 268484473}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 6.2, "ms": 967}
+{"run": 4, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.2, "ms": 199, "addedBytes": 5396}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 1556, "storedBytes": 268475228}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 1013}
+{"run": 4, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.6, "ms": 814, "addedBytes": 4335}
+{"run": 5, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 7837, "storedBytes": 268798208}
+{"run": 5, "tool": "rs-wnfs", "data": "one 256 MiB file", "step": "restore", "load1": 6.7, "ms": 3992}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 314, "storedBytes": 268507471}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 567}
+{"run": 5, "tool": "kubo", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.6, "ms": 354, "addedBytes": 965}
+{"run": 5, "tool": "awai-native", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 236, "storedBytes": 268558969}
+{"run": 5, "tool": "awai-native", "data": "one 256 MiB file", "step": "restore", "load1": 6.6, "ms": 122}
+{"run": 5, "tool": "awai-native", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.6, "ms": 29, "addedBytes": 0}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "save", "load1": 6.6, "ms": 1101, "storedBytes": 268484463}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "restore", "load1": 6.3, "ms": 1284}
+{"run": 5, "tool": "kopia", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.3, "ms": 212, "addedBytes": 5401}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "save", "load1": 6.3, "ms": 1538, "storedBytes": 268483996}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "restore", "load1": 6.0, "ms": 966}
+{"run": 5, "tool": "restic", "data": "one 256 MiB file", "step": "save again, unchanged", "load1": 6.0, "ms": 777, "addedBytes": 4341}
+{"run": 5, "tool": "cryptomator", "data": "one 256 MiB file", "step": "save", "load1": 6.0, "ms": 765, "storedBytes": 268665658}
+{"run": 5, "tool": "cryptomator", "data": "one 256 MiB file", "step": "restore", "load1": 6.0, "ms": 1652}
