@@ -27,5 +27,20 @@ Kotoba, as macOS has none; no C library is added.
 **Same results.** Without compression, both implementations make the same commit, byte for byte. Compressed chunks may
 differ, since each has its own Zstandard writer; each reads the other's.
 
+**Before trusting it with files.** A security review on 2026-12-11, by a separate AI agent and not an outside auditor, found
+a save that reported success and could not be read; that is fixed. What remains true:
+
+- A restore goes past damage: it names each file it could not restore, leaves none in part, and exits with an error.
+- A file counts as unchanged when its size, time (milliseconds) and mode are as saved. `AWAI_ALL=1` reads every file, and
+  stores again any of their blocks that are damaged.
+- `save-dir` refuses to save that most files are gone, unless `--remove` follows TIME.
+- Nothing shows that newer commits were taken away. `AWAI_MIN_SEQUENCE=N` refuses a drive older than commit N.
+- Use one key per drive: a key does not say which drive it is for.
+- Do not let a sync service merge one drive written on two machines: their packs and heads would share names.
+- Symbolic links, empty directories and extended attributes are not saved. A directory containing its own drive saves it too.
+- One file that cannot be read, or that changes while it is read, stops the save and is named.
+- A killed save leaves a `.pending-` file that nothing removes.
+- Only the newest commit can be read here.
+
 **Not here.** Reclaiming space, history and differences between commits, and the Finder service stay in `.cljc`. Not used
 by any product, and not independently reviewed.

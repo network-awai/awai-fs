@@ -266,5 +266,86 @@
   (fs/truncateSync (file "key") 32)
   (check "two names for one file" (whole? dir)))
 
+;; ---- 6. what the security review found (2026-12-11)
+(defn fresh [name files] ; a source directory
+  (let [src (file name)]
+    (doseq [[p data] files] (fs/mkdirSync (path/dirname (path/join src p)) #js {:recursive true}) (fs/writeFileSync (path/join src p) data))
+    src))
+(defn save-dir [dir src & more] (apply native "save-dir" dir (file "key") src 1 more))
+(defn restored [dir] (let [out (file (str "r" (swap! step inc))) ^js r (native "restore" dir (file "key") out)] [r out]))
+(defn copy-of [dir] (let [d (file (str "copy" (swap! step inc)))] (fs/cpSync dir d #js {:recursive true}) d))
+(defn packs [dir] (mapv #(path/join dir "blocks" %) (sort (filter #(str/starts-with? % "pack-") (fs/readdirSync (path/join dir "blocks"))))))
+(let [dir (file "old-dates") src (fresh "old-dates-src" {"a" "one" "b" "two" "c" (stream "c" 9000)})]
+  (doseq [[f seconds] {"a" -32400 "b" -0.5 "c" -2000000000}] (fs/utimesSync (path/join src f) seconds seconds))
+  (check "saves files dated before 1970" (= 0 (.-status (save-dir dir src))))
+  (check "and reads them" (and (whole? dir) (= 3 (count (str/split-lines (text (native "list" dir (file "key"))))))))
+  (check "and sees them unchanged" (= "unchanged\n" (text (save-dir dir src)))))
+(let [dir (file "harm") files (into {} (map (fn [k] [(str "d" (mod k 7) "/f" k) (stream (str "h" k) 5000)]) (range 300)))
+      src (fresh "harm-src" (assoc files "long" (stream "long" 3000000)))]
+  (save-dir dir src)
+  (let [pack (first (packs dir)) size (.-size (fs/statSync pack))]
+    (doseq [at (map #(+ 60 (quot (* % (- size 60)) 40)) (range 40))]
+      (let [d (copy-of dir) fd (fs/openSync (first (packs d)) "r+") b (js/Buffer.alloc 1)]
+        (fs/readSync fd b 0 1 at) (fs/writeSync fd (js/Buffer.from #js [(bit-xor 64 (aget b 0))]) 0 1 at) (fs/closeSync fd)
+        (let [[^js r out] (restored d) got (when (fs/existsSync out) (filter #(.isFile %) (fs/readdirSync out #js {:recursive true :withFileTypes true})))
+              right (filter (fn [^js e] (let [p (path/relative out (path/join (.-parentPath e) (.-name e)))] (.equals (fs/readFileSync (path/join out p)) (fs/readFileSync (path/join src p))))) got)]
+          (check (str "a byte damaged at " at " is reported") (and (not= 0 (.-status r)) (nil? (.-signal r))))
+          (check (str "damaged at " at ": what is restored is right") (= (count got) (count right)))
+          (when (< at (- size 400000)) (check (str "damaged at " at ": most is not lost, or the report says the pack is") (or (> (count right) 290) (re-find #"pack-|cid" (.toString (.-stderr r))))))
+          (when (= at 60) (println "example of a damaged restore:" (count right) "of 301," (.-status r)))
+          ;; Saving again with every file read repairs the data, when the damage is in a file's bytes.
+          (when (re-find #"^awaifs: not restored" (.toString (.-stderr r)))
+            (doseq [^js e (fs/readdirSync src)] e)
+            (cp/spawnSync program #js ["save-dir" d (file "key") src "2"] #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_ALL "1"})})
+            (check (str "damaged at " at ": saving everything again repairs it") (= 0 (.-status (first (restored d)))))))
+        (fs/rmSync d #js {:recursive true}))))
+  (doseq [n ["a" "b"]] (let [d (copy-of dir)] (fs/unlinkSync (first (packs d))) (let [[^js r] (restored d)] (check (str "no pack " n) (not= 0 (.-status r)))) (fs/rmSync d #js {:recursive true}))))
+(let [dir (file "wrong") src (fresh "wrong-src" (into {} (map (fn [k] [(str "f" k) (str k)]) (range 30)))) none (file "wrong-none")]
+  (fs/mkdirSync none)
+  (check "refuses a drive that isn't there" (not= 0 (.-status (first (restored (file "wrong-path"))))))
+  (check "and doesn't make it" (not (fs/existsSync (file "wrong-path"))))
+  (save-dir dir src)
+  (check "refuses to save that everything is gone" (refused? (save-dir dir none) "Nothing was saved"))
+  (doseq [k (range 20)] (fs/unlinkSync (path/join src (str "f" k))))
+  (check "refuses to save that most is gone" (refused? (save-dir dir src) "20 of 30"))
+  (check "unless told to" (= 0 (.-status (save-dir dir src "--remove"))))
+  (check "and then it is" (= 10 (count (str/split-lines (text (native "list" dir (file "key")))))))
+  (let [min (fn [n] (cp/spawnSync program #js ["list" dir (file "key")] #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_MIN_SEQUENCE n})}))]
+    (check "accepts a new enough commit" (= 0 (.-status (min "2"))))
+    (check "refuses an older one" (refused? (min "3") "older than expected")))
+  (fs/rmSync (path/join dir "head-00000001")) (fs/rmSync (path/join dir "head-00000002"))
+  (check "refuses a drive that lost its heads" (refused? (native "list" dir (file "key")) "nothing is saved here")))
+(let [dir (file "kept") src (fresh "kept-src" {"run" "#!/bin/sh" "AFile" "1" "x" "x"})]
+  (fs/chmodSync (path/join src "run") 493) (fs/utimesSync (path/join src "run") 1000000000.123 1000000000.123)
+  (save-dir dir src)
+  (let [[_ out] (restored dir) st (fs/statSync (path/join out "run"))]
+    (check "restores the mode" (= 493 (bit-and 511 (.-mode st))))
+    (check "restores the time" (= 1000000000123 (js/Math.round (.-mtimeMs st)))))
+  (fs/chmodSync (path/join src "x") 384)
+  (check "sees a changed mode" (not= "unchanged\n" (text (save-dir dir src))))
+  (fs/chmodSync (path/join src "x") 0)
+  (fs/writeFileSync (file "ops") (str "Afold\u0000" (file "f") "\u00000\u0000420\u0000AFOLD\u0000" (file "f") "\u00000\u0000420\u0000Tfold\u0000red\u0000Tx\u0000--x\u0000Tx\u0000red\u0000"))
+  (native "save" dir (file "key") (file "ops") 5)
+  (let [[^js r out] (restored dir)]
+    (check "names that differ only in case: the rest is restored, and it is said" (and (not= 0 (.-status r)) (= "1" (fs/readFileSync (path/join out "AFile") "utf8")) (str/includes? (.toString (.-stderr r)) "not restored: fold"))))
+  (check "a tag may begin with two dashes" (= "x\n" (text (native "search" dir (file "key") 10 "" "" "red" "--x"))))
+  (fs/utimesSync (path/join src "x") 5 5)
+  (check "names a file it cannot open" (refused? (save-dir dir src "--remove") (path/join src "x"))))
+(let [dir (file "busy") src (fresh "busy-src" {"f" (js/Buffer.alloc 60000000 1)})]
+  ;; Rewritten all the while: a save must fail, or be of one time.
+  (let [^js writer (cp/spawn "node" #js ["-e" (str "const fs=require('fs');const fd=fs.openSync(" (pr-str (path/join src "f")) ",'r+');for(let k=2;;k=k%250+1)fs.writeSync(fd,Buffer.alloc(60000000,k),0,60000000,0)")])]
+    (cp/spawnSync "sleep" #js ["0.5"])
+    (doseq [k (range 6)]
+      (let [^js r (save-dir dir src)]
+        (if (= 0 (.-status r))
+          (let [data (.-stdout (native "cat" dir (file "key") "f"))] (check (str "busy " k ": one time") (.equals data (js/Buffer.alloc 60000000 (aget data 0)))))
+          (check (str "busy " k ": it says so") (refused? r "source-changed")))))
+    (.kill writer "SIGKILL")))
+(let [dir (file "long-pack") src (fresh "long-pack-src" {"f" "x"})] ; a pack that ends with its page
+  (save-dir dir src)
+  (let [pack (first (packs dir)) pad (- 16384 (mod (.-size (fs/statSync pack)) 16384))]
+    (fs/appendFileSync pack (js/Buffer.alloc pad 255))
+    (check "a pack that ends badly at a page's end" (let [^js r (native "list" dir (file "key"))] (and (refused? r nil) (nil? (.-signal r)))))))
+
 (println (pr-str @counts))
 (when (pos? (:bad @counts)) (js/process.exit 1))
