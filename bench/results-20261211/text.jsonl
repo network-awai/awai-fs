@@ -1,0 +1,100 @@
+{"run": 0, "data": "words", "tool": "awaifs", "save": 378, "restore": 143, "bytes": 26732514, "whole": true, "load": 6.1}
+{"run": 0, "data": "words", "tool": "kopia none", "save": 411, "restore": 368, "bytes": 67143865, "whole": true, "load": 6.1}
+{"run": 0, "data": "words", "tool": "kopia zstd-fastest", "save": 380, "restore": 356, "bytes": 27302791, "whole": true, "load": 6.1}
+{"run": 0, "data": "words", "tool": "kopia zstd", "save": 376, "restore": 342, "bytes": 25926551, "whole": true, "load": 6.1}
+{"run": 0, "data": "words", "tool": "kopia s2-default", "save": 350, "restore": 352, "bytes": 45034363, "whole": true, "load": 6.1}
+{"run": 0, "data": "log", "tool": "awaifs", "save": 298, "restore": 135, "bytes": 18484518, "whole": true, "load": 6.1}
+{"run": 0, "data": "log", "tool": "kopia none", "save": 370, "restore": 366, "bytes": 67140403, "whole": true, "load": 6.1}
+{"run": 0, "data": "log", "tool": "kopia zstd-fastest", "save": 577, "restore": 364, "bytes": 18009345, "whole": true, "load": 7.1}
+{"run": 0, "data": "log", "tool": "kopia zstd", "save": 380, "restore": 362, "bytes": 17755254, "whole": true, "load": 7.1}
+{"run": 0, "data": "log", "tool": "kopia s2-default", "save": 338, "restore": 354, "bytes": 28085778, "whole": true, "load": 7.1}
+{"run": 1, "data": "words", "tool": "kopia s2-default", "save": 315, "restore": 350, "bytes": 45034452, "whole": true, "load": 7.4}
+{"run": 1, "data": "words", "tool": "kopia zstd", "save": 378, "restore": 369, "bytes": 25926554, "whole": true, "load": 7.4}
+{"run": 1, "data": "words", "tool": "kopia zstd-fastest", "save": 336, "restore": 307, "bytes": 27302808, "whole": true, "load": 7.4}
+{"run": 1, "data": "words", "tool": "kopia none", "save": 363, "restore": 331, "bytes": 67143859, "whole": true, "load": 7.1}
+{"run": 1, "data": "words", "tool": "awaifs", "save": 263, "restore": 103, "bytes": 26732514, "whole": true, "load": 7.1}
+{"run": 1, "data": "log", "tool": "kopia s2-default", "save": 305, "restore": 338, "bytes": 28081669, "whole": true, "load": 7.1}
+{"run": 1, "data": "log", "tool": "kopia zstd", "save": 407, "restore": 340, "bytes": 17755269, "whole": true, "load": 7.1}
+{"run": 1, "data": "log", "tool": "kopia zstd-fastest", "save": 321, "restore": 337, "bytes": 18009286, "whole": true, "load": 7.0}
+{"run": 1, "data": "log", "tool": "kopia none", "save": 380, "restore": 374, "bytes": 67144502, "whole": true, "load": 7.0}
+{"run": 1, "data": "log", "tool": "awaifs", "save": 229, "restore": 96, "bytes": 18484518, "whole": true, "load": 7.0}
+{"run": 2, "data": "words", "tool": "awaifs", "save": 364, "restore": 156, "bytes": 26732514, "whole": true, "load": 7.0}
+{"run": 2, "data": "words", "tool": "kopia none", "save": 407, "restore": 332, "bytes": 67139824, "whole": true, "load": 7.0}
+{"run": 2, "data": "words", "tool": "kopia zstd-fastest", "save": 381, "restore": 336, "bytes": 27302758, "whole": true, "load": 6.8}
+{"run": 2, "data": "words", "tool": "kopia zstd", "save": 350, "restore": 324, "bytes": 25926482, "whole": true, "load": 6.8}
+{"run": 2, "data": "words", "tool": "kopia s2-default", "save": 308, "restore": 333, "bytes": 45034348, "whole": true, "load": 6.8}
+{"run": 2, "data": "log", "tool": "awaifs", "save": 238, "restore": 96, "bytes": 18484518, "whole": true, "load": 6.8}
+{"run": 2, "data": "log", "tool": "kopia none", "save": 361, "restore": 373, "bytes": 67144560, "whole": true, "load": 6.6}
+{"run": 2, "data": "log", "tool": "kopia zstd-fastest", "save": 341, "restore": 309, "bytes": 18009229, "whole": true, "load": 6.6}
+{"run": 2, "data": "log", "tool": "kopia zstd", "save": 328, "restore": 306, "bytes": 17755311, "whole": true, "load": 6.6}
+{"run": 2, "data": "log", "tool": "kopia s2-default", "save": 331, "restore": 422, "bytes": 28081582, "whole": true, "load": 6.7}
+{"run": 3, "data": "words", "tool": "kopia s2-default", "save": 314, "restore": 312, "bytes": 45034367, "whole": true, "load": 6.7}
+{"run": 3, "data": "words", "tool": "kopia zstd", "save": 362, "restore": 350, "bytes": 25926512, "whole": true, "load": 6.7}
+{"run": 3, "data": "words", "tool": "kopia zstd-fastest", "save": 370, "restore": 348, "bytes": 27306858, "whole": true, "load": 6.7}
+{"run": 3, "data": "words", "tool": "kopia none", "save": 419, "restore": 377, "bytes": 67143892, "whole": true, "load": 6.8}
+{"run": 3, "data": "words", "tool": "awaifs", "save": 327, "restore": 128, "bytes": 26732514, "whole": true, "load": 6.8}
+{"run": 3, "data": "log", "tool": "kopia s2-default", "save": 335, "restore": 327, "bytes": 28081654, "whole": true, "load": 6.8}
+{"run": 3, "data": "log", "tool": "kopia zstd", "save": 378, "restore": 338, "bytes": 17755374, "whole": true, "load": 6.8}
+{"run": 3, "data": "log", "tool": "kopia zstd-fastest", "save": 365, "restore": 344, "bytes": 18009216, "whole": true, "load": 7.0}
+{"run": 3, "data": "log", "tool": "kopia none", "save": 349, "restore": 351, "bytes": 67136051, "whole": true, "load": 7.0}
+{"run": 3, "data": "log", "tool": "awaifs", "save": 236, "restore": 100, "bytes": 18484518, "whole": true, "load": 7.0}
+{"run": 4, "data": "words", "tool": "awaifs", "save": 286, "restore": 104, "bytes": 26732514, "whole": true, "load": 7.0}
+{"run": 4, "data": "words", "tool": "kopia none", "save": 352, "restore": 326, "bytes": 67143858, "whole": true, "load": 7.0}
+{"run": 4, "data": "words", "tool": "kopia zstd-fastest", "save": 343, "restore": 304, "bytes": 27306865, "whole": true, "load": 6.9}
+{"run": 4, "data": "words", "tool": "kopia zstd", "save": 360, "restore": 316, "bytes": 25926518, "whole": true, "load": 6.9}
+{"run": 4, "data": "words", "tool": "kopia s2-default", "save": 311, "restore": 317, "bytes": 45034351, "whole": true, "load": 6.9}
+{"run": 4, "data": "log", "tool": "awaifs", "save": 207, "restore": 86, "bytes": 18484518, "whole": true, "load": 6.9}
+{"run": 4, "data": "log", "tool": "kopia none", "save": 379, "restore": 384, "bytes": 67144528, "whole": true, "load": 6.7}
+{"run": 4, "data": "log", "tool": "kopia zstd-fastest", "save": 381, "restore": 338, "bytes": 18009243, "whole": true, "load": 6.7}
+{"run": 4, "data": "log", "tool": "kopia zstd", "save": 393, "restore": 393, "bytes": 17755287, "whole": true, "load": 6.7}
+{"run": 4, "data": "log", "tool": "kopia s2-default", "save": 443, "restore": 402, "bytes": 28081656, "whole": true, "load": 7.1}
+{"run": 5, "data": "words", "tool": "kopia s2-default", "save": 360, "restore": 338, "bytes": 45038808, "whole": true, "load": 7.1}
+{"run": 5, "data": "words", "tool": "kopia zstd", "save": 381, "restore": 330, "bytes": 25926526, "whole": true, "load": 7.1}
+{"run": 5, "data": "words", "tool": "kopia zstd-fastest", "save": 326, "restore": 329, "bytes": 27302759, "whole": true, "load": 6.6}
+{"run": 5, "data": "words", "tool": "kopia none", "save": 385, "restore": 318, "bytes": 67139751, "whole": true, "load": 6.6}
+{"run": 5, "data": "words", "tool": "awaifs", "save": 299, "restore": 117, "bytes": 26732514, "whole": true, "load": 6.6}
+{"run": 5, "data": "log", "tool": "kopia s2-default", "save": 360, "restore": 402, "bytes": 28085753, "whole": true, "load": 6.6}
+{"run": 5, "data": "log", "tool": "kopia zstd", "save": 346, "restore": 320, "bytes": 17755313, "whole": true, "load": 6.6}
+{"run": 5, "data": "log", "tool": "kopia zstd-fastest", "save": 370, "restore": 457, "bytes": 18009210, "whole": true, "load": 6.7}
+{"run": 5, "data": "log", "tool": "kopia none", "save": 416, "restore": 349, "bytes": 67136051, "whole": true, "load": 6.7}
+{"run": 5, "data": "log", "tool": "awaifs", "save": 186, "restore": 70, "bytes": 18484518, "whole": true, "load": 6.7}
+{"run": 6, "data": "words", "tool": "awaifs", "save": 233, "restore": 86, "bytes": 26732514, "whole": true, "load": 6.7}
+{"run": 6, "data": "words", "tool": "kopia none", "save": 342, "restore": 304, "bytes": 67143833, "whole": true, "load": 6.7}
+{"run": 6, "data": "words", "tool": "kopia zstd-fastest", "save": 307, "restore": 292, "bytes": 27302735, "whole": true, "load": 6.5}
+{"run": 6, "data": "words", "tool": "kopia zstd", "save": 365, "restore": 307, "bytes": 25926513, "whole": true, "load": 6.5}
+{"run": 6, "data": "words", "tool": "kopia s2-default", "save": 302, "restore": 340, "bytes": 45034347, "whole": true, "load": 6.5}
+{"run": 6, "data": "log", "tool": "awaifs", "save": 210, "restore": 69, "bytes": 18484518, "whole": true, "load": 6.5}
+{"run": 6, "data": "log", "tool": "kopia none", "save": 340, "restore": 320, "bytes": 67136066, "whole": true, "load": 6.1}
+{"run": 6, "data": "log", "tool": "kopia zstd-fastest", "save": 309, "restore": 313, "bytes": 18009207, "whole": true, "load": 6.1}
+{"run": 6, "data": "log", "tool": "kopia zstd", "save": 321, "restore": 301, "bytes": 17755271, "whole": true, "load": 6.1}
+{"run": 6, "data": "log", "tool": "kopia s2-default", "save": 307, "restore": 306, "bytes": 28081672, "whole": true, "load": 6.1}
+{"run": 7, "data": "words", "tool": "kopia s2-default", "save": 289, "restore": 311, "bytes": 45038430, "whole": true, "load": 6.5}
+{"run": 7, "data": "words", "tool": "kopia zstd", "save": 338, "restore": 294, "bytes": 25926497, "whole": true, "load": 6.5}
+{"run": 7, "data": "words", "tool": "kopia zstd-fastest", "save": 318, "restore": 291, "bytes": 27302753, "whole": true, "load": 6.5}
+{"run": 7, "data": "words", "tool": "kopia none", "save": 339, "restore": 307, "bytes": 67143857, "whole": true, "load": 6.2}
+{"run": 7, "data": "words", "tool": "awaifs", "save": 224, "restore": 84, "bytes": 26732514, "whole": true, "load": 6.2}
+{"run": 7, "data": "log", "tool": "kopia s2-default", "save": 287, "restore": 294, "bytes": 28085731, "whole": true, "load": 6.2}
+{"run": 7, "data": "log", "tool": "kopia zstd", "save": 308, "restore": 312, "bytes": 17755261, "whole": true, "load": 6.2}
+{"run": 7, "data": "log", "tool": "kopia zstd-fastest", "save": 312, "restore": 295, "bytes": 18009192, "whole": true, "load": 6.2}
+{"run": 7, "data": "log", "tool": "kopia none", "save": 339, "restore": 337, "bytes": 67140432, "whole": true, "load": 5.8}
+{"run": 7, "data": "log", "tool": "awaifs", "save": 176, "restore": 77, "bytes": 18484518, "whole": true, "load": 5.8}
+{"run": 8, "data": "words", "tool": "awaifs", "save": 228, "restore": 103, "bytes": 26732514, "whole": true, "load": 5.8}
+{"run": 8, "data": "words", "tool": "kopia none", "save": 369, "restore": 319, "bytes": 67143865, "whole": true, "load": 5.8}
+{"run": 8, "data": "words", "tool": "kopia zstd-fastest", "save": 325, "restore": 287, "bytes": 27302746, "whole": true, "load": 5.8}
+{"run": 8, "data": "words", "tool": "kopia zstd", "save": 414, "restore": 368, "bytes": 25926536, "whole": true, "load": 6.4}
+{"run": 8, "data": "words", "tool": "kopia s2-default", "save": 356, "restore": 328, "bytes": 45034431, "whole": true, "load": 6.4}
+{"run": 8, "data": "log", "tool": "awaifs", "save": 229, "restore": 73, "bytes": 18484518, "whole": true, "load": 6.4}
+{"run": 8, "data": "log", "tool": "kopia none", "save": 454, "restore": 352, "bytes": 67140174, "whole": true, "load": 6.4}
+{"run": 8, "data": "log", "tool": "kopia zstd-fastest", "save": 329, "restore": 325, "bytes": 18009237, "whole": true, "load": 6.1}
+{"run": 8, "data": "log", "tool": "kopia zstd", "save": 364, "restore": 353, "bytes": 17755280, "whole": true, "load": 6.1}
+{"run": 8, "data": "log", "tool": "kopia s2-default", "save": 336, "restore": 345, "bytes": 28081615, "whole": true, "load": 6.1}
+{"run": 9, "data": "words", "tool": "kopia s2-default", "save": 346, "restore": 311, "bytes": 45038488, "whole": true, "load": 7.0}
+{"run": 9, "data": "words", "tool": "kopia zstd", "save": 407, "restore": 282, "bytes": 25926508, "whole": true, "load": 7.0}
+{"run": 9, "data": "words", "tool": "kopia zstd-fastest", "save": 304, "restore": 297, "bytes": 27302742, "whole": true, "load": 7.0}
+{"run": 9, "data": "words", "tool": "kopia none", "save": 329, "restore": 283, "bytes": 67139769, "whole": true, "load": 7.0}
+{"run": 9, "data": "words", "tool": "awaifs", "save": 226, "restore": 84, "bytes": 26732514, "whole": true, "load": 7.0}
+{"run": 9, "data": "log", "tool": "kopia s2-default", "save": 272, "restore": 296, "bytes": 28085757, "whole": true, "load": 6.8}
+{"run": 9, "data": "log", "tool": "kopia zstd", "save": 313, "restore": 308, "bytes": 17755264, "whole": true, "load": 6.8}
+{"run": 9, "data": "log", "tool": "kopia zstd-fastest", "save": 297, "restore": 299, "bytes": 18009209, "whole": true, "load": 6.8}
+{"run": 9, "data": "log", "tool": "kopia none", "save": 339, "restore": 304, "bytes": 67140409, "whole": true, "load": 6.7}
+{"run": 9, "data": "log", "tool": "awaifs", "save": 187, "restore": 75, "bytes": 18484518, "whole": true, "load": 6.7}
