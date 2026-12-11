@@ -4,7 +4,7 @@ One Kotoba program that saves, reads, lists, restores and searches awai-graph-v1
 ARM64. The `.cljc` implementation is the reference it is compared with; neither falls back to the other.
 
 ```
-AMU=<a kotoba-lang/amu checkout> OUT=awaifs native/build.sh
+AMU=<a kotoba-lang/amu checkout> OUT=awaifs node native/build.mts
 node node_modules/nbb/cli.js -cp src native/compare.cljs awaifs <empty directory>
 
 awaifs save     DRIVE KEY OPERATIONS TIME     awaifs list    DRIVE KEY

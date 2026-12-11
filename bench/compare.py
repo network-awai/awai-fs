@@ -3,7 +3,7 @@
 
   bench/compare.py TOOLS WORK RUNS OUT.jsonl [TOOL ...]
 
-TOOLS holds restic, kopia and wnfsbench; `ipfs` and `clojure` come from PATH, and awai is bench/compile.sh's output.
+TOOLS holds restic, kopia and wnfsbench; `ipfs` and `clojure` come from PATH, and awai is bench/compile.mts's output.
 Each step is one process, timed from start to exit, except cryptomator (its JVM start is left out) and awai-resident
 (saves go to a process that is already running). A step waits for
 the load to fall below QUIET_LOAD (default 8) and stops everything below 50 GB free. SMALL_ONLY=1 leaves out the 256 MiB file, BIG_ONLY=1 the small ones. Every restore is compared with
@@ -62,7 +62,7 @@ class Resident(Awai):
     def end(self):
         if self.process: self.process.kill(); self.process.wait(); shutil.rmtree(self.private)
 class Native(Tool):
-    """The program built by native/build.sh (AWAI-4403), from a fresh start each time. $AWAI_NATIVE names it."""
+    """The program built by native/build.mts (AWAI-4403), from a fresh start each time. $AWAI_NATIVE names it."""
     def n(self, *a): return run([os.environ['AWAI_NATIVE'], a[0], self.store, work + '/native-key', *a[1:]], AWAI_THREADS='8')
     def init(self):
         with open(work + '/native-key', 'wb') as f: f.write(os.urandom(32))

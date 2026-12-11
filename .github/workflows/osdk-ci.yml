@@ -1,0 +1,49 @@
+name: OSDK CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            osdk/pnpm-lock.yaml
+
+      - name: Install root dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install OSDK dependencies
+        run: pnpm --dir osdk install --frozen-lockfile
+
+      - name: Verify repository hygiene (zero .sh/.mjs/npm locks)
+        run: pnpm run hygiene
+
+      - name: Run migrated scripts unit tests
+        run: node --test test/scripts-migration.test.mts
+
+      - name: Run OSDK deterministic SDK check, typecheck, and tests
+        run: pnpm --dir osdk run check

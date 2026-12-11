@@ -45,7 +45,7 @@ def turn(finder):
     if finder: worker = threading.Thread(target=show, args=(changed, result)); worker.start()
     git = []
     for _ in range(10): git.append(timed(['git', 'status'])); time.sleep(.2)
-    build = timed(['sh', 'bench/compile.sh'])
+    build = timed(['node', 'bench/compile.mts'])
     if worker:
         worker.join()
         if 'error' in result: sys.exit('failed: %s' % result['error'])
