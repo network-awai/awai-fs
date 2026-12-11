@@ -1,0 +1,44 @@
+{"section": "regression", "warmup": true, "run": 0, "bin": "base", "dataset": "big", "save_ms": 177.03, "again_ms": 8.15, "verify_ms": 16.42, "restore_ms": 120.77, "end_bytes": 67190784, "load": 2.29}
+{"section": "regression", "warmup": true, "run": 0, "bin": "base", "dataset": "text", "save_ms": 200.06, "again_ms": 6.81, "verify_ms": 49.27, "restore_ms": 122.57, "end_bytes": 26718208, "load": 2.29}
+{"section": "regression", "warmup": true, "run": 0, "bin": "new", "dataset": "big", "save_ms": 159.8, "again_ms": 6.69, "verify_ms": 15.01, "restore_ms": 139.06, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": true, "run": 0, "bin": "new", "dataset": "text", "save_ms": 201.78, "again_ms": 6.71, "verify_ms": 49.14, "restore_ms": 101.93, "end_bytes": 26718208, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 1, "bin": "new", "dataset": "big", "save_ms": 174.06, "again_ms": 6.58, "verify_ms": 15.42, "restore_ms": 137.75, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 1, "bin": "new", "dataset": "text", "save_ms": 214.16, "again_ms": 7.12, "verify_ms": 50.49, "restore_ms": 124.63, "end_bytes": 26718208, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 1, "bin": "base", "dataset": "big", "save_ms": 240.45, "again_ms": 6.39, "verify_ms": 16.43, "restore_ms": 128.4, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 1, "bin": "base", "dataset": "text", "save_ms": 198.07, "again_ms": 6.44, "verify_ms": 48.28, "restore_ms": 154.96, "end_bytes": 26718208, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 2, "bin": "base", "dataset": "big", "save_ms": 222.75, "again_ms": 6.67, "verify_ms": 14.78, "restore_ms": 140.91, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 2, "bin": "base", "dataset": "text", "save_ms": 220.87, "again_ms": 6.82, "verify_ms": 51.24, "restore_ms": 101.7, "end_bytes": 26718208, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 2, "bin": "new", "dataset": "big", "save_ms": 253.3, "again_ms": 6.42, "verify_ms": 14.55, "restore_ms": 117.73, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 2, "bin": "new", "dataset": "text", "save_ms": 194.52, "again_ms": 6.59, "verify_ms": 48.98, "restore_ms": 119.5, "end_bytes": 26718208, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 3, "bin": "new", "dataset": "big", "save_ms": 230.75, "again_ms": 6.67, "verify_ms": 14.33, "restore_ms": 99.25, "end_bytes": 67190784, "load": 2.19}
+{"section": "regression", "warmup": false, "run": 3, "bin": "new", "dataset": "text", "save_ms": 200.72, "again_ms": 8.38, "verify_ms": 48.45, "restore_ms": 110.67, "end_bytes": 26718208, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 3, "bin": "base", "dataset": "big", "save_ms": 229.95, "again_ms": 6.63, "verify_ms": 15.42, "restore_ms": 175.72, "end_bytes": 67190784, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 3, "bin": "base", "dataset": "text", "save_ms": 195.03, "again_ms": 6.62, "verify_ms": 49.09, "restore_ms": 128.34, "end_bytes": 26718208, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 4, "bin": "base", "dataset": "big", "save_ms": 138.2, "again_ms": 6.56, "verify_ms": 14.99, "restore_ms": 157.62, "end_bytes": 67190784, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 4, "bin": "base", "dataset": "text", "save_ms": 193.58, "again_ms": 6.46, "verify_ms": 48.97, "restore_ms": 158.75, "end_bytes": 26718208, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 4, "bin": "new", "dataset": "big", "save_ms": 143.43, "again_ms": 6.67, "verify_ms": 13.9, "restore_ms": 190.79, "end_bytes": 67190784, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 4, "bin": "new", "dataset": "text", "save_ms": 204.9, "again_ms": 6.37, "verify_ms": 48.84, "restore_ms": 159.51, "end_bytes": 26718208, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 5, "bin": "new", "dataset": "big", "save_ms": 151.11, "again_ms": 6.67, "verify_ms": 14.09, "restore_ms": 144.99, "end_bytes": 67190784, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 5, "bin": "new", "dataset": "text", "save_ms": 200.2, "again_ms": 6.69, "verify_ms": 49.26, "restore_ms": 165.87, "end_bytes": 26718208, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 5, "bin": "base", "dataset": "big", "save_ms": 251.1, "again_ms": 7.52, "verify_ms": 18.42, "restore_ms": 141.95, "end_bytes": 67190784, "load": 2.41}
+{"section": "regression", "warmup": false, "run": 5, "bin": "base", "dataset": "text", "save_ms": 255.26, "again_ms": 6.71, "verify_ms": 56.48, "restore_ms": 121.46, "end_bytes": 26718208, "load": 3.66}
+{"section": "compact_cost", "warmup": true, "run": 0, "case": "mode1_full_20MiB", "ms": 300.92, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.66}
+{"section": "compact_cost", "warmup": true, "run": 0, "case": "mode2_evac_28MiB", "ms": 154.8, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.66}
+{"section": "compact_cost", "warmup": true, "run": 0, "case": "prefix_preserve_36c_4h", "ms": 56.54, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 1, "case": "mode1_full_20MiB", "ms": 103.02, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 1, "case": "mode2_evac_28MiB", "ms": 103.87, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 1, "case": "prefix_preserve_36c_4h", "ms": 49.75, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 2, "case": "mode1_full_20MiB", "ms": 98.6, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 2, "case": "mode2_evac_28MiB", "ms": 92.63, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 2, "case": "prefix_preserve_36c_4h", "ms": 45.38, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 3, "case": "mode1_full_20MiB", "ms": 95.75, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 3, "case": "mode2_evac_28MiB", "ms": 90.8, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 3, "case": "prefix_preserve_36c_4h", "ms": 45.37, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.66}
+{"section": "compact_cost", "warmup": false, "run": 4, "case": "mode1_full_20MiB", "ms": 110.53, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.69}
+{"section": "compact_cost", "warmup": false, "run": 4, "case": "mode2_evac_28MiB", "ms": 99.0, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.69}
+{"section": "compact_cost", "warmup": false, "run": 4, "case": "prefix_preserve_36c_4h", "ms": 62.16, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.69}
+{"section": "compact_cost", "warmup": false, "run": 5, "case": "mode1_full_20MiB", "ms": 106.09, "before_end": 42016768, "after_end": 21024768, "reclaimed_bytes": 20992000, "load": 3.69}
+{"section": "compact_cost", "warmup": false, "run": 5, "case": "mode2_evac_28MiB", "ms": 96.74, "before_end": 58798080, "after_end": 29417472, "reclaimed_bytes": 29380608, "load": 3.69}
+{"section": "compact_cost", "warmup": false, "run": 5, "case": "prefix_preserve_36c_4h", "ms": 53.17, "before_end": 54636544, "after_end": 42012672, "reclaimed_bytes": 12623872, "load": 3.69}
+{"section": "steady_state", "label": "cold36_hot4", "disk_mb": 64, "cold_mb": 36, "hot_mb": 4, "cycles": 20, "cumulative_mb": 116, "new_completed": 20, "new_peak_end_mb": 46.22, "new_final_end_mb": 46.22, "plain_save_med_ms": 31.7, "compact_save_med_ms": 73.1, "compact_triggers": 18, "old_completed": 6, "old_failed_at_cycle": 7, "old_max_end_mb": 63.05}
+{"section": "steady_state", "label": "full_churn_6", "disk_mb": 32, "cold_mb": 0, "hot_mb": 6, "cycles": 20, "cumulative_mb": 120, "new_completed": 20, "new_peak_end_mb": 18.94, "new_final_end_mb": 12.64, "plain_save_med_ms": 34.3, "compact_save_med_ms": 93.3, "compact_triggers": 9, "old_completed": 5, "old_failed_at_cycle": 6, "old_max_end_mb": 31.55}

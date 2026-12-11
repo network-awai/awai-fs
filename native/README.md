@@ -11,6 +11,7 @@ awaifs save     DRIVE KEY OPERATIONS TIME     awaifs list    DRIVE KEY
 awaifs save-dir DRIVE KEY DIRECTORY TIME      awaifs cat     DRIVE KEY PATH
 awaifs restore  DRIVE KEY NEW-DIRECTORY       awaifs hash    DRIVE KEY PATH
 awaifs verify   DRIVE KEY
+awaifs compact  DISK KEY [KEEP]                 reclaim freed space on an awai-disk-1 disk (default KEEP=1)
 awaifs search   DRIVE KEY LIMIT DIR AFTER TAG... [-- TAG...]
 awaifs find     DRIVE KEY TEXT                  the paths that hold it
 awaifs links    DRIVE KEY PATH out|in|both STEPS   what can be reached from a file, and in how many steps
@@ -98,5 +99,11 @@ of six saves: what was not yet synced was kept, lost or torn at random. In 3,328
 commit, or the one being saved, verified and restored exactly, and the next save worked; with the syncs taken out, most
 failed. Not tried: cutting the power for real, and a real failing disk.
 
-**Not here.** Reclaiming space, history and differences between commits, and the Finder service stay in `.cljc`. Not used
+**Reusing freed space on `awai-disk-1` (AWAI-4421).** `awaifs compact DISK KEY [KEEP]` (and automatic space reuse during
+`save` / `save-dir`, controlled by `AWAI_KEEP`, default `1`) reclaims unreferenced blocks and expired commits on an
+`awai-disk-1` disk using power-loss-safe journaled compaction while keeping the at-rest format 100% compatible with
+older `awaifs` binaries (`olderProgramsRead: yes`). See `native/DISK-RECLAIM.md` for the complete retention, compaction,
+crash-recovery, and compatibility design.
+
+**Not here.** History and differences between commits, folder-drive space reclamation, and the Finder service stay in `.cljc`. Not used
 by any product. A fourth review read all but the last small changes.
