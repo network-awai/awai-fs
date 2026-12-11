@@ -3,5 +3,5 @@
 {:source-paths ["src" "bench"]
  :builds {:graph {:target :node-script :main graph/main :output-to ".agent-output/compiled/graph.cjs"
                   :js-options {:js-provider :shadow
-                               :keep-as-require #{"node:crypto" "node:fs" "node:os" "node:path" "node:sqlite" "node:worker_threads" "node:zlib"}}
+                               :keep-as-require #{"node:crypto" "node:fs" "node:http" "node:net" "node:os" "node:path" "node:sqlite" "node:worker_threads" "node:zlib"}}
                   :compiler-options {:infer-externs :auto :optimizations :simple}}}}
