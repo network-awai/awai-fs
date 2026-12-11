@@ -1,0 +1,37 @@
+diff --git a/native/awaifs.kotoba b/native/awaifs.kotoba
+index 6d42786..7891bcd 100644
+--- a/native/awaifs.kotoba
++++ b/native/awaifs.kotoba
+@@ -655,6 +655,15 @@
+ (defn- entry5 [w :i64 i :i64] :i64 (bit-or (shl w 32) (+ i 1)))
+ (defn- seen! [seen :vector-i64 src :vector-i64 i :i64 b :i64] :i64
+   (let [w (w8 src i)] (do (vector-assoc! seen (hash8 w b) (entry8 w i)) (vector-assoc! seen (hash5 w b) (entry5 w i)) 0)))
++;; The match seen from place j, if it is two bytes or more longer than the one found (which is as found below).
++(defn- later [src :vector-i64 seen :vector-i64 found :i64 j :i64 to :i64 b :i64] :i64
++  (let [w (w8 src j) e8 (vector-at seen (hash8 w b)) e5 (vector-at seen (hash5 w b)) c8 (- (bit-and e8 LOW) 1) c5 (- (bit-and e5 LOW) 1)
++        c (cond (and (and (= (bit-and w HIGH) (bit-and e8 HIGH)) (>= c8 0)) (= w (w8 src c8))) c8
++                (and (and (= (shl w 32) (bit-and e5 HIGH)) (>= c5 0)) (= 0 (bit-and 1099511627775 (bit-xor w (w8 src c5))))) c5
++                :else -1)
++        s0 (shr found 32)]
++    (if (or (< c 0) (>= c j)) found ; place j itself may have been noted already
++      (if (> (match-length src c j (- to j)) (+ 1 (match-length src (bit-and found LOW) s0 (- to s0)))) (bit-or (shl j 32) c) found))))
+ (defn- find-matches [h :i64 src :vector-i64 from :i64 to :i64] :i64
+   (let [t (tab h) seen (vec h V-ZSEEN) b (g h V-HBITS) limit (- to 12)]
+     (loop [i from anchor from k Z-SEQ last (g h V-R0)]
+@@ -671,14 +680,14 @@
+                                 (if (and (and (= (bit-and w1 HIGH) (bit-and e1 HIGH)) (>= c1 0)) (= w1 (w8 src c1)))
+                                   (bit-or (shl (+ i 1) 32) c1) (bit-or (shl i 32) c5))))
+                           :else -1)]
+-          (if (< found 0) (recur (+ i 1 (shr (- i anchor) 8)) anchor k last)
++          (if (< found 0) (recur (+ i 1 (shr (- i anchor) 8)) anchor k last) (let [found (later src seen (later src seen found (+ i 2) to b) (+ i 1) to b)]
+             (let [s0 (shr found 32) c0 (bit-and found LOW)
+                   back (loop [x 0] (if (and (and (> (- s0 x) anchor) (> (- c0 x) 0)) (= (w1 src (- s0 x 1)) (w1 src (- c0 x 1)))) (recur (+ x 1)) x))
+                   start (- s0 back) cand (- c0 back) n0 (+ back 4)
+                   n (+ n0 (match-length src (+ cand n0) (+ start n0) (- to (+ start n0)))) end (+ start n)]
+               (do (vector-assoc! t k (- start anchor)) (vector-assoc! t (+ k 1) n) (vector-assoc! t (+ k 2) (- start cand))
+                   (if (< end limit) (do (seen! seen src (+ i 2) b) (seen! seen src (- end 2) b)) 0)
+-                  (recur end end (+ k 3) (- start cand))))))))))
++                  (recur end end (+ k 3) (- start cand)))))))))))
+ (defn- le [h :i64 p :i64 v :i64 n :i64] :i64 (loop [i 0] (if (= i n) n (do (sb h (+ p i) (shr v (* 8 i))) (recur (+ i 1))))))
+ ;; The literals of a block are gathered in the words from Z-LITS. Adds the n bytes of src from place `at`, after m others.
+ (defn- gather [t :vector-i64 src :vector-i64 at :i64 n :i64 m :i64] :i64
