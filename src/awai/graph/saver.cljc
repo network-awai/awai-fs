@@ -9,6 +9,9 @@
   Files with the size and time they were saved with are not read again."
   (:require [awai.wnfs.model :as m]
             [awai.wnfs.private-tree :as tree]
+            [awai.wnfs.batch-store :as batch]
+            #?(:cljs ["node:crypto" :as crypto])
+            #?(:cljs ["node:os" :as os])
             [awai.graph.drive :as drive]
             [awai.graph.tree :as t]
             #?(:cljs ["node:fs" :as fs])
@@ -70,6 +73,22 @@
                               (catch :default e (if (and (= :head-conflict (:code (ex-data e))) (> left 1)) nil (throw e)))))]
              (if saved {:sequence (:sequence saved) :changed (count changes)} (recur (dec left)))))))
 
+     (defn warm-up!
+       "Saves random data to a throwaway store a few times, with the drive's own threads, so that the first real save does
+  not run code that has yet to be compiled. Takes about half a second. The drive isn't touched."
+       [d]
+       (let [scratch (fs/mkdtempSync (path/join (os/tmpdir) "awai-warm-")) source (path/join scratch "source")]
+         (try
+           (dotimes [i 1000]
+             (fs/mkdirSync (str source "/" (mod i 50)) #js {:recursive true})
+             (fs/writeFileSync (str source "/" (mod i 50) "/" i) (crypto/randomBytes 4096)))
+           (dotimes [i 3]
+             (let [dir (path/join scratch (str "drive" i)) _ (fs/mkdirSync dir)
+                   store (batch/batch-store (path/join dir "blocks"))]
+               (save! (assoc d :dir dir :ctx (assoc (:ctx d) :store store :nodes (atom {}))) source #js {:op "save"} 0)
+               ((:close store))))
+           (finally (fs/rmSync scratch #js {:recursive true})))))
+
      (defn start
        "Serves at `socket`. (open) opens the drive; after any failure it is opened again, since a store that failed to
   write stays failed. Calls (ready). Returns the server, to `.close`."
@@ -105,7 +124,6 @@
                                                  (if (> @size max-body) (.destroy request) (vswap! parts conj part))))
                            (.on request "end" #(respond (.toString (js/Buffer.concat (into-array @parts))) response))))))
              listen #(.listen server socket ready)]
-         (drive/start-threads! @d)
          ;; A socket nobody answers was left by a process that was killed.
          (if (fs/existsSync socket)
            (let [probe (net/connect socket)]
