@@ -2066,6 +2066,40 @@
                   (do (sb h (+ qbuf qlen) b) (recur (+ pos 1) len (+ qlen 1) big))
                   (recur (+ pos 1) len qlen 1)))))))))
 
+(defn- read-session [h :i64 head :i64 w :i64] :i64
+  (let [buf (alloc h 65536) qbuf (alloc h 4104) key (alloc h 40) hdr (alloc h 8)]
+    (loop [pos 0 len 0 qlen 0 big 0 cur head]
+      (if (= pos len)
+        (let [k (c3 h F-READ 0 buf 65536)]
+          (if (<= k 0) (do (c1 h F-FREE buf) (c1 h F-FREE qbuf) (c1 h F-FREE key) (c1 h F-FREE hdr) 0)
+            (recur 0 k qlen big cur)))
+        (let [b (lb h (+ buf pos))]
+          (if (= b 0)
+            (let [cur (if (newer? h)
+                        (do (g! h V-SOFT 0)
+                            (when (disk? h)
+                              (let [u (alloc h UNIT)] (do (g! h V-CHANGED (changed-at h)) (read-log h u 0) (c1 h F-FREE u))))
+                            (hold h w))
+                        cur)]
+              (do (if (or (= big 1) (= qlen 0))
+                    (do (st h hdr -1) (write-all h 1 hdr 8))
+                    (do (sb h (+ qbuf qlen) 0)
+                        (st h key qbuf) (st h (+ key 8) qlen)
+                        (let [f (find-sorted h (g h V-FILES) key)]
+                          (if (= f 0)
+                            (do (st h hdr -1) (write-all h 1 hdr 8))
+                            (let [sz (ld h (+ f 32)) tp (ld h (+ f 40)) dmg (ld h (+ f 72))]
+                              (do (need h (= dmg 0) "damaged")
+                                  (st h hdr sz)
+                                  (write-all h 1 hdr 8)
+                                  (when (> sz 0)
+                                    (if (not= tp 0) (write-all h 1 tp sz)
+                                      (do (g! h V-SOFT 0) (read-entry h f 1 w))))))))))
+                  (recur (+ pos 1) len 0 0 cur)))
+            (if (< qlen 4096)
+              (do (sb h (+ qbuf qlen) b) (recur (+ pos 1) len (+ qlen 1) big cur))
+              (recur (+ pos 1) len qlen 1 cur))))))))
+
 ;; ---- commands -------------------------------------------------------------------------------------------------
 (defn- read-ops [h :i64 file :i64 changes :i64 tag-ops :i64] :i64
   ;; NUL-ended fields, the letter and the path being one: A+path file mtime mode | R+path | T+path tag (adds it) | U+path tag (removes it)
@@ -2198,6 +2232,7 @@
 (defn- run [h :i64] :i64
   (let [command (arg h 1) w (threads h)]
     (cond (is? h command "zstd-test") (zstd-test h)
+          (is? h command "fsmonitor") (fsmonitor h)
           (is? h command "ask") (ask h)
           (is? h command "serve") (serve h w)
           (is? h command "format") (let [p (arg h 3)] (do (format-disk h (arg h 2) (number h p)) (print-text h "formatted\n")))
@@ -2270,7 +2305,7 @@
 (defn- ask [h :i64] :i64
   (let [_ (bind-sockets h) _ (c2 h F-SIGNAL 13 1) name (socket-name h (arg h 2)) fd (new-socket h) argc (g h V-ARGC) p (alloc h 65536) control (c2 h F-CALLOC 1 32)
         n (loop [i 3 n 0] (if (= i argc) n (let [k (+ 1 (c1 h F-STRLEN (arg h i)))] (do (need h (<= (+ n k) 65536) "the question is too long") (copy h (+ p n) (arg h i) k) (recur (+ i 1) (+ n k))))))
-        sess? (and (> argc 3) (is? h (arg h 3) "session")) clen (if sess? 24 20)]
+        sess? (and (> argc 3) (or (is? h (arg h 3) "session") (is? h (arg h 3) "read-session"))) clen (if sess? 24 20)]
     (do (need h (> n 0) "missing argument") (need h (= 0 (s32 (c3 h F-CONNECT fd name 106))) "no one answers there")
         (if sess?
           (do (st h control (bit-or 24 (shl 65535 32))) (st h (+ control 8) (bit-or 1 (shl 0 32))) (st h (+ control 16) (bit-or 1 (shl 2 32)))) ; SCM_RIGHTS: 0, 1 and 2
@@ -2278,6 +2313,24 @@
         (let [sent (c3 h F-SENDMSG fd (message-of h p n control clen) 0)]
           (do (need h (> sent 0) "no one answers there") (write-all h fd (+ p sent) (- n sent)) (c2 h F-SHUTDOWN fd 1)
               (let [k (c3 h F-READ fd p 1)] (c1 h F-EXIT (if (= k 1) (lb h p) 70))))))))
+(defn- fsmonitor [h :i64] :i64 ; SOCKET VERSION TOKEN [PREFIX]
+  (let [_ (bind-sockets h) _ (c2 h F-SIGNAL 13 1) name (socket-name h (arg h 2)) fd (new-socket h)
+        argc (g h V-ARGC) p (alloc h 65536)
+        n (loop [i 3 n 0]
+            (if (= i argc) n
+              (let [k (+ 1 (c1 h F-STRLEN (arg h i)))]
+                (do (need h (<= (+ n k) 65536) "the question is too long")
+                    (copy h (+ p n) (arg h i) k)
+                    (recur (+ i 1) (+ n k))))))]
+    (do (need h (> n 0) "missing argument")
+        (need h (= 0 (s32 (c3 h F-CONNECT fd name 106))) "no one answers there")
+        (write-all h fd p n)
+        (c2 h F-SHUTDOWN fd 1)
+        (let [tot (loop [tot 0]
+                    (let [k (c3 h F-READ fd p 65536)]
+                      (if (<= k 0) tot (do (write-all h 1 p k) (recur (+ tot k))))))]
+          (do (c1 h F-CLOSE fd) (c1 h F-FREE p) (c1 h F-FREE name)
+              (need h (> tot 0) "no answer") 0)))))
 (defn- answered [h :i64 status :i64] :i64 ; says how it went, and ends the copy
   (do (when (not= 0 (g h V-CONN)) (let [p (alloc h 8)] (do (sb h p status) (c3 h F-WRITE (g h V-CONN) p 1)))) (c1 h F-EXIT status)))
 (defn- reply [h :i64 fd :i64 head :i64 w :i64] :i64 ; in a copy of the holder
@@ -2302,7 +2355,8 @@
                  (or (is? h command "links") (or (is? h command "grep") (is? h command "sql"))))))))]
     (do (cond (is? h command "stop") (do (c1 h F-UNLINK (g h V-SOCKET)) (c2 h F-KILL (g h V-PARENT) 15) (c2 h F-KILL (l32-of (c1 h F-GETPPID 0)) 15))
               (is? h command "session") (do (need h ok3? "session requires stdin") (sql-session h w))
-              :else (do (need h allowed? "list | cat | hash | search | find | links | grep | sql | session | stop") (answer h command head root w)))
+              (is? h command "read-session") (do (need h ok3? "session requires stdin") (read-session h head w))
+              :else (do (need h allowed? "list | cat | hash | search | find | links | grep | sql | session | read-session | stop") (answer h command head root w)))
         (say-end h) (answered h 0))))
 (defn- l32-of [x :i64] :i64 (bit-and x 4294967295))
 (defn- changed-at [h :i64] :i64 (do (c2 h F-FSTAT (g h V-DISK) (g h V-STAT)) (+ (* 1000000000 (ld h (+ (g h V-STAT) 48))) (ld h (+ (g h V-STAT) 56)))))
@@ -2352,6 +2406,15 @@
         in (alloc h 300000) _ (pread-all h fd in n 0)]
     (if (is? h (arg h 3) "c") (print h (zout h) (zstd h in n (zout h)))
       (let [out (alloc h 300000)] (print h out (unzstd h in n out CHUNK))))))
+(defn- fsmonitor-fast [h :i64] :i64
+  (do (bind h F-EXIT "_exit") (bind h F-MALLOC "malloc") (bind h F-CALLOC "calloc") (bind h F-FREE "free")
+      (bind h F-MEMCPY "memcpy") (bind h F-MEMCMP "memcmp") (bind h F-STRLEN "strlen")
+      (bind h F-WRITE "write") (bind h F-READ "read") (bind h F-CLOSE "close")
+      (bind h V-ARGV "_NSGetArgv") (g! h V-ARGV (ld h (c1 h V-ARGV 0)))
+      (bind h V-ARGC "_NSGetArgc") (g! h V-ARGC (l32 h (c1 h V-ARGC 0)))
+      (if (and (>= (g h V-ARGC) 2) (is? h (arg h 1) "fsmonitor"))
+        (do (fsmonitor h) (c1 h F-EXIT 0))
+        0)))
 (defn main [] :i64
   (let [h (__r6-as :i64 (typed-cap-call :gpu/compute :string :string ""))]
-    (do (start h) (zstd-tables h (vector-alloc Z-ALL) (vector-alloc (+ 64 (shr Z-ROOM 3))) (vector-alloc (* 2 Z-H5))) (run h) (say-end h) (c1 h F-EXIT 0))))
+    (do (fsmonitor-fast h) (start h) (zstd-tables h (vector-alloc Z-ALL) (vector-alloc (+ 64 (shr Z-ROOM 3))) (vector-alloc (* 2 Z-H5))) (run h) (say-end h) (c1 h F-EXIT 0))))
