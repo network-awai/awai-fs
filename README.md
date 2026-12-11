@@ -124,3 +124,7 @@ private tree and upstream reads a CLJC private tree. Frozen source generators,
 versions and receipts are in `test/corpus`. CI replays the frozen corpus without
 running Rust. Process recovery is distinct from OS reboot, physical power loss
 and independent-node durability.
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE). Dependencies keep their own licenses.

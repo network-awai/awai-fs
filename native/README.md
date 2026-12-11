@@ -45,5 +45,9 @@ two ways a save could report success and not be readable; both are fixed. What r
 - `AWAI_SEQUENCE=N` reads commit N instead of the newest, for when the newest is damaged.
 - Damage to the list of files, rather than to their contents, is not repaired by saving again.
 
+**Trial, 2026-12-11.** A 178 MB folder of 2,303 made-up and open source files was saved, edited, and saved again after 15
+attempts at killing a save. Every restore matched its source in content, mode and time, and the first commit was still
+readable at the end of the edits.
+
 **Not here.** Reclaiming space, history and differences between commits, and the Finder service stay in `.cljc`. Not used
 by any product, and not independently reviewed.
