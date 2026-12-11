@@ -17,7 +17,9 @@ awaifs links    DRIVE KEY PATH out|in|both STEPS   what can be reached from a fi
 awaifs grep     DRIVE KEY names|lines TEXT      the files that hold it, or PATH:NUMBER:LINE; a plain text, not a pattern
 awaifs sql      DRIVE KEY QUERY                 read-only Ontology SQL over File, Tag, and Link (JSON output)
 awaifs serve    DRIVE KEY SOCKET                stays, and answers `ask` from memory, until `ask SOCKET stop`
-awaifs ask      SOCKET COMMAND ...              list, cat, hash, search, find, links, grep, sql, session or stop, without DRIVE and KEY
+awaifs ask      SOCKET COMMAND ...              list, cat, hash, search, find, links, grep, sql, session, read-session or stop, without DRIVE and KEY
+awaifs fsmonitor SOCKET VERSION TOKEN [PREFIX]  Git core.fsmonitor v2 hook client for `native/mount.mts`
+node native/mount.mts AWAIFS DRIVE KEY MOUNTPOINT [--fsmonitor-socket SOCK] [--serve-socket SOCK]
 ```
 
 KEY is a file of 32 bytes. OPERATIONS is described at `read-ops`. A save prints its number and commit only once it is
@@ -26,9 +28,30 @@ durable; every failure exits with a status other than 0. `AWAI_THREADS` (default
 **Staying.** `serve` decrypts the newest commit's names, tags and texts into memory, and writes none of it to a disk itself; macOS may
 swap it out, encrypted. It sees each later save before it answers. `ask SOCKET session` keeps a forked read-only SQL session open
 (reading NUL-terminated queries on stdin and writing one JSON line per query on stdout, refreshing on newer saves); `osdk/query.mts`
-uses it to serve both read-only Ontology SQL and Ayatori Datalog over `File`, `Tag`, and `Link` from the same saved record. Up to `AWAI_CACHE_MIB` (default 512) of text is kept; the
+uses it to serve both read-only Ontology SQL and Ayatori Datalog over `File`, `Tag`, and `Link` from the same saved record.
+`ask SOCKET read-session` keeps a persistent read-only file-content session open (reading NUL-terminated paths on stdin and streaming
+`<int64 length><bytes>` from the resident cache or verified disk reads). Up to `AWAI_CACHE_MIB` (default 512) of text is kept; the
 rest is read again when asked. Only the same user can reach its socket, and whoever can may read everything. It exits 70 to
 an asker if an answer broke off.
+
+**Folder mount and Git `fsmonitor` (AWAI-4420).** `native/mount.mts` mounts an encrypted folder or `awai-disk-1` drive as an ordinary
+folder via an unprivileged loopback NFSv3 server on `127.0.0.1` (no `sudo`, kernel extensions, Finder registration, or GUI prompts;
+requires Node 24+). Ordinary programs can read, write, edit, truncate, `chmod`/`utimes`, rename, hardlink, `mkdir`/`rmdir`, remove,
+and run `git` in place. Durable writes (`fsync` / `COMMIT` / `O_SYNC` / synchronous metadata updates) call `awaifs save` and only
+return `OK` once the encrypted commit is durable on disk; failed commits (full disk, killed save, or underlying pack/head/disk
+corruption) fail closed with `ENOSPC`/`EIO`. When mounted with `--serve-socket SOCK`, `awaifs ask SOCK find|grep|sql` queries the
+same mounted drive directly from memory. For fast `git status` inside the mounted folder without scanning the tree, configure:
+
+```
+git config core.fsmonitor "'/path/to/awaifs' fsmonitor '/path/to/fsmonitor.sock'"
+git config core.fsmonitorHookVersion 2
+git config fsmonitor.allowRemote true
+git config core.untrackedCache true
+```
+
+Send `SIGTERM` / `SIGINT` to `native/mount.mts` to unmount cleanly (`umount`). Symbolic links and extended attributes remain
+unsupported (macOS AppleDouble `._*` sidecars are refused); empty directories exist in memory during a mount session and are not
+stored in `awai-graph-v1`.
 
 **What it may do.** It is built with Amu's `amu-program-metal` profile (amu ADR 0405), which lets a program call any
 function of macOS. So it can do whatever its user can: Amu does not hold it to some files, and it is not only file access
