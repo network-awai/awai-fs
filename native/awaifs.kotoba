@@ -51,6 +51,8 @@
 (def V-ZBIT 2384) (def V-ZT 2392) (def V-ZPOS 2400) (def V-R0 2408) (def V-R1 2416) (def V-R2 2424) (def V-OUTDIR 2432) (def V-SEEN 2440)
 (def V-SIGN 2448) (def V-ZLIT 2456) (def V-ZHT 2464) (def V-ZAL 2472) (def V-ZOUT 2480) (def V-SORT 2488) (def V-EDITS 2496) (def V-ROOT 2504) (def V-FROM 1712) (def V-CUT 1720) (def V-CHANGES 1728) (def V-NEXT 1736) (def V-TAKEN 1744) (def V-BASE 1752) (def F-FUTIMENS 1760) (def V-SOFT 1768) (def V-BAD 1776) (def V-BADFILE 1784) (def V-GO-ON 1792) (def V-KEEP 1800)
 
+(def V-DISK 2568) (def V-END 2576) (def V-DSIZE 2584) (def V-HEADS 2592) (def V-PSTART 2600) (def V-DID 2608) (def V-CHAIN 2616)
+(def V-NREAD 2624) (def F-PWRITE 2640) (def F-LSEEK 2648) (def F-FTRUNCATE 2656)
 (defn- text-at [h :i64 p :i64 s :string] :i64
   (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
     (loop [i 0] (if (= i n) (do (sb h (+ p n) 0) n) (do (sb h (+ p i) (vector-at v i)) (recur (+ i 1)))))))
@@ -192,6 +194,87 @@
             (c3 h F-SHA (+ to 64) (+ n 16) to)
             (+ n 16)))))
 
+;; ---- disk ------------------------------------------------------------------------------------------------------
+;; awai-disk-1: a drive in one file, without a file system (docs/awai-disk-1.md). Units of 4,096 bytes: a label first and last,
+;; two marks, then from unit 8 a log of records, each a unit of its own. A pack's bytes start in the unit after its record.
+;; A head's record holds it. Each record names the one before by hash, so nothing from an unfinished save is taken for new.
+(def UNIT 4096) (def DISK-LABEL 3552024283863668545) (def DISK-RECORD 3549757151016736577) (def DISK-MARK 3552023223006746433) (def DISK-START 32768)
+(defn- round-up [n :i64] :i64 (bit-and (+ n 4095) -4096))
+(defn- unit-sum [h :i64 p :i64] :i64 (c3 h F-SHA p 224 (+ p 224))) ; the last 32 of its first 256 bytes
+(defn- unit-good? [h :i64 p :i64 kind :i64] :bool
+  (let [sum (+ (g h V-GCM) 1152)] (and (= kind (ld h p)) (do (c3 h F-SHA p 224 sum) (same? h sum (+ p 224) 32)))))
+(defn- read-unit? [h :i64 p :i64 at :i64] :bool (= UNIT (c6 h F-PREAD (g h V-DISK) p UNIT at 0 0)))
+(defn- write-unit [h :i64 p :i64 at :i64] :i64
+  (do (unit-sum h p) (need h (= UNIT (c6 h F-PWRITE (g h V-DISK) p UNIT at 0 0)) "write failed")))
+(defn- new-unit-at [h :i64 kind :i64] :i64 (let [p (c2 h F-CALLOC 1 UNIT)] (do (st h p kind) (copy h (+ p 32) (g h V-DID) 16) p)))
+(defn- format-disk [h :i64 path :i64 megabytes :i64] :i64 ; a new file: never one that exists
+  (let [_ (need h (and (>= megabytes 1) (<= megabytes 16777216)) "bad size") size (* megabytes 1048576)
+        fd (s32 (c2 h F-OPEN path 2818)) ; O_RDWR, O_CREAT, O_EXCL, O_NOFOLLOW
+        _ (need h (>= fd 0) "cannot create the disk: does it exist already?")
+        p (do (g! h V-DISK fd) (g! h V-TEMP path) (g! h V-DID (alloc h 16)) (c2 h F-RANDOM (g h V-DID) 16) (new-unit-at h DISK-LABEL))]
+    (do (need h (= 0 (s32 (c2 h F-FCHMOD fd 384))) "cannot create the disk") (need h (= 0 (s32 (c2 h F-FTRUNCATE fd size))) "cannot create the disk")
+        (st h (+ p 8) 1) (st h (+ p 16) size) (st h (+ p 24) UNIT)
+        (write-unit h p (- size UNIT)) (sync-fd h fd) (write-unit h p 0) (sync-fd h fd) (g! h V-TEMP 0)
+        (sync-dir h (parent-of h path)))))
+(defn- parent-of [h :i64 path :i64] :i64
+  (let [n (c1 h F-STRLEN path) p (dup h path (+ n 1))
+        k (loop [i (- n 1)] (if (or (< i 0) (= 47 (lb h (+ p i)))) i (recur (- i 1))))]
+    (cond (< k 0) (cstr h ".") (= k 0) (cstr h "/") :else (do (sb h (+ p k) 0) p))))
+(defn- disk-label? [h :i64 p :i64 at :i64 size :i64] :bool
+  (and (and (read-unit? h p at) (unit-good? h p DISK-LABEL)) (and (= 1 (ld h (+ p 8))) (and (= size (ld h (+ p 16))) (= UNIT (ld h (+ p 24)))))))
+(defn- open-disk [h :i64 path :i64 write? :bool] :i64
+  (let [fd (s32 (c2 h F-OPEN path (if write? 294 260))) ; O_RDWR, O_EXLOCK, O_NONBLOCK, O_NOFOLLOW
+        _ (need h (>= fd 0) "cannot open the disk: is it in use?")
+        _ (do (g! h V-DISK fd) (c2 h F-FSTAT fd (g h V-STAT))) size (st-size h) p (alloc h UNIT)
+        _ (need h (and (regular? h) (>= size 1048576)) "not an AwaiFS disk")
+        first? (disk-label? h p 0 size)
+        _ (when (not first?)
+            (do (need h (disk-label? h p (- size UNIT) size) "not an AwaiFS disk") (notice h "the disk's first label is damaged; the second was used" 0 0)))]
+    (do (g! h V-DSIZE size) (g! h V-DID (dup h (+ p 32) 16)) (g! h V-HEADS (vnew h)) (g! h V-CHAIN (c2 h F-CALLOC 1 32))
+        (copy h (g h V-CHAIN) (+ p 224) 32) (g! h V-END DISK-START)
+        (let [marked (loop [i 1 most 0]
+                       (if (> i 2) most
+                         (recur (+ i 1) (if (and (and (read-unit? h p (* i UNIT)) (unit-good? h p DISK-MARK)) (and (same? h (+ p 32) (g h V-DID) 16) (> (ld h (+ p 8)) most))) (ld h (+ p 8)) most))))]
+          (read-log h p marked)))))
+(defn- read-log [h :i64 p :i64 marked :i64] :i64 ; every record. The log ends at the first unit that is not one, but not before the mark
+  (loop [at DISK-START lost 0]
+    (let [room? (<= (+ at UNIT) (- (g h V-DSIZE) UNIT))
+          good? (and room? (and (read-unit? h p at) (and (unit-good? h p DISK-RECORD) (same? h (+ p 32) (g h V-DID) 16))))
+          next (if good? (and (or (= lost 1) (same? h (+ p 48) (g h V-CHAIN) 32)) (and (= (ld h (+ p 24)) at) (>= (ld h (+ p 16)) 0))) false)]
+      (if next
+        (let [kind (ld h (+ p 8)) n (ld h (+ p 16)) end (+ at UNIT (if (= kind 1) (round-up n) 0))]
+          (do (need h (and (or (= kind 1) (= kind 2)) (<= end (- (g h V-DSIZE) UNIT))) "unknown record on the disk")
+              (copy h (g h V-CHAIN) (+ p 224) 32)
+              (if (= kind 1) (index-range h (g h V-DISK) (+ at UNIT) n 1)
+                (do (vput h (g h V-HEADS) (dup h p 256)) 0))
+              (g! h V-END end) (g! h V-LAST (+ 1 (g h V-LAST)))
+              (recur end 0)))
+        (if (< at marked) ; what was saved is damaged: go on from the next record, if this is a reading that goes on
+          (do (when (= lost 0) (claim h false "the disk's log is damaged")) (recur (+ at UNIT) 1))
+          0)))))
+(defn- new-record [h :i64 kind :i64 n :i64 at :i64] :i64
+  (let [p (new-unit-at h DISK-RECORD)]
+    (do (st h (+ p 8) kind) (st h (+ p 16) n) (st h (+ p 24) at) (copy h (+ p 48) (g h V-CHAIN) 32) p)))
+(defn- put-record [h :i64 p :i64 at :i64] :i64 (do (write-unit h p at) (copy h (g h V-CHAIN) (+ p 224) 32) (c1 h F-FREE p)))
+(defn- begin-disk-pack [h :i64] :i64
+  (let [at (g h V-END)]
+    (do (g! h V-PSTART at) (g! h V-FD (g h V-DISK)) (g! h V-SIZE (+ at UNIT))
+        (need h (= (+ at UNIT) (c3 h F-LSEEK (g h V-DISK) (+ at UNIT) 0)) "write failed"))))
+(defn- end-disk-pack [h :i64] :i64 ; its bytes must last before a record may name them
+  (let [at (g h V-PSTART) n (- (g h V-SIZE) at UNIT)]
+    (do (flush-batch h) (sync-fd h (g h V-DISK))
+        (put-record h (new-record h 1 n at) at)
+        (g! h V-END (+ at UNIT (round-up n))) (g! h V-LAST (+ 1 (g h V-LAST))) (g! h V-FD 0)
+        (loop [i 0]
+          (when (< i (g h V-NREC))
+            (let [a (+ (g h V-RECS) (* i 64) 32)] (do (when (= 0 (ld h a)) (st h a 1)) (recur (+ i 1)))))))))
+(defn- save-disk-head [h :i64 sealed :i64 sequence :i64] :i64
+  (let [at (g h V-END) p (new-record h 2 sequence at)]
+    (do (need h (<= (+ at UNIT) (- (g h V-DSIZE) UNIT)) "the disk is full")
+        (copy h (+ p 96) sealed 92) (put-record h p at) (sync-fd h (g h V-DISK)) (g! h V-END (+ at UNIT))
+        (let [m (new-unit-at h DISK-MARK)] ; says how far the log goes, once it does. It need not last yet
+          (do (st h (+ m 8) (+ at UNIT)) (write-unit h m (* UNIT (+ 1 (rem sequence 2)))))))))
+
 ;; ---- block store ----------------------------------------------------------------------------------------------
 ;; A record is 64 bytes: hash (32), pack (8), offset (8), length (8). The table maps a hash to its record, plus one.
 (defn- slot-of [h :i64 hash :i64] :i64 ; the table slot that has this hash, or the empty one where it belongs
@@ -218,25 +301,30 @@
 (defn- record [h :i64 hash :i64] :i64 ; its address, or 0
   (let [r (ld h (+ (g h V-TABLE) (* 8 (slot-of h hash))))] (if (= r 0) 0 (+ (g h V-RECS) (* (- r 1) 64)))))
 (defn- pack-path [h :i64 n :i64] :i64
-  (let [name (numbered-name h "pack-" n ".car")] (join h (g h V-BLOCKS) name 17)))
+  (if (disk? h) (dup h (g h V-DIR) (+ 1 (c1 h F-STRLEN (g h V-DIR))))
+    (let [name (numbered-name h "pack-" n ".car")] (join h (g h V-BLOCKS) name 17))))
+(defn- disk? [h :i64] :bool (not= 0 (g h V-DISK)))
 (defn- index-pack [h :i64 n :i64] :i64
   (let [path (pack-path h n) fd (if (soft? h) (s32 (c2 h F-OPEN path 260)) (open-read h path))]
     (when (claim h (>= fd 0) "a pack cannot be opened")
       (do (c2 h F-FSTAT fd (g h V-STAT))
-        (let [size (st-size h)]
-          (when (claim h (and (regular? h) (and (>= size 18) (<= size 268435456))) "pack-byte-bound")
-              (let [whole size
-                    p (if (soft? h) (alloc h (+ whole 8)) (c6 h F-MMAP 0 whole 1 2 fd 0))
+          (index-range h fd 0 (if (regular? h) (st-size h) 0) n) (c1 h F-CLOSE fd) (c1 h F-FREE path)))))
+(defn- index-range [h :i64 fd :i64 base :i64 size :i64 n :i64] :i64 ; the pack in `size` bytes of a file, from `base`
+          (when (claim h (and (>= size 18) (<= size 268435456)) "pack-byte-bound")
+              (let [whole size lead (bit-and base 16383) ; a mapping starts at a page
+                    p (if (soft? h) (alloc h (+ whole 8)) (c6 h F-MMAP 0 (+ lead whole) 1 2 fd (- base lead)))
                     size (if (not (soft? h)) whole ; reading from a mapping would end the process at a read error
                            (loop [at 0 step 65536 bad 0]
                              (if (>= at whole) whole
-                               (let [k (c6 h F-PREAD fd (+ p at) (least step (- whole at)) at 0 0)]
+                               (let [k (c6 h F-PREAD fd (+ p at) (least step (- whole at)) (+ base at) 0 0)]
                                  (if (> k 0) (recur (+ at k) (if (= 0 (bit-and (+ at k) 65535)) 65536 step) bad)
                                    (if (> step 4096) (recur at 4096 bad) ; a part that cannot be read costs only what is in it
                                      (let [end (least whole (+ 4096 (bit-and at -4096)))]
                                        (do (when (= bad 0) (claim h false "part of a pack cannot be read"))
                                            (c3 h F-MEMSET (+ p at) 0 (- end at)) (recur end 4096 1)))))))))]
                 (do (need h (not= p -1) "cannot map a pack")
+                  (let [p (if (soft? h) p (+ p lead))]
+                   (do
                     (claim h (same? h p (+ (g h V-KEYS) 640) 18) "pack-header")
                     (loop [at 18 lost 0] ; after damage, the next thing that looks like a block: its hash is checked when it is used
                       (when (not= at size)
@@ -253,11 +341,11 @@
                                                            (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3)))))))]
                           (if (and sized? known?)
                             (do (when (and (= 538072321 (l32 h body)) (or (= lost 0) (= 0 (record h (+ body 4))))) ; CIDv1, raw, SHA-256
-                                  (remember h (+ body 4) n (+ at width 36) (- n2 36)))
+                                  (remember h (+ body 4) n (+ base at width 36) (- n2 36)))
                                 (recur (+ at width n2) 0))
                             (do (when (= lost 0) (do (claim h false (if (not sized?) "pack-varint" (if fits? "unsupported-cid" "truncated-pack"))) 0))
                                 (recur (+ at 1) 1)))))))
-                    (if (soft? h) (c1 h F-FREE p) (c2 h F-MUNMAP p whole)) (c1 h F-CLOSE fd) (c1 h F-FREE path)))))))))
+                    (if (soft? h) (c1 h F-FREE p) (c2 h F-MUNMAP (- p lead) (+ lead whole)))))))))
 (defn- refresh [h :i64] :i64
   (let [found (numbers-in h (g h V-BLOCKS) "pack-" ".car") count (u64-shift-right found 32) n (bit-and found 4294967295) last (g h V-LAST)]
     (do (claim h (and (= n count) (>= n last)) "missing-pack")
@@ -289,13 +377,15 @@
                                       (let [k (c6 h F-PREAD (g h V-RFD) (+ to at) (- n at) (+ (ld h (+ rec 40)) at) 0 0)] (if (> k 0) (recur (+ at k)) false))))]
             (do (c3 h F-SHA to n sum) (and whole? (same? h sum hash 32)))))))))
 (defn- flush-batch [h :i64] :i64
-  (do (write-all h (g h V-FD) (g h V-BUF) (g h V-BUFN)) (g! h V-BUFN 0)))
+  (do (when (disk? h) (need h (<= (round-up (g h V-SIZE)) (- (g h V-DSIZE) (* 2 UNIT))) "the disk is full")) ; and room for a head
+      (write-all h (g h V-FD) (g h V-BUF) (g h V-BUFN)) (g! h V-BUFN 0)))
 (defn- append [h :i64 p :i64 n :i64] :i64
   (do (when (> (+ n (g h V-BUFN)) 4194304) (flush-batch h))
       (copy h (+ (g h V-BUF) (g h V-BUFN)) p n)
       (g! h V-BUFN (+ n (g h V-BUFN))) (g! h V-SIZE (+ n (g h V-SIZE)))))
 (defn- commit-batch [h :i64] :i64
   (when (> (g h V-FD) 0)
+   (if (disk? h) (end-disk-pack h)
     (do (flush-batch h) (sync-fd h (g h V-FD))
         (let [n (loop [n (+ 1 (g h V-LAST))] (if (publish? h (pack-path h n)) n (recur (+ n 1))))]
           (do (sync-dir h (g h V-BLOCKS))
@@ -305,12 +395,12 @@
               (loop [i (+ 1 (g h V-LAST))] (when (< i n) (do (index-pack h i) (recur (+ i 1))))) ; another writer's
               (g! h V-LAST n)
               (c1 h F-CLOSE (g h V-FD)) (g! h V-FD 0)
-              (need h (= 0 (s32 (c1 h F-UNLINK (g h V-TEMP)))) "cannot remove a file") (g! h V-TEMP 0))))))
+              (need h (= 0 (s32 (c1 h F-UNLINK (g h V-TEMP)))) "cannot remove a file") (g! h V-TEMP 0)))))))
 (defn- store-block [h :i64 hash :i64 p :i64 n :i64] :i64
   (let [rec (record h hash)]
     (if (and (not= rec 0) (or (= 0 (ld h (+ rec 32))) (sound? h hash))) 0 ; stored already; a damaged one is stored again
       (do (when (= 0 (g h V-FD))
-            (do (g! h V-FD (temp-file h (g h V-BLOCKS) ".pending-XXXXXX")) (g! h V-SIZE 0)
+            (do (if (disk? h) (begin-disk-pack h) (do (g! h V-FD (temp-file h (g h V-BLOCKS) ".pending-XXXXXX")) (g! h V-PSTART 0) (g! h V-SIZE 0)))
                 (append h (+ (g h V-KEYS) 640) 18)))
           (let [m (+ 36 n) head (+ (g h V-KEYS) 704)
                 w (cond (< m 128) (do (sb h head m) 1)
@@ -322,7 +412,7 @@
                 (copy h (+ head w 4) hash 32)
                 (append h head (+ w 36)) (append h p n)
                 (remember h hash 0 (- (g h V-SIZE) n) n)
-                (when (>= (g h V-SIZE) 67108864) (commit-batch h))))))))
+                (when (>= (- (g h V-SIZE) (g h V-PSTART)) 67108864) (commit-batch h))))))))
 (defn- put-object [h :i64 kind :i64 p :i64 n :i64] :i64 ; a new copy of its ref
   (let [to (g h V-PACKED) m (seal h kind p n to) ref (dup h to 64)]
     (do (store-block h ref (+ to 64) m) ref)))
@@ -1259,21 +1349,27 @@
 (defn- head-aad [h :i64 name :i64] :i64 ; "awai-graph-v1/head/head-NNNNNNNN"
   (let [a (alloc h 64)]
     (do (st h a 32) (text-at h (+ a 8) "awai-graph-v1/head/") (copy h (+ a 27) name 13) a)))
+(defn- read-head-file [h :i64 name :i64] :i64
+  (let [fd (open-read h (join h (g h V-DIR) name 13)) p (alloc h 4096)]
+    (do (c2 h F-FSTAT fd (g h V-STAT)) (need h (and (regular? h) (= 92 (st-size h))) "invalid-head") (pread-all h fd p 92 0) (c1 h F-CLOSE fd) p)))
 (defn- load-head [h :i64 asked :i64] :i64 ; the newest commit, or the one asked for; 0 if there is none
-  (let [n (if (> asked 0) asked (bit-and (numbers-in h (g h V-DIR) "head-" "") 4294967295))]
+  (let [heads (g h V-HEADS) n (cond (> asked 0) asked (= 0 heads) (bit-and (numbers-in h (g h V-DIR) "head-" "") 4294967295)
+                                    :else (loop [i 0 most 0] (if (= i (vlen h heads)) most (let [k (ld h (+ (vat h heads i) 16))] (recur (+ i 1) (if (> k most) k most))))))]
     (if (= n 0) 0
-      (let [name (numbered-name h "head-" n "") fd (open-read h (join h (g h V-DIR) name 13)) p (alloc h 4096)
-            _ (c2 h F-FSTAT fd (g h V-STAT)) size (st-size h)
-            _ (need h (and (regular? h) (= size 92)) "invalid-head")
-            _ (pread-all h fd p size 0) _ (c1 h F-CLOSE fd) ref (alloc h 96)
+      (let [name (numbered-name h "head-" n "") p (if (= 0 heads) (read-head-file h name)
+                (let [at (loop [i 0] (if (= i (vlen h heads)) 0 (if (= n (ld h (+ (vat h heads i) 16))) (vat h heads i) (recur (+ i 1)))))] (do (need h (not= at 0) "there is no such commit") (+ at 96))))
+            ref (alloc h 96)
             _ (gcm-open h (kind-at h K-HEAD) p (head-aad h name) (+ p 12) 80 ref)
             c (load-commit h ref)]
         (do (need h (= n (ld h (+ c 8))) "head-sequence") c)))))
 (defn- save-head [h :i64 ref :i64 sequence :i64] :i64
-  (let [name (numbered-name h "head-" sequence "") p (alloc h 128) fd (temp-file h (g h V-DIR) ".head-XXXXXX") temp (g h V-TEMP)]
+  (let [name (numbered-name h "head-" sequence "") p (alloc h 128)]
     (do (c2 h F-RANDOM p 12)
         (gcm-seal h (kind-at h K-HEAD) p (head-aad h name) ref 64 (+ p 12))
-        (write-all h fd p 92) (sync-fd h fd) (c1 h F-CLOSE fd)
+        (if (disk? h) (save-disk-head h p sequence) (save-head-file h name p sequence)))))
+(defn- save-head-file [h :i64 name :i64 p :i64 sequence :i64] :i64
+  (let [fd (temp-file h (g h V-DIR) ".head-XXXXXX") temp (g h V-TEMP)]
+    (do (write-all h fd p 92) (sync-fd h fd) (c1 h F-CLOSE fd)
         (when (= sequence 1) (sync-dir h (g h V-DIR))) ; the name `blocks` must last before a head that needs it
         (let [ok? (publish? h (join h (g h V-DIR) name 13))]
           (do (when ok? (do (sync-dir h (g h V-DIR)) (when (= sequence 1) (sync-dir h (join-text h (g h V-DIR) ".."))))) ; a new drive's own name
@@ -1641,18 +1737,21 @@
         (set-kind h K-CHUNK secret "chunk") (set-kind h K-LIST secret "list") (set-kind h K-NODE secret "node")
         (set-kind h K-COMMIT secret "commit") (set-kind h K-TAGS secret "tags") (set-kind h K-HEAD secret "head")
         (c3 h F-MEMSET secret 0 32)
-        (when new? (c2 h F-MKDIR dir 448)) (g! h V-DIR dir)
+        (g! h V-DIR dir)
+        (if (and (= 0 (s32 (c2 h F-LSTAT dir (g h V-STAT)))) (regular? h)) (open-disk h dir new?) (open-folder h dir new?)))))
+(defn- open-folder [h :i64 dir :i64 new? :bool] :i64
+  (do (when new? (c2 h F-MKDIR dir 448))
         (let [blocks (join-text h dir "blocks")]
           (do (when new? (c2 h F-MKDIR blocks 448)) (g! h V-BLOCKS blocks)
               (need h (and (= 0 (s32 (c2 h F-LSTAT blocks (g h V-STAT)))) (directory? h)) "invalid-store-root")))
-        (refresh h))))
+        (refresh h)))
 (defn- start [h :i64] :i64
   (do (bind h F-EXIT "_exit") (bind h F-MALLOC "malloc") (bind h F-CALLOC "calloc") (bind h F-REALLOC "realloc") (bind h F-FREE "free")
       (bind h F-MEMCPY "memcpy") (bind h F-MEMSET "memset") (bind h F-MEMCMP "memcmp") (bind h F-STRLEN "strlen")
       (bind h F-WRITE "write") (bind h F-READ "read") (bind h F-OPEN "open") (bind h F-CLOSE "close") (bind h F-PREAD "pread")
       (bind h F-FSTAT "fstat") (bind h F-BULK "getattrlistbulk") (bind h F-CHDIR "chdir") (bind h F-FUTIMENS "futimens") (bind h F-LSTAT "lstat") (bind h F-MKDIR "mkdir") (bind h F-OPENDIR "opendir") (bind h F-READDIR "readdir")
       (bind h F-CLOSEDIR "closedir") (bind h F-LINK "link") (bind h F-UNLINK "unlink") (bind h F-MKSTEMP "mkstemp") (bind h F-FCNTL "fcntl")
-      (bind h F-FCHMOD "fchmod") (bind h F-HMAC "CCHmac") (bind h F-SHA "CC_SHA256") (bind h F-SHA-INIT "CC_SHA256_Init")
+      (bind h F-FCHMOD "fchmod") (bind h F-PWRITE "pwrite") (bind h F-LSEEK "lseek") (bind h F-FTRUNCATE "ftruncate") (bind h F-HMAC "CCHmac") (bind h F-SHA "CC_SHA256") (bind h F-SHA-INIT "CC_SHA256_Init")
       (bind h F-SHA-UPDATE "CC_SHA256_Update") (bind h F-SHA-FINAL "CC_SHA256_Final") (bind h F-GCM-INIT "ccgcm_init")
       (bind h F-GCM-IV "ccgcm_set_iv") (bind h F-GCM-AAD "ccgcm_aad") (bind h F-GCM-UPDATE "ccgcm_update") (bind h F-GCM-FINAL "ccgcm_finalize")
       (bind h F-MMAP "mmap") (bind h F-MUNMAP "munmap") (bind h F-PIPE "pipe") (bind h F-FORK "fork") (bind h F-WAITPID "waitpid")
@@ -1682,7 +1781,9 @@
   (let [p (c1 h F-GETENV (cstr h "AWAI_THREADS")) n (if (= p 0) 8 (number h p))] (do (need h (<= n 16) "bad number") n)))
 (defn- run [h :i64] :i64
   (let [command (arg h 1) w (threads h)]
-    (if (is? h command "zstd-test") (zstd-test h)
+    (cond (is? h command "zstd-test") (zstd-test h)
+          (is? h command "format") (let [p (arg h 3)] (do (format-disk h (arg h 2) (number h p)) (print-text h "formatted\n")))
+          :else
       (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
             save? (or (is? h command "save") (is? h command "save-dir"))
             _ (open-drive h (arg h 2) (arg h 3) save?) older (c1 h F-GETENV (cstr h "AWAI_SEQUENCE")) _ (need h (or (= older 0) (not save?)) "a save follows the newest commit")
@@ -1715,7 +1816,7 @@
               (do (restore h root 4 w)
                   (print-text h (string-concat "commit " (string-concat (string-from-i64 (ld h (+ head 8))) (string-concat ", " (string-concat (string-from-i64 (ld h (+ head 40))) " files\n"))))))
               (is? h command "search") (search h (if (= head 0) 0 (ld h (+ head 48))))
-              :else (die h "save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
+              :else (die h "format FILE MEBIBYTES | save | save-dir | list | cat | hash | restore | verify | search  DRIVE KEY ..."))))))
 (defn- zstd-test [h :i64] :i64 ; FILE c|d: up to one chunk, to standard output
   (let [fd (open-read h (arg h 2)) _ (c2 h F-FSTAT fd (g h V-STAT)) n (st-size h) _ (need h (and (> n 0) (<= n 262400)) "chunk-bound")
         in (alloc h 300000) _ (pread-all h fd in n 0)]

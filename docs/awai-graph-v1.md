@@ -79,6 +79,8 @@ writers holding the secret are trusted.
 AES-GCM is not key-committing. That does not matter here: a reader takes the key and the object's hash from the same
 authenticated parent.
 
+A drive can also be kept in one file with no file system: `docs/awai-disk-1.md`.
+
 ## Not covered
 
 Sharing with other people, reclaiming space in place, symbolic links, extended attributes, and an independent security

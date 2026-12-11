@@ -71,7 +71,7 @@ export function render({ formats, features }: ReturnType<typeof load>): string {
   }
   out.push("## 読み方の注意", "",
     "- 2 つの表は役割が違うので、行をまたいで優劣を決められない。保存形式は、ファイルシステムの上のフォルダに置く。",
-    "- AwaiFS にはディスクをフォーマットする機能はない。",
+    "- AwaiFS は決まった大きさのファイルを専用の形式でフォーマットできる（[awai-disk-1](awai-disk-1.md)）。Finder で開くことや、本物のディスクのフォーマットはまだできない。",
     "- 破損の検出（CRC など）は、故意の改変を見つける仕組みではない。", "", "## 出典", "");
   for (const f of formats) {
     const links = [...new Set(features.filter((x) => x.formatId === f.formatId && x.source).map((x) => x.source))];

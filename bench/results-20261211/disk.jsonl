@@ -1,0 +1,62 @@
+{"run": 0, "tool": "awaifs", "data": "text", "load": 30.2, "save": 372, "bytes": 26787840, "again": 6, "restore": 144, "same": true}
+{"run": 0, "tool": "awaifs", "data": "big", "load": 30.2, "save": 108, "bytes": 67190784, "again": 14, "restore": 61, "same": true}
+{"run": 0, "tool": "awaifs", "data": "small", "load": 30.2, "save": 286, "bytes": 42516480, "again": 65, "restore": 1524, "same": true, "one": 76}
+{"run": 0, "tool": "apfs", "data": "text", "load": 30.2, "save": 103, "bytes": 67108864, "again": 117, "restore": 7, "same": true}
+{"run": 0, "tool": "apfs", "data": "big", "load": 30.5, "save": 70, "bytes": 67108864, "again": 117, "restore": 5, "same": true}
+{"run": 0, "tool": "apfs", "data": "small", "load": 30.5, "save": 1525, "bytes": 40960000, "again": 206, "restore": 1691, "same": true, "one": 233}
+{"run": 0, "tool": "apfs-image", "data": "text", "load": 28.7, "save": 156, "bytes": 67108864, "again": 95, "restore": 63, "same": true}
+{"run": 0, "tool": "apfs-image", "data": "big", "load": 26.8, "save": 143, "bytes": 67108864, "again": 100, "restore": 22, "same": true}
+{"run": 0, "tool": "apfs-image", "data": "small", "load": 26.8, "save": 2529, "bytes": 40960000, "again": 143, "restore": 1128, "same": true, "one": 222}
+{"run": 0, "tool": "apfs-encrypted", "data": "text", "load": 23.6, "save": 1388, "bytes": 67108864, "again": 95, "restore": 30, "same": true}
+{"run": 0, "tool": "apfs-encrypted", "data": "big", "load": 23.6, "save": 1411, "bytes": 67108864, "again": 96, "restore": 27, "same": true}
+{"run": 0, "tool": "apfs-encrypted", "data": "small", "load": 23.4, "save": 2165, "bytes": 40960000, "again": 158, "restore": 948, "same": true, "one": 168}
+{"run": 1, "tool": "apfs-encrypted", "data": "text", "load": 21.7, "save": 1400, "bytes": 67108864, "again": 95, "restore": 32, "same": true}
+{"run": 1, "tool": "apfs-encrypted", "data": "big", "load": 20.3, "save": 1342, "bytes": 67108864, "again": 101, "restore": 28, "same": true}
+{"run": 1, "tool": "apfs-encrypted", "data": "small", "load": 19.7, "save": 2097, "bytes": 40960000, "again": 136, "restore": 1135, "same": true, "one": 207}
+{"run": 1, "tool": "apfs-image", "data": "text", "load": 21.3, "save": 129, "bytes": 67108864, "again": 95, "restore": 25, "same": true}
+{"run": 1, "tool": "apfs-image", "data": "big", "load": 21.3, "save": 124, "bytes": 67108864, "again": 96, "restore": 22, "same": true}
+{"run": 1, "tool": "apfs-image", "data": "small", "load": 21.3, "save": 1872, "bytes": 40960000, "again": 158, "restore": 932, "same": true, "one": 168}
+{"run": 1, "tool": "apfs", "data": "text", "load": 22.2, "save": 76, "bytes": 67108864, "again": 95, "restore": 11, "same": true}
+{"run": 1, "tool": "apfs", "data": "big", "load": 22.2, "save": 83, "bytes": 67108864, "again": 99, "restore": 5, "same": true}
+{"run": 1, "tool": "apfs", "data": "small", "load": 22.2, "save": 1325, "bytes": 40960000, "again": 157, "restore": 1500, "same": true, "one": 201}
+{"run": 1, "tool": "awaifs", "data": "text", "load": 22.1, "save": 247, "bytes": 26787840, "again": 5, "restore": 99, "same": true}
+{"run": 1, "tool": "awaifs", "data": "big", "load": 22.1, "save": 56, "bytes": 67190784, "again": 5, "restore": 36, "same": true}
+{"run": 1, "tool": "awaifs", "data": "small", "load": 22.1, "save": 244, "bytes": 42516480, "again": 56, "restore": 1054, "same": true, "one": 72}
+{"run": 2, "tool": "awaifs", "data": "text", "load": 22.1, "save": 300, "bytes": 26787840, "again": 5, "restore": 100, "same": true}
+{"run": 2, "tool": "awaifs", "data": "big", "load": 22.1, "save": 65, "bytes": 67190784, "again": 5, "restore": 35, "same": true}
+{"run": 2, "tool": "awaifs", "data": "small", "load": 22.1, "save": 260, "bytes": 42516480, "again": 57, "restore": 1084, "same": true, "one": 77}
+{"run": 2, "tool": "apfs", "data": "text", "load": 21.6, "save": 76, "bytes": 67108864, "again": 97, "restore": 8, "same": true}
+{"run": 2, "tool": "apfs", "data": "big", "load": 21.6, "save": 68, "bytes": 67108864, "again": 97, "restore": 6, "same": true}
+{"run": 2, "tool": "apfs", "data": "small", "load": 21.6, "save": 1353, "bytes": 40960000, "again": 182, "restore": 1409, "same": true, "one": 174}
+{"run": 2, "tool": "apfs-image", "data": "text", "load": 21.7, "save": 116, "bytes": 67108864, "again": 122, "restore": 22, "same": true}
+{"run": 2, "tool": "apfs-image", "data": "big", "load": 20.6, "save": 124, "bytes": 67108864, "again": 94, "restore": 21, "same": true}
+{"run": 2, "tool": "apfs-image", "data": "small", "load": 20.6, "save": 1872, "bytes": 40960000, "again": 142, "restore": 955, "same": true, "one": 193}
+{"run": 2, "tool": "apfs-encrypted", "data": "text", "load": 19.0, "save": 1440, "bytes": 67108864, "again": 116, "restore": 22, "same": true}
+{"run": 2, "tool": "apfs-encrypted", "data": "big", "load": 19.0, "save": 2533, "bytes": 67108864, "again": 99, "restore": 24, "same": true}
+{"run": 2, "tool": "apfs-encrypted", "data": "small", "load": 17.2, "save": 2173, "bytes": 40960000, "again": 142, "restore": 935, "same": true, "one": 166}
+{"run": 3, "tool": "apfs-encrypted", "data": "text", "load": 16.1, "save": 1345, "bytes": 67108864, "again": 106, "restore": 23, "same": true}
+{"run": 3, "tool": "apfs-encrypted", "data": "big", "load": 15.4, "save": 1381, "bytes": 67108864, "again": 99, "restore": 21, "same": true}
+{"run": 3, "tool": "apfs-encrypted", "data": "small", "load": 14.5, "save": 1964, "bytes": 40960000, "again": 175, "restore": 966, "same": true, "one": 205}
+{"run": 3, "tool": "apfs-image", "data": "text", "load": 16.3, "save": 125, "bytes": 67108864, "again": 122, "restore": 23, "same": true}
+{"run": 3, "tool": "apfs-image", "data": "big", "load": 16.3, "save": 143, "bytes": 67108864, "again": 117, "restore": 22, "same": true}
+{"run": 3, "tool": "apfs-image", "data": "small", "load": 15.4, "save": 1918, "bytes": 40960000, "again": 164, "restore": 975, "same": true, "one": 199}
+{"run": 3, "tool": "apfs", "data": "text", "load": 15.7, "save": 79, "bytes": 67108864, "again": 91, "restore": 9, "same": true}
+{"run": 3, "tool": "apfs", "data": "big", "load": 15.7, "save": 71, "bytes": 67108864, "again": 91, "restore": 4, "same": true}
+{"run": 3, "tool": "apfs", "data": "small", "load": 15.7, "save": 1378, "bytes": 40960000, "again": 138, "restore": 1445, "same": true, "one": 171}
+{"run": 3, "tool": "awaifs", "data": "text", "load": 15.3, "save": 247, "bytes": 26787840, "again": 5, "restore": 88, "same": true}
+{"run": 3, "tool": "awaifs", "data": "big", "load": 15.3, "save": 62, "bytes": 67190784, "again": 5, "restore": 38, "same": true}
+{"run": 3, "tool": "awaifs", "data": "small", "load": 15.3, "save": 295, "bytes": 42516480, "again": 62, "restore": 1171, "same": true, "one": 72}
+{"run": 4, "tool": "awaifs", "data": "text", "load": 15.3, "save": 336, "bytes": 26787840, "again": 5, "restore": 113, "same": true}
+{"run": 4, "tool": "awaifs", "data": "big", "load": 15.6, "save": 62, "bytes": 67190784, "again": 5, "restore": 74, "same": true}
+{"run": 4, "tool": "awaifs", "data": "small", "load": 15.6, "save": 256, "bytes": 42516480, "again": 58, "restore": 1119, "same": true, "one": 79}
+{"run": 4, "tool": "apfs", "data": "text", "load": 15.6, "save": 71, "bytes": 67108864, "again": 110, "restore": 6, "same": true}
+{"run": 4, "tool": "apfs", "data": "big", "load": 15.6, "save": 81, "bytes": 67108864, "again": 110, "restore": 5, "same": true}
+{"run": 4, "tool": "apfs", "data": "small", "load": 15.6, "save": 1240, "bytes": 40960000, "again": 241, "restore": 1464, "same": true, "one": 191}
+{"run": 4, "tool": "apfs-image", "data": "text", "load": 15.4, "save": 127, "bytes": 67108864, "again": 98, "restore": 23, "same": true}
+{"run": 4, "tool": "apfs-image", "data": "big", "load": 15.4, "save": 157, "bytes": 67108864, "again": 99, "restore": 28, "same": true}
+{"run": 4, "tool": "apfs-image", "data": "small", "load": 15.4, "save": 6212, "bytes": 40960000, "again": 136, "restore": 1059, "same": true, "one": 168}
+{"run": 4, "tool": "apfs-encrypted", "data": "text", "load": 13.0, "save": 3775, "bytes": 67108864, "again": 125, "restore": 30, "same": true}
+{"run": 4, "tool": "apfs-encrypted", "data": "big", "load": 12.0, "save": 4415, "bytes": 67371008, "again": 92, "restore": 26, "same": true}
+{"run": 4, "tool": "apfs-encrypted", "data": "small", "load": 12.1, "save": 4690, "bytes": 40960000, "again": 169, "restore": 954, "same": true, "one": 196}
+{"damage": "awaifs", "exit": 1, "same": false, "given": false}
+{"damage": "apfs-image", "exit": 0, "same": false, "given": true}
