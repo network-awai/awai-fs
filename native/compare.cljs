@@ -358,11 +358,12 @@
   (native "save-dir" dir (file "key") src 1)
   (fs/writeFileSync (path/join src "f0") "changed")
   (native "save-dir" dir (file "key") src 2)
-  (check "verifies" (= 0 (.-status (native "verify" dir (file "key")))))
+  (check "verifies, and says what" (= "commit 2, 200 files\n" (text (native "verify" dir (file "key")))))
   (let [at (fn [n & xs] (cp/spawnSync program (into-array xs) #js {:env (js/Object.assign #js {} js/process.env #js {:AWAI_SEQUENCE n})}))
         out (file "closed-old") old (at "1" "restore" dir (file "key") out)]
     (check "restores an older commit" (and (= 0 (.-status old)) (right? out)))
     (check "refuses one there isn't" (refused? (at "9" "list" dir (file "key")) nil))
+    (check "refuses commit 0" (refused? (at "0" "list" dir (file "key")) "bad number"))
     (check "refuses a bad number" (refused? (at "x" "list" dir (file "key")) "bad number"))
     (check "a save follows the newest" (refused? (at "1" "save-dir" dir (file "key") src "3") "newest")))
   (doseq [[name harm] {"empty" #(fs/truncateSync % 0) "unreadable" #(fs/chmodSync % 0) "short" #(fs/truncateSync % 300000)}]
