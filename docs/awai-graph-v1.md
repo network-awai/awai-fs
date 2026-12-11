@@ -42,6 +42,10 @@ and a null tag removes all of them. Removing a file adds that last kind. A tag i
 control characters. Searches use a SQLite index built from the log. It can be rebuilt at any time, is not part of the
 stored data, and **holds paths and tags unencrypted**, so it lives in memory unless the caller names a file.
 
+By convention a tag `link:PATH` on a file is a link from it to PATH; the native program's `links` follows them. To
+anything else it is a tag like any other, so the path is at most 123 characters. Removing a file removes the links from
+it, not those to it.
+
 **Paths.** Segments joined by `/`. Empty, `.`, `..` and NUL are refused, as are unpaired surrogates, more than 1,024
 characters, and a file that is also a directory. Only regular files are stored.
 

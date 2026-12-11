@@ -12,6 +12,8 @@ awaifs save-dir DRIVE KEY DIRECTORY TIME      awaifs cat     DRIVE KEY PATH
 awaifs restore  DRIVE KEY NEW-DIRECTORY       awaifs hash    DRIVE KEY PATH
 awaifs verify   DRIVE KEY
 awaifs search   DRIVE KEY LIMIT DIR AFTER TAG... [-- TAG...]
+awaifs find     DRIVE KEY TEXT                  the paths that hold it
+awaifs links    DRIVE KEY PATH out|in|both STEPS   what can be reached from a file, and in how many steps
 ```
 
 KEY is a file of 32 bytes. OPERATIONS is described at `read-ops`. A save prints its number and commit only once it is
