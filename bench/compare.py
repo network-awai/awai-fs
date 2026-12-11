@@ -68,6 +68,10 @@ class Native(Tool):
         with open(work + '/native-key', 'wb') as f: f.write(os.urandom(32))
     def save(self, src): self.n('save-dir', src, '0')
     def restore(self, to): self.n('restore', to)
+    def update(self, src, changed):
+        path = os.path.join(src, changed)
+        with open(work + '/native-ops', 'wb') as f: f.write(b'\0'.join([b'A' + changed.encode(), path.encode(), b'%d' % (os.stat(path).st_mtime_ns // 1000000), b'420', b'']))
+        self.n('save', work + '/native-ops', '0')
 class Restic(Tool):
     def r(self, *a, **k): return run([tools + '/restic', '-q', '-r', self.store, '--cache-dir', work + '/cache', *a], **k)
     def init(self): self.r('init')
@@ -133,7 +137,7 @@ for number in range(runs):
             if dataset.startswith('10,000'):
                 changed = 'd7/f507'
                 with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
-                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'awai-resident', 'cryptomator', 'rs-wnfs') else None
+                record(step('save one named file', lambda: tool.update(src, changed))) if name in ('awai', 'awai-resident', 'awai-native', 'cryptomator', 'rs-wnfs') else None
                 if name not in ('cryptomator', 'rs-wnfs'):
                     with open(os.path.join(src, changed), 'wb') as f: f.write(os.urandom(4096))
                     record(step('find and save one changed file', lambda: tool.save(src)))
