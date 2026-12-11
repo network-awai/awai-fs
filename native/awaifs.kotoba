@@ -53,6 +53,54 @@
 
 (def V-DISK 2568) (def V-END 2576) (def V-DSIZE 2584) (def V-HEADS 2592) (def V-PSTART 2600) (def V-DID 2608) (def V-CHAIN 2616)
 (def V-NREAD 2624) (def F-PWRITE 2640) (def F-LSEEK 2648) (def F-FTRUNCATE 2656) (def F-MEMMEM 2664)
+(def F-CLOCK 3032) (def V-PROF 3040) (def V-PSTATS 3048)
+(defn- now-ns [h :i64] :i64 (c1 h F-CLOCK 8))
+(defn- prof? [h :i64] :bool (not= 0 (g h V-PROF)))
+(defn- p-add [h :i64 base :i64 off :i64 dt :i64] :i64
+  (when (not= 0 base) (st h (+ base off) (+ (ld h (+ base off)) dt))))
+(defn- err-cstr [h :i64 s :string] :i64 (let [p (cstr h s) n (c1 h F-STRLEN p)] (do (c3 h F-WRITE 2 p n) (c1 h F-FREE p) 0)))
+(defn- err-i64 [h :i64 x :i64] :i64
+  (let [p (alloc h 32) neg (< x 0) v (if neg (- 0 x) x)]
+    (do (when neg (err-cstr h "-"))
+        (loop [i 30 v v]
+          (do (sb h (+ p i) (+ 48 (rem v 10)))
+              (if (< v 10) (do (c3 h F-WRITE 2 (+ p i) (- 31 i)) (c1 h F-FREE p) 0)
+                (recur (- i 1) (quot v 10))))))))
+(defn- prof-kv [h :i64 k :string v :i64 comma? :bool] :i64
+  (do (when comma? (err-cstr h ",")) (err-cstr h "\"") (err-cstr h k) (err-cstr h "\":") (err-i64 h v)))
+(defn- prof-dump [h :i64 wbuf :i64 w :i64] :i64
+  (when (prof? h)
+    (let [pr (g h V-PROF) n (if (= w 0) 1 w) sum (c2 h F-CALLOC 16 8)]
+      (do (loop [i 0]
+            (when (< i n)
+              (let [slot (+ wbuf (* i 128))]
+                (do (loop [k 0] (when (< k 16) (do (st h (+ sum (* k 8)) (+ (ld h (+ sum (* k 8))) (ld h (+ slot (* k 8))))) (recur (+ k 1)))))
+                    (recur (+ i 1))))))
+          (err-cstr h "AWAI_PROFILE ") (err-cstr h "{")
+          (prof-kv h "workers" w false)
+          (prof-kv h "init_ns" (ld h pr) true)
+          (prof-kv h "index_ns" (ld h (+ pr 8)) true)
+          (prof-kv h "meta_ns" (ld h (+ pr 16)) true)
+          (prof-kv h "spawn_ns" (ld h (+ pr 24)) true)
+          (prof-kv h "wait_ns" (ld h (+ pr 32)) true)
+          (prof-kv h "output_ns" (ld h (+ pr 40)) true)
+          (prof-kv h "teardown_ns" (ld h (+ pr 48)) true)
+          (prof-kv h "total_ns" (ld h (+ pr 56)) true)
+          (prof-kv h "w_pread_ns" (ld h sum) true)
+          (prof-kv h "w_sha_ns" (ld h (+ sum 8)) true)
+          (prof-kv h "w_gcm_ns" (ld h (+ sum 16)) true)
+          (prof-kv h "w_zload_ns" (ld h (+ sum 24)) true)
+          (prof-kv h "w_huf_ns" (ld h (+ sum 32)) true)
+          (prof-kv h "w_seqtab_ns" (ld h (+ sum 40)) true)
+          (prof-kv h "w_seqloop_ns" (ld h (+ sum 48)) true)
+          (prof-kv h "w_rawcopy_ns" (ld h (+ sum 56)) true)
+          (prof-kv h "w_zstore_ns" (ld h (+ sum 64)) true)
+          (prof-kv h "w_total_ns" (ld h (+ sum 72)) true)
+          (prof-kv h "w_chunks" (ld h (+ sum 80)) true)
+          (prof-kv h "w_blocks" (ld h (+ sum 88)) true)
+          (prof-kv h "w_seqs" (ld h (+ sum 96)) true)
+          (prof-kv h "w_out_ns" (ld h (+ sum 104)) true)
+          (err-cstr h "}\n") (c1 h F-FREE sum) (when (not= 0 wbuf) (c1 h F-FREE wbuf)) 0))))
 (defn- text-at [h :i64 p :i64 s :string] :i64
   (let [v (vector-i64-from-bytes (string-to-utf8 s)) n (vector-count v)]
     (loop [i 0] (if (= i n) (do (sb h (+ p n) 0) n) (do (sb h (+ p i) (vector-at v i)) (recur (+ i 1)))))))
@@ -94,6 +142,7 @@
 ;; Lists of words: {capacity, count, items}.
 (defn- vnew [h :i64] :i64
   (let [v (alloc h 24)] (do (st h v 16) (st h (+ v 8) 0) (st h (+ v 16) (alloc h 128)) v)))
+(defn- vfree [h :i64 v :i64] :i64 (do (c1 h F-FREE (ld h (+ v 16))) (c1 h F-FREE v)))
 (defn- vlen [h :i64 v :i64] :i64 (ld h (+ v 8)))
 (defn- vat [h :i64 v :i64 i :i64] :i64 (ld h (+ (ld h (+ v 16)) (* i 8))))
 (defn- vput [h :i64 v :i64 x :i64] :i64
@@ -309,8 +358,7 @@
     (when (claim h (>= fd 0) "a pack cannot be opened")
       (do (c2 h F-FSTAT fd (g h V-STAT))
           (index-range h fd 0 (if (regular? h) (st-size h) 0) n) (c1 h F-CLOSE fd) (c1 h F-FREE path)))))
-(defn- index-range [h :i64 fd :i64 base :i64 size :i64 n :i64] :i64 ; the pack in `size` bytes of a file, from `base`
-          (when (claim h (and (>= size 18) (<= size 268435456)) "pack-byte-bound")
+(defn- index-range-full [h :i64 fd :i64 base :i64 size :i64 n :i64] :i64
               (let [whole size lead (bit-and base 16383) ; a mapping starts at a page
                     p (if (soft? h) (alloc h (+ whole 8)) (c6 h F-MMAP 0 (+ lead whole) 1 2 fd (- base lead)))
                     size (if (not (soft? h)) whole ; reading from a mapping would end the process at a read error
@@ -345,7 +393,35 @@
                                 (recur (+ at width n2) 0))
                             (do (when (= lost 0) (do (claim h false (if (not sized?) "pack-varint" (if fits? "unsupported-cid" "truncated-pack"))) 0))
                                 (recur (+ at 1) 1)))))))
-                    (if (soft? h) (c1 h F-FREE p) (c2 h F-MUNMAP (- p lead) (+ lead whole)))))))))
+                    (if (soft? h) (c1 h F-FREE p) (c2 h F-MUNMAP (- p lead) (+ lead whole))))))))
+(defn- index-range [h :i64 fd :i64 base :i64 size :i64 n :i64] :i64 ; the pack in `size` bytes of a file, from `base`
+  (when (claim h (and (>= size 18) (<= size 268435456)) "pack-byte-bound")
+    (if (not (soft? h)) (index-range-full h fd base size n)
+      (let [hdr (alloc h 64)
+            ok-head (and (= 18 (c6 h F-PREAD fd hdr 18 base 0 0)) (same? h hdr (+ (g h V-KEYS) 640) 18))]
+        (if (not ok-head) (do (c1 h F-FREE hdr) (index-range-full h fd base size n))
+          (let [fallback? (loop [at 18]
+                            (if (= at size) false
+                              (if (< (- size at) 37) (do (claim h false "truncated-pack") false)
+                                (let [left (- size at) want (least 40 left)
+                                      got (c6 h F-PREAD fd hdr want (+ base at) 0 0)]
+                                  (if (not= got want) true
+                                    (let [three (ld h hdr) b0 (bit-and three 255)
+                                          b1 (if (>= b0 128) (bit-and 255 (shr three 8)) 0)
+                                          b2 (if (>= b1 128) (bit-and 255 (shr three 16)) 0)
+                                          width (cond (< b0 128) 1 (< b1 128) 2 :else 3)
+                                          n2 (+ (bit-and b0 127) (* 128 (bit-and b1 127)) (* 16384 b2))
+                                          body (+ hdr width)
+                                          sized? (and (and (>= n2 36) (<= n2 262180)) (and (< b2 128) (or (= width 1) (not= 0 (if (= width 2) b1 b2)))))
+                                          fits? (<= (+ width n2) left)
+                                          known? (and fits? (or (= 538072321 (l32 h body)) (and (and (= 1 (lb h body)) (or (= 85 (lb h (+ body 1))) (= 113 (lb h (+ body 1)))))
+                                                                       (and (or (= 18 (lb h (+ body 2))) (= 30 (lb h (+ body 2)))) (= 32 (lb h (+ body 3)))))))]
+                                      (if (and sized? known?)
+                                        (do (when (= 538072321 (l32 h body)) (remember h (+ body 4) n (+ base at width 36) (- n2 36)))
+                                            (recur (+ at width n2)))
+                                        true)))))))]
+            (do (c1 h F-FREE hdr)
+                (when fallback? (index-range-full h fd base size n)))))))))
 (defn- refresh [h :i64] :i64
   (let [found (numbers-in h (g h V-BLOCKS) "pack-" ".car") count (u64-shift-right found 32) n (bit-and found 4294967295) last (g h V-LAST)]
     (do (claim h (and (= n count) (>= n last)) "missing-pack")
@@ -373,9 +449,14 @@
                 (do (when (> (g h V-RFILE) 0) (c1 h F-CLOSE (g h V-RFD)))
                     (let [fd (s32 (c2 h F-OPEN (pack-path h pack) 260))] (do (g! h V-RFD fd) (g! h V-RFILE (if (< fd 0) 0 pack))))))]
         (if (or (= (g h V-RFILE) 0) (> n 262144)) false
-          (let [whole? (loop [at 0] (if (>= at n) true
-                                      (let [k (c6 h F-PREAD (g h V-RFD) (+ to at) (- n at) (+ (ld h (+ rec 40)) at) 0 0)] (if (> k 0) (recur (+ at k)) false))))]
-            (do (c3 h F-SHA to n sum) (and whole? (same? h sum hash 32)))))))))
+          (let [t0 (if (prof? h) (now-ns h) 0)
+                whole? (loop [at 0] (if (>= at n) true
+                                      (let [k (c6 h F-PREAD (g h V-RFD) (+ to at) (- n at) (+ (ld h (+ rec 40)) at) 0 0)] (if (> k 0) (recur (+ at k)) false))))
+                t1 (if (prof? h) (now-ns h) 0)
+                _ (c3 h F-SHA to n sum)
+                t2 (if (prof? h) (now-ns h) 0)]
+            (do (when (prof? h) (do (p-add h (g h V-PSTATS) 0 (- t1 t0)) (p-add h (g h V-PSTATS) 8 (- t2 t1))))
+                (and whole? (same? h sum hash 32)))))))))
 (defn- flush-batch [h :i64] :i64
   (do (when (disk? h) (need h (<= (round-up (g h V-SIZE)) (- (g h V-DSIZE) (* 2 UNIT))) "the disk is full")) ; and room for a head
       (write-all h (g h V-FD) (g h V-BUF) (g h V-BUFN)) (g! h V-BUFN 0)))
@@ -549,22 +630,76 @@
                                             (do (vector-assoc! t (+ Z-WEIGHT i 1) (bit-and (vector-at t (+ Z-WTAB b)) 255)) (+ i 2))
                                             (recur b next (+ i 1))))))))]
                   (do (huf-build h count) (+ b 1)))))))))
-(defn- huf-stream [h :i64 src :vector-i64 o :i64 n :i64 out :i64 count :i64] :i64
-  (let [mem (memory h) t (tab h) tl (g h V-HTL) m (mask tl)]
-    (loop [i 0 pos (back-start h src o n)]
+(defn- huf-stream-from [h :i64 src :vector-i64 o :i64 out :i64 i0 :i64 pos0 :i64 count :i64] :i64
+  (let [mem (memory h) t (tab h) tl (g h V-HTL) m (- (i64-shift-left 1 tl) 1)]
+    (loop [i i0 pos pos0]
       (if (and (>= pos 64) (<= (+ i 8) count)) ; five symbols, of at most 11 bits, from one word
-        (let [k (- (shr pos 3) 7) w (w8 src (+ o k)) p (- (- pos (* 8 k)) tl)
-              a (vector-at t (+ Z-HUF (bit-and m (shr w p)))) p1 (- p (shr a 8))
-              b (vector-at t (+ Z-HUF (bit-and m (shr w p1)))) p2 (- p1 (shr b 8))
-              c (vector-at t (+ Z-HUF (bit-and m (shr w p2)))) p3 (- p2 (shr c 8))
-              d (vector-at t (+ Z-HUF (bit-and m (shr w p3)))) p4 (- p3 (shr d 8))
-              e (vector-at t (+ Z-HUF (bit-and m (shr w p4)))) p5 (- p4 (shr e 8))]
-          (do (mem 1 (+ out i) (bit-or (bit-or (bit-and a 255) (shl (bit-and b 255) 8))
-                                       (bit-or (shl (bit-and c 255) 16) (bit-or (shl (bit-and d 255) 24) (shl (bit-and e 255) 32)))))
-              (recur (+ i 5) (+ (* 8 k) (+ p5 tl)))))
+        (let [k (- (u64-shift-right pos 3) 7)
+              ok (+ o k) wk (u64-shift-right ok 3) wb (i64-shift-left (bit-and ok 7) 3)
+              w (bit-or (u64-shift-right (vector-at src wk) wb)
+                        (i64-shift-left (i64-shift-left (vector-at src (+ wk 1)) 1) (- 63 wb)))
+              p (- (- pos (i64-shift-left k 3)) tl)
+              a (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w p)))) p1 (- p (u64-shift-right a 8))
+              b (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w p1)))) p2 (- p1 (u64-shift-right b 8))
+              c (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w p2)))) p3 (- p2 (u64-shift-right c 8))
+              d (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w p3)))) p4 (- p3 (u64-shift-right d 8))
+              e (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w p4)))) p5 (- p4 (u64-shift-right e 8))]
+          (do (mem 1 (+ out i) (bit-or (bit-or (bit-and a 255) (i64-shift-left (bit-and b 255) 8))
+                                       (bit-or (i64-shift-left (bit-and c 255) 16)
+                                               (bit-or (i64-shift-left (bit-and d 255) 24) (i64-shift-left (bit-and e 255) 32)))))
+              (recur (+ i 5) (+ (i64-shift-left k 3) (+ p5 tl)))))
         (if (= i count) (need h (= pos 0) "bad Huffman stream")
           (let [e (vector-at t (+ Z-HUF (back-bits src o (- pos tl) tl)))]
-            (do (sb h (+ out i) e) (recur (+ i 1) (- pos (shr e 8))))))))))
+            (do (sb h (+ out i) e) (recur (+ i 1) (- pos (u64-shift-right e 8))))))))))
+(defn- huf-stream [h :i64 src :vector-i64 o :i64 n :i64 out :i64 count :i64] :i64
+  (huf-stream-from h src o out 0 (back-start h src o n) count))
+(defn- huf-stream4 [h :i64 src :vector-i64 o1 :i64 a :i64 b :i64 c :i64 d :i64 out1 :i64 each :i64 size :i64] :i64
+  (let [o2 (+ o1 a) o3 (+ o2 b) o4 (+ o3 c)
+        out2 (+ out1 each) out3 (+ out2 each) out4 (+ out3 each)
+        n4 (- size (* 3 each)) lim (- n4 8)
+        mem (memory h) t (tab h) tl (g h V-HTL) m (- (i64-shift-left 1 tl) 1)
+        s1 (back-start h src o1 a) s2 (back-start h src o2 b) s3 (back-start h src o3 c) s4 (back-start h src o4 d)]
+    (loop [i 0 p1 s1 p2 s2 p3 s3 p4 s4]
+      (if (and (<= i lim) (and (and (>= p1 64) (>= p2 64)) (and (>= p3 64) (>= p4 64))))
+        (let [k1 (- (u64-shift-right p1 3) 7) ok1 (+ o1 k1) wk1 (u64-shift-right ok1 3) wb1 (i64-shift-left (bit-and ok1 7) 3)
+              w1 (bit-or (u64-shift-right (vector-at src wk1) wb1) (i64-shift-left (i64-shift-left (vector-at src (+ wk1 1)) 1) (- 63 wb1)))
+              k2 (- (u64-shift-right p2 3) 7) ok2 (+ o2 k2) wk2 (u64-shift-right ok2 3) wb2 (i64-shift-left (bit-and ok2 7) 3)
+              w2 (bit-or (u64-shift-right (vector-at src wk2) wb2) (i64-shift-left (i64-shift-left (vector-at src (+ wk2 1)) 1) (- 63 wb2)))
+              k3 (- (u64-shift-right p3 3) 7) ok3 (+ o3 k3) wk3 (u64-shift-right ok3 3) wb3 (i64-shift-left (bit-and ok3 7) 3)
+              w3 (bit-or (u64-shift-right (vector-at src wk3) wb3) (i64-shift-left (i64-shift-left (vector-at src (+ wk3 1)) 1) (- 63 wb3)))
+              k4 (- (u64-shift-right p4 3) 7) ok4 (+ o4 k4) wk4 (u64-shift-right ok4 3) wb4 (i64-shift-left (bit-and ok4 7) 3)
+              w4 (bit-or (u64-shift-right (vector-at src wk4) wb4) (i64-shift-left (i64-shift-left (vector-at src (+ wk4 1)) 1) (- 63 wb4)))
+              q1 (- (- p1 (i64-shift-left k1 3)) tl) q2 (- (- p2 (i64-shift-left k2 3)) tl)
+              q3 (- (- p3 (i64-shift-left k3 3)) tl) q4 (- (- p4 (i64-shift-left k4 3)) tl)
+              a1 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w1 q1)))) a2 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w2 q2))))
+              a3 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w3 q3)))) a4 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w4 q4))))
+              r1 (- q1 (u64-shift-right a1 8)) r2 (- q2 (u64-shift-right a2 8)) r3 (- q3 (u64-shift-right a3 8)) r4 (- q4 (u64-shift-right a4 8))
+              b1 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w1 r1)))) b2 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w2 r2))))
+              b3 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w3 r3)))) b4 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w4 r4))))
+              s1 (- r1 (u64-shift-right b1 8)) s2 (- r2 (u64-shift-right b2 8)) s3 (- r3 (u64-shift-right b3 8)) s4 (- r4 (u64-shift-right b4 8))
+              c1 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w1 s1)))) c2 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w2 s2))))
+              c3 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w3 s3)))) c4 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w4 s4))))
+              t1 (- s1 (u64-shift-right c1 8)) t2 (- s2 (u64-shift-right c2 8)) t3 (- s3 (u64-shift-right c3 8)) t4 (- s4 (u64-shift-right c4 8))
+              d1 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w1 t1)))) d2 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w2 t2))))
+              d3 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w3 t3)))) d4 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w4 t4))))
+              u1 (- t1 (u64-shift-right d1 8)) u2 (- t2 (u64-shift-right d2 8)) u3 (- t3 (u64-shift-right d3 8)) u4 (- t4 (u64-shift-right d4 8))
+              e1 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w1 u1)))) e2 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w2 u2))))
+              e3 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w3 u3)))) e4 (vector-at t (+ Z-HUF (bit-and m (u64-shift-right w4 u4))))
+              v1 (- u1 (u64-shift-right e1 8)) v2 (- u2 (u64-shift-right e2 8)) v3 (- u3 (u64-shift-right e3 8)) v4 (- u4 (u64-shift-right e4 8))]
+          (do (mem 1 (+ out1 i) (bit-or (bit-or (bit-and a1 255) (i64-shift-left (bit-and b1 255) 8))
+                                        (bit-or (i64-shift-left (bit-and c1 255) 16) (bit-or (i64-shift-left (bit-and d1 255) 24) (i64-shift-left (bit-and e1 255) 32)))))
+              (mem 1 (+ out2 i) (bit-or (bit-or (bit-and a2 255) (i64-shift-left (bit-and b2 255) 8))
+                                        (bit-or (i64-shift-left (bit-and c2 255) 16) (bit-or (i64-shift-left (bit-and d2 255) 24) (i64-shift-left (bit-and e2 255) 32)))))
+              (mem 1 (+ out3 i) (bit-or (bit-or (bit-and a3 255) (i64-shift-left (bit-and b3 255) 8))
+                                        (bit-or (i64-shift-left (bit-and c3 255) 16) (bit-or (i64-shift-left (bit-and d3 255) 24) (i64-shift-left (bit-and e3 255) 32)))))
+              (mem 1 (+ out4 i) (bit-or (bit-or (bit-and a4 255) (i64-shift-left (bit-and b4 255) 8))
+                                        (bit-or (i64-shift-left (bit-and c4 255) 16) (bit-or (i64-shift-left (bit-and d4 255) 24) (i64-shift-left (bit-and e4 255) 32)))))
+              (recur (+ i 5) (+ (i64-shift-left k1 3) (+ v1 tl)) (+ (i64-shift-left k2 3) (+ v2 tl))
+                     (+ (i64-shift-left k3 3) (+ v3 tl)) (+ (i64-shift-left k4 3) (+ v4 tl)))))
+        (do (huf-stream-from h src o1 out1 i p1 each)
+            (huf-stream-from h src o2 out2 i p2 each)
+            (huf-stream-from h src o3 out3 i p3 each)
+            (huf-stream-from h src o4 out4 i p4 n4))))))
 ;; Below, `mem-at` is the address of the frame whose bytes are in src. Literals go to V-ZLIT, V-LITN of them. Returns the bytes used.
 (defn- literals [h :i64 src :vector-i64 mem-at :i64 o :i64 n :i64] :i64
   (let [b (w1 src o) type (bit-and b 3) sf (bit-and (shr b 2) 3) v (w8 src o) out (g h V-ZMEM)]
@@ -586,71 +721,137 @@
                     a (w2 src from) b (w2 src (+ from 2)) c (w2 src (+ from 4)) each (quot (+ size 3) 4) d (- left (+ 6 a b c))
                     p (+ from 6)]
                 (do (need h (and (> d 0) (>= size 6)) "bad literals")
-                    (huf-stream h src p a out each) (huf-stream h src (+ p a) b (+ out each) each)
-                    (huf-stream h src (+ p a b) c (+ out (* 2 each)) each)
-                    (huf-stream h src (+ p a b c) d (+ out (* 3 each)) (- size (* 3 each))))))
+                    (huf-stream4 h src p a b c d out each size))))
             (g! h V-ZLIT out) (g! h V-LITN size) (+ head packed))))))
 (defn- predefined [t :vector-i64 which :i64] :i64 ; into Z-NORM: the symbol count
   (let [n (cond (= which 0) 36 (= which 1) 29 :else 53)]
     (loop [i 0] (if (= i n) n (do (vector-assoc! t (+ Z-NORM i) (vector-at t (+ Z-PRE (* which 64) i))) (recur (+ i 1)))))))
+(defn- bake-seq-table [t :vector-i64 which :i64 table :i64 size :i64] :i64
+  (let [lut (if (= which 0) Z-LL (if (= which 2) Z-ML -1))]
+    (loop [u 0]
+      (if (= u size) 0
+        (let [e (vector-at t (+ table u))
+              sym (bit-and e 255)
+              nb (bit-and (u64-shift-right e 8) 255)
+              nbase (u64-shift-right e 16)
+              baked (if (>= lut 0)
+                      (let [xv (vector-at t (+ lut sym)) eb (u64-shift-right xv 32) vb (bit-and xv 4294967295)]
+                        (bit-or nb (bit-or (i64-shift-left eb 8) (bit-or (i64-shift-left nbase 16) (i64-shift-left vb 32)))))
+                      (let [ob (if (<= sym 18) (i64-shift-left 1 sym) 0)]
+                        (bit-or sym (bit-or (i64-shift-left nb 8) (bit-or (i64-shift-left nbase 16) (i64-shift-left ob 32))))))]
+          (do (vector-assoc! t (+ table u) baked) (recur (+ u 1))))))))
 (defn- seq-table [h :i64 src :vector-i64 which :i64 mode :i64 p :i64 n :i64] :i64 ; bytes used
   (let [t (tab h) table (* which 512) al (+ Z-AL which) most (cond (= which 0) 35 (= which 1) 31 :else 52)]
-    (cond (= mode 0) (let [c (predefined t which) a (if (= which 1) 5 6)] (do (fse-build t table c a) (vector-assoc! t al a) 0))
-          (= mode 1) (do (need h (and (> n 0) (<= (w1 src p) most)) "bad table") (vector-assoc! t table (w1 src p)) (vector-assoc! t al 0) 1)
-          (= mode 2) (let [_ (need h (> n 0) "bad table") used (fse-header h src p n (if (= which 1) 8 9) most)]
-                       (do (fse-build t table (g h V-ZOUT) (g h V-ZAL)) (vector-assoc! t al (g h V-ZAL)) used))
+    (cond (= mode 0) (let [c (predefined t which) a (if (= which 1) 5 6)] (do (fse-build t table c a) (bake-seq-table t which table (i64-shift-left 1 a)) (vector-assoc! t al a) 0))
+          (= mode 1) (do (need h (and (> n 0) (<= (w1 src p) most)) "bad table") (vector-assoc! t table (w1 src p)) (bake-seq-table t which table 1) (vector-assoc! t al 0) 1)
+          (= mode 2) (let [_ (need h (> n 0) "bad table") used (fse-header h src p n (if (= which 1) 8 9) most) a (g h V-ZAL)]
+                       (do (fse-build t table (g h V-ZOUT) a) (bake-seq-table t which table (i64-shift-left 1 a)) (vector-assoc! t al a) used))
           :else (do (need h (>= (vector-at t al) 0) "bad table") 0))))
 (defn- copy-match [h :i64 to :i64 off :i64 n :i64] :i64 ; may overlap: what is copied doubles each time
   (loop [done 0]
     (if (>= done n) 0
       (let [m (least (- n done) (+ off done))] (do (copy h (+ to done) (- to off) m) (recur (+ done m)))))))
 (defn- zblock-open [h :i64 src :vector-i64 mem-at :i64 o :i64 n :i64 dst :i64 at :i64 cap :i64] :i64 ; the new end of the output
-  (let [t (tab h) used (literals h src mem-at o n) p (+ o used) end (+ o n) lit (g h V-ZLIT) litn (g h V-LITN)
+  (let [mem (memory h) t (tab h) th0 (if (prof? h) (now-ns h) 0) used (literals h src mem-at o n) th1 (if (prof? h) (now-ns h) 0)
+        _ (when (prof? h) (do (p-add h (g h V-PSTATS) 32 (- th1 th0)) (p-add h (g h V-PSTATS) 88 1)))
+        p (+ o used) end (+ o n) lit (g h V-ZLIT) litn (g h V-LITN)
         _ (need h (< p end) "bad block")
         b (w1 src p) b1 (w1 src (+ p 1))
         count (cond (< b 128) b (< b 255) (+ (shl (- b 128) 8) b1) :else (+ (w2 src (+ p 1)) 32512))
         p1 (+ p (cond (< b 128) 1 (< b 255) 2 :else 3))]
     (if (= count 0)
       (do (need h (and (= p1 end) (<= (+ at litn) cap)) "bad block") (copy h (+ dst at) lit litn) (+ at litn))
-      (let [_ (need h (< p1 end) "bad block") modes (w1 src p1) p2 (+ p1 1)
+      (let [_ (need h (< p1 end) "bad block") ts0 (if (prof? h) (now-ns h) 0) modes (w1 src p1) p2 (+ p1 1)
             p3 (+ p2 (seq-table h src 0 (shr modes 6) p2 (- end p2)))
             p4 (+ p3 (seq-table h src 1 (bit-and (shr modes 4) 3) p3 (- end p3)))
-            p5 (+ p4 (seq-table h src 2 (bit-and (shr modes 2) 3) p4 (- end p4)))]
-        (do (need h (< p5 end) "bad block") (g! h V-ZBIT p5) (g! h V-ZPOS (back-start h src p5 (- end p5)))
+            p5 (+ p4 (seq-table h src 2 (bit-and (shr modes 2) 3) p4 (- end p4)))
+            ts1 (if (prof? h) (now-ns h) 0)]
+        (do (when (prof? h) (do (p-add h (g h V-PSTATS) 40 (- ts1 ts0)) (p-add h (g h V-PSTATS) 96 count)))
+            (need h (< p5 end) "bad block") (g! h V-ZBIT p5) (g! h V-ZPOS (back-start h src p5 (- end p5)))
             (let [al (vector-at t Z-AL) ao (vector-at t (+ Z-AL 1)) am (vector-at t (+ Z-AL 2))
-                  sl (zread h src al) so (zread h src ao) sm (zread h src am)]
-              (loop [i 0 sl sl so so sm sm used 0 at at pos (g h V-ZPOS) r0 (g h V-R0) r1 (g h V-R1) r2 (g h V-R2)]
+                  sl (zread h src al) so (zread h src ao) sm (zread h src am)
+                  st0 (bit-or sl (bit-or (i64-shift-left so 16) (i64-shift-left sm 32)))
+                  rep0 (bit-or (g h V-R0) (bit-or (i64-shift-left (g h V-R1) 20) (i64-shift-left (g h V-R2) 40)))
+                  last-i (- count 1) p5b (i64-shift-left p5 3)
+                  tl0 (if (prof? h) (now-ns h) 0)
+                  res (loop [i 0 st3 st0 used 0 at at pos (g h V-ZPOS) rep rep0]
                 (if (= i count)
                   (let [left (- litn used)]
                     (do (need h (and (= 0 pos) (<= (+ at left) cap)) "bad block")
-                        (g! h V-R0 r0) (g! h V-R1 r1) (g! h V-R2 r2)
+                        (g! h V-R0 (bit-and rep 1048575))
+                        (g! h V-R1 (bit-and (u64-shift-right rep 20) 1048575))
+                        (g! h V-R2 (u64-shift-right rep 40))
                         (copy h (+ dst at) (+ lit used) left) (+ at left)))
-                  (let [el (vector-at t sl) eo (vector-at t (+ 512 so)) em (vector-at t (+ 1024 sm))
-                        oc (bit-and eo 255) xl (vector-at t (+ Z-LL (bit-and el 255))) xm (vector-at t (+ Z-ML (bit-and em 255)))
-                        lb (shr xl 32) mb (shr xm 32) last? (= (+ i 1) count)
-                        nl (bit-and (shr el 8) 255) nm (bit-and (shr em 8) 255) no (bit-and (shr eo 8) 255) states (+ nl nm no)
-                        _ (need h (and (<= oc 18) (>= pos (+ oc lb mb (if last? 0 states)))) "bad sequence") ; so nothing is read below the start
-                        k (if (< pos 64) 0 (- (shr pos 3) 7)) w (w8 src (+ p5 k)) p (- pos (* 8 k))
+                  (let [el (vector-at t (bit-and st3 65535))
+                        eo (vector-at t (+ 512 (bit-and (u64-shift-right st3 16) 65535)))
+                        em (vector-at t (+ 1024 (u64-shift-right st3 32)))
+                        oc (bit-and eo 255)
+                        nl (bit-and el 255) lb (bit-and (u64-shift-right el 8) 255)
+                        nm (bit-and em 255) mb (bit-and (u64-shift-right em 8) 255)
+                        no (bit-and (u64-shift-right eo 8) 255)
+                        states (+ nl nm no) last? (= i last-i)
+                        _ (when (not (and (<= oc 18) (>= pos (+ oc lb mb (if last? 0 states))))) (die h "bad sequence"))
+                        fast? (>= pos 64)
+                        o (if fast? (- (u64-shift-right (+ pos p5b) 3) 7) p5)
+                        wk (u64-shift-right o 3) wb (i64-shift-left (bit-and o 7) 3)
+                        w (bit-or (u64-shift-right (vector-at src wk) wb)
+                                  (i64-shift-left (i64-shift-left (vector-at src (+ wk 1)) 1) (- 63 wb)))
+                        p (if fast? (bit-or 56 (bit-and pos 7)) pos)
                         pa (- p oc) pb (- pa mb) pc (- pb lb)
-                        ov (+ (shl 1 oc) (bit-and (shr w pa) (mask oc)))
-                        ml (+ (bit-and xm 4294967295) (bit-and (shr w pb) (mask mb)))
-                        ll (+ (bit-and xl 4294967295) (bit-and (shr w pc) (mask lb)))
-                        which (if (> ov 3) 9 (+ ov (if (= ll 0) 0 -1))) ; of the three recent offsets; 9 for a new one
-                        off (cond (= which 9) (- ov 3) (= which 0) r0 (= which 1) r1 (= which 2) r2 :else (- r0 1))
-                        at2 (+ at ll) end2 (+ at2 ml)]
-                    (do (need h (and (and (<= (+ used ll) litn) (<= end2 cap)) (and (> off 0) (<= off at2))) "bad sequence")
-                        (move h (+ dst at) (+ lit used) ll (least (- cap at) (- litn used)))
-                        (if (and (>= off 8) (<= ml 48)) (move h (+ dst at2) (- (+ dst at2) off) ml (- cap at2))
-                          (copy-match h (+ dst at2) off ml))
-                        (let [q (- pos oc mb lb) b1 (if (= which 0) r1 r0) c1 (if (< which 2) r2 r1)]
-                          (if last? (recur (+ i 1) sl so sm (+ used ll) end2 q off b1 c1)
-                            (let [j (if (< q 64) 0 (- (shr q 3) 7)) v (if (= j k) w (w8 src (+ p5 j)))
-                                  qa (- (- q (* 8 j)) nl) qb (- qa nm) qc (- qb no)]
-                              (recur (+ i 1) (+ (shr el 16) (bit-and (shr v qa) (mask nl))) (+ (shr eo 16) (bit-and (shr v qc) (mask no)))
-                                     (+ (shr em 16) (bit-and (shr v qb) (mask nm))) (+ used ll) end2 (- q states) off b1 c1))))))))))))))
+                        ov (+ (u64-shift-right eo 32) (bit-and (u64-shift-right w pa) (- (i64-shift-left 1 oc) 1)))
+                        ml (+ (u64-shift-right em 32) (bit-and (u64-shift-right w pb) (- (i64-shift-left 1 mb) 1)))
+                        ll (+ (u64-shift-right el 32) (bit-and (u64-shift-right w pc) (- (i64-shift-left 1 lb) 1)))
+                        q (- pos (+ oc mb lb))
+                        npos (if last? q (- q states))
+                        nst3 (if last? st3
+                               (if (>= pc states)
+                                 (let [qa (- pc nl) qb (- qa nm) qc (- qb no)]
+                                   (bit-or (+ (bit-and (u64-shift-right el 16) 65535) (bit-and (u64-shift-right w qa) (- (i64-shift-left 1 nl) 1)))
+                                           (bit-or (i64-shift-left (+ (bit-and (u64-shift-right eo 16) 65535) (bit-and (u64-shift-right w qc) (- (i64-shift-left 1 no) 1))) 16)
+                                                   (i64-shift-left (+ (bit-and (u64-shift-right em 16) 65535) (bit-and (u64-shift-right w qb) (- (i64-shift-left 1 nm) 1))) 32))))
+                                 (let [fq (>= q 64) oj (if fq (- (u64-shift-right (+ q p5b) 3) 7) p5)
+                                       wj (u64-shift-right oj 3) wbj (i64-shift-left (bit-and oj 7) 3)
+                                       v (bit-or (u64-shift-right (vector-at src wj) wbj)
+                                                 (i64-shift-left (i64-shift-left (vector-at src (+ wj 1)) 1) (- 63 wbj)))
+                                       qa (- (if fq (bit-or 56 (bit-and q 7)) q) nl) qb (- qa nm) qc (- qb no)]
+                                   (bit-or (+ (bit-and (u64-shift-right el 16) 65535) (bit-and (u64-shift-right v qa) (- (i64-shift-left 1 nl) 1)))
+                                           (bit-or (i64-shift-left (+ (bit-and (u64-shift-right eo 16) 65535) (bit-and (u64-shift-right v qc) (- (i64-shift-left 1 no) 1))) 16)
+                                                   (i64-shift-left (+ (bit-and (u64-shift-right em 16) 65535) (bit-and (u64-shift-right v qb) (- (i64-shift-left 1 nm) 1))) 32))))))
+                        nused (+ used ll) at2 (+ at ll) end2 (+ at2 ml)
+                        off (if (> ov 3) (- ov 3)
+                              (let [which (+ ov (if (= ll 0) 0 -1))]
+                                (cond (= which 0) (bit-and rep 1048575)
+                                      (= which 1) (bit-and (u64-shift-right rep 20) 1048575)
+                                      (= which 2) (u64-shift-right rep 40)
+                                      :else (- (bit-and rep 1048575) 1))))
+                        nrep (if (> ov 3) (bit-or off (i64-shift-left (bit-and rep 1099511627775) 20))
+                               (let [which (+ ov (if (= ll 0) 0 -1))]
+                                 (cond (= which 0) rep
+                                       (= which 1) (bit-or off (bit-or (i64-shift-left (bit-and rep 1048575) 20) (bit-and rep -1099511627776)))
+                                       (= which 2) (bit-or off (i64-shift-left (bit-and rep 1099511627775) 20))
+                                       :else (bit-or off (i64-shift-left (bit-and rep 1099511627775) 20)))))]
+                    (do (when (not (and (and (<= nused litn) (<= end2 cap)) (and (> off 0) (<= off at2)))) (die h "bad sequence"))
+                        (when (> ll 0)
+                          (let [d (+ dst at) s (+ lit used)]
+                            (cond (and (<= ll 8) (and (<= (+ at 8) cap) (<= (+ used 8) litn))) (mem 1 d (mem 0 s 0))
+                                  (and (<= ll 16) (and (<= (+ at 16) cap) (<= (+ used 16) litn)))
+                                  (do (mem 1 d (mem 0 s 0)) (mem 1 (+ d 8) (mem 0 (+ s 8) 0)))
+                                  :else (move h d s ll (least (- cap at) (- litn used))))))
+                        (let [d2 (+ dst at2) s2 (- d2 off)]
+                          (cond (and (>= off 8) (and (<= ml 8) (<= (+ at2 8) cap))) (mem 1 d2 (mem 0 s2 0))
+                                (and (>= off 8) (and (<= ml 16) (<= (+ at2 16) cap)))
+                                (do (mem 1 d2 (mem 0 s2 0)) (mem 1 (+ d2 8) (mem 0 (+ s2 8) 0)))
+                                (and (>= off 8) (and (<= ml 48) (<= (+ at2 ml 8) cap)))
+                                (loop [ci 0] (if (>= ci ml) 0 (do (mem 1 (+ d2 ci) (mem 0 (+ s2 ci) 0)) (recur (+ ci 8)))))
+                                (>= off ml) (copy h d2 s2 ml)
+                                :else (copy-match h d2 off ml)))
+                        (recur (+ i 1) nst3 nused end2 npos nrep)))))]
+              (do (when (prof? h) (p-add h (g h V-PSTATS) 48 (- (now-ns h) tl0))) res)))))))
 (defn- zstart [h :i64] :i64 (do (g! h V-R0 1) (g! h V-R1 4) (g! h V-R2 8)))
 (defn- unzstd [h :i64 from :i64 n :i64 dst :i64 cap :i64] :i64
-  (let [src (zload h from n) t (tab h) f (w1 src 4) fcs (shr f 6) single (bit-and (shr f 5) 1) sum (bit-and (shr f 2) 1)
+  (let [tz0 (if (prof? h) (now-ns h) 0) src (zload h from n)
+        _ (when (prof? h) (p-add h (g h V-PSTATS) 24 (- (now-ns h) tz0)))
+        t (tab h) f (w1 src 4) fcs (shr f 6) single (bit-and (shr f 5) 1) sum (bit-and (shr f 2) 1)
         head (+ 5 (- 1 single) (cond (= fcs 0) single (= fcs 1) 2 (= fcs 2) 4 :else 8))]
     (do (need h (and (and (> n (+ head 2)) (= 4247762216 (bit-and 4294967295 (w8 src 0)))) (= 0 (bit-and f 11))) "bad Zstandard frame")
         (zstart h) (g! h V-HTL 0) (vector-assoc! t Z-AL -1) (vector-assoc! t (+ Z-AL 1) -1) (vector-assoc! t (+ Z-AL 2) -1)
@@ -1228,11 +1429,23 @@
         (do (st h to size) (+ 72 size))))
       (if (and (soft? h) (not (sound? h (ld h (+ unit 24))))) (do (st h to 0) 8) ; damaged: the parent says so
         (let [ref (ld h (+ unit 24))
-              m (if (soft? h) (gcm-open h (+ ref 32) (zero-nonce h) (+ 32 (kind-at h K-CHUNK)) (g h V-OBJ) (ld h (+ (record h ref) 48)) data) (fetch h K-CHUNK ref data))
-              tag (lb h data)]
+              rlen (if (soft? h) (ld h (+ (record h ref) 48)) 0)
+              direct? (and (soft? h) (= (- rlen 16) (+ n 1)))
+              dest (if direct? (+ to 7) data)
+              tg0 (if (prof? h) (now-ns h) 0)
+              m (if (soft? h) (gcm-open h (+ ref 32) (zero-nonce h) (+ 32 (kind-at h K-CHUNK)) (g h V-OBJ) rlen dest) (fetch h K-CHUNK ref dest))
+              tg1 (if (prof? h) (now-ns h) 0)
+              _ (when (prof? h) (do (p-add h (g h V-PSTATS) 16 (- tg1 tg0)) (p-add h (g h V-PSTATS) 80 1)))
+              tag (lb h dest)]
           (do (need h (and (>= n 1) (<= n CHUNK)) "chunk-bound")
-              (if (= tag 0) (do (need h (= (- m 1) n) "file-size") (copy h (+ to 8) (+ data 1) n))
-                (do (need h (= tag 1) "unknown-chunk") (need h (= n (unzstd h (+ data 1) (- m 1) (+ to 8) n)) "file-size")))
+              (if (= tag 0)
+                (let [tr0 (if (prof? h) (now-ns h) 0)]
+                  (do (need h (= (- m 1) n) "file-size")
+                      (when (not direct?) (copy h (+ to 8) (+ dest 1) n))
+                      (when (prof? h) (p-add h (g h V-PSTATS) 56 (- (now-ns h) tr0)))))
+                (do (need h (= tag 1) "unknown-chunk")
+                    (when direct? (copy h data dest m))
+                    (need h (= n (unzstd h (+ data 1) (- m 1) (+ to 8) n)) "file-size")))
               (st h to n) (if (= 5 (g h V-MODE)) (+ 8 n (make-filter h (+ to 8) n)) (+ 8 n))))))))
 (defn- job-end [h :i64 from :i64] :i64 ; a job's last unit, plus one
   (let [n (vlen h (g h V-UNITS))]
@@ -1259,7 +1472,7 @@
     (do (report h (if (>= (g h V-MODE) 4) "damaged: " "not restored: ") (ld h file) (ld h (+ file 8))) (g! h V-BADFILE file) (when (> (g h V-MODE) 4) (st h (+ file 72) 1))
         (when (> (g h V-OUTFD) 0)
           (let [path (join h (g h V-OUTDIR) (ld h file) (ld h (+ file 8)))]
-            (do (c1 h F-CLOSE (g h V-OUTFD)) (g! h V-OUTFD 0) (c1 h F-UNLINK path)))))))
+            (do (c1 h F-CLOSE (g h V-OUTFD)) (g! h V-OUTFD 0) (c1 h F-UNLINK path) (c1 h F-FREE path)))))))
 (defn- parents [h :i64 path :i64] :i64 ; makes the directories above a path under V-OUTDIR
   (loop [i (+ 1 (c1 h F-STRLEN (g h V-OUTDIR)))]
     (let [b (lb h (+ path i))]
@@ -1284,24 +1497,118 @@
   (loop [i from at 0] (if (= i to) at (recur (+ i 1) (+ at (take-unit h (unit-at h i) (+ slot at)))))))
 (defn- message [h :i64 fn :i64 fd :i64 at :i64] :bool (= 8 (c3 h fn fd at 8)))
 (defn- worker [h :i64 in :i64 out :i64 base :i64 jobs :i64 w :i64] :i64
-  (let [at (alloc h 8)]
+  (let [at (alloc h 8) tw0 (if (prof? h) (now-ns h) 0)]
     (do (loop [again 0]
           (if (message h F-READ in at)
             (let [j (ld h at) slot (+ base (* SLOT (rem (quot j w) SLOTS)))]
               (do (do-job h (vat h jobs j) (vat h jobs (+ j 1)) slot)
                   (if (message h F-WRITE out at) (recur 0) 0)))
             0))
+        (when (prof? h) (p-add h (g h V-PSTATS) 72 (- (now-ns h) tw0)))
         (c1 h F-EXIT 0))))
+(defn- restore-file-worker [h :i64 id :i64 fstarts :i64 fowner :i64 nfiles :i64 ctl :i64] :i64
+  (let [data (g h V-DATA) plain (g h V-PLAIN) tw0 (if (prof? h) (now-ns h) 0)]
+    (do (g! h V-BAD 0) (g! h V-BADFILE 0) (g! h V-OUTFD 0)
+        (when (prof? h) (g! h V-PSTATS (+ ctl 256 (* id 128))))
+        (loop [f 0]
+          (when (< f nfiles)
+            (do (when (= id (vat h fowner f))
+                  (let [u0 (vat h fstarts f) u1 (vat h fstarts (+ f 1))]
+                    (loop [u u0]
+                      (when (< u u1)
+                        (let [unit (unit-at h u) file (ld h unit) end (ld h (+ unit 8)) n (ld h (+ unit 16)) ref (ld h (+ unit 24))]
+                          (do (when (not= file (g h V-BADFILE))
+                                (if (not (sound? h ref)) (give-up h file)
+                                  (let [rlen (ld h (+ (record h ref) 48))
+                                        tg0 (if (prof? h) (now-ns h) 0)
+                                        m (gcm-open h (+ ref 32) (zero-nonce h) (+ 32 (kind-at h K-CHUNK)) (g h V-OBJ) rlen data)
+                                        tg1 (if (prof? h) (now-ns h) 0)
+                                        _ (when (prof? h) (do (p-add h (g h V-PSTATS) 16 (- tg1 tg0)) (p-add h (g h V-PSTATS) 80 1)))
+                                        tag (lb h data)]
+                                    (do (need h (and (>= n 1) (<= n CHUNK)) "chunk-bound")
+                                        (let [outp (if (= tag 0)
+                                                     (do (need h (= (- m 1) n) "file-size") (+ data 1))
+                                                     (do (need h (= tag 1) "unknown-chunk")
+                                                         (need h (= n (unzstd h (+ data 1) (- m 1) plain n)) "file-size")
+                                                         plain))
+                                              to0 (if (prof? h) (now-ns h) 0)]
+                                          (do (deliver h outp n file end)
+                                              (when (prof? h) (p-add h (g h V-PSTATS) 104 (- (now-ns h) to0)))))))))
+                              (recur (+ u 1))))))))
+                (recur (+ f 1)))))
+        (st h (+ ctl (* id 8)) (g h V-BAD))
+        (when (prof? h) (p-add h (g h V-PSTATS) 72 (- (now-ns h) tw0)))
+        (c1 h F-EXIT 0))))
+(defn- restore-parallel? [h :i64 n :i64 threads :i64] :bool
+  (if (not (and (and (= (g h V-MODE) 3) (> threads 1)) (>= n 64))) false
+    (let [fstarts (vnew h)
+          _ (vput h fstarts 0)
+          maxc (loop [i 0 cur 0 best 0]
+                 (if (= i n) best
+                   (let [c (+ cur 1) end (ld h (+ (unit-at h i) 8))]
+                     (if (= end 1)
+                       (do (vput h fstarts (+ i 1)) (recur (+ i 1) 0 (if (> c best) c best)))
+                       (recur (+ i 1) c best)))))
+          nfiles (- (vlen h fstarts) 1)]
+      (if (not (and (>= nfiles 2) (<= (* maxc 2) n))) (do (vfree h fstarts) false)
+        (let [ts0 (if (prof? h) (now-ns h) 0)
+              w (least threads nfiles)
+              loads (c2 h F-CALLOC w 8) fowner (vnew h)
+              _ (loop [f 0]
+                  (when (< f nfiles)
+                    (let [chunks (- (vat h fstarts (+ f 1)) (vat h fstarts f))
+                          best (loop [k 1 b 0] (if (= k w) b (recur (+ k 1) (if (< (ld h (+ loads (* k 8))) (ld h (+ loads (* b 8)))) k b))))]
+                      (do (st h (+ loads (* best 8)) (+ (ld h (+ loads (* best 8))) chunks))
+                          (vput h fowner best) (recur (+ f 1))))))
+              ctl (c6 h F-MMAP 0 16384 3 4097 -1 0)
+              pids (vnew h) status (alloc h 8)]
+          (do (need h (not= ctl -1) "out of memory")
+              (when (> (g h V-RFILE) 0) (do (c1 h F-CLOSE (g h V-RFD)) (g! h V-RFILE 0)))
+              (loop [i 0]
+                (when (< i w)
+                  (let [pid (s32 (c1 h F-FORK 0))]
+                    (do (need h (>= pid 0) "cannot start")
+                        (when (= pid 0) (restore-file-worker h i fstarts fowner nfiles ctl))
+                        (vput h pids pid) (recur (+ i 1))))))
+              (when (prof? h) (p-add h (g h V-PROF) 24 (- (now-ns h) ts0)))
+              (let [tw0 (if (prof? h) (now-ns h) 0)
+                    failed? (loop [i 0 bad false]
+                              (if (= i w) bad
+                                (do (st h status 0) (c3 h F-WAITPID (vat h pids i) status 0)
+                                    (let [ok (= 0 (l32 h status))]
+                                      (do (when ok (g! h V-BAD (+ (g h V-BAD) (ld h (+ ctl (* i 8))))))
+                                          (recur (+ i 1) (or bad (not ok))))))))]
+                (do (when (prof? h)
+                      (let [copy-stats (alloc h (* w 128))]
+                        (do (p-add h (g h V-PROF) 32 (- (now-ns h) tw0))
+                            (copy h copy-stats (+ ctl 256) (* w 128))
+                            (g! h V-PSTATS copy-stats) (st h (+ (g h V-PROF) 64) w))))
+                    (let [te0 (if (prof? h) (now-ns h) 0)]
+                      (do (c2 h F-MUNMAP ctl 16384) (c1 h F-FREE loads) (c1 h F-FREE status)
+                          (vfree h fstarts) (vfree h fowner) (vfree h pids)
+                          (when (prof? h) (p-add h (g h V-PROF) 48 (- (now-ns h) te0)))))
+                    (need h (not failed?) "worker-failed") true))))))))
 (defn- run-units [h :i64 threads :i64] :i64
-  (let [n (vlen h (g h V-UNITS))
-        jobs (vnew h)
-        _ (loop [i 0] (do (vput h jobs i) (if (>= i n) 0 (recur (job-end h i)))))
-        count (- (vlen h jobs) 1) w (if (< n 64) 0 (least threads count))]
+  (let [n (vlen h (g h V-UNITS))]
+   (if (restore-parallel? h n threads) 0
+    (let [jobs (vnew h)
+          _ (loop [i 0] (do (vput h jobs i) (if (>= i n) 0 (recur (job-end h i)))))
+          count (- (vlen h jobs) 1) w (if (< n 64) 0 (least threads count))]
     (if (= w 0)
-      (let [_ (when (= 0 (g h V-MODE)) (refuse-conflicts h (g h V-BASE) (g h V-CHANGES))) slot (alloc h SLOT)] (loop [j 0] (if (= j count) 0
-                                               (do (do-job h (vat h jobs j) (vat h jobs (+ j 1)) slot)
-                                                   (take-job h (vat h jobs j) (vat h jobs (+ j 1)) slot) (recur (+ j 1))))))
-      (let [size (* w SLOTS SLOT) base (c6 h F-MMAP 0 size 3 4097 -1 0) at (alloc h 16) pipes (vnew h) pids (vnew h)]
+      (let [_ (when (= 0 (g h V-MODE)) (refuse-conflicts h (g h V-BASE) (g h V-CHANGES))) slot (alloc h SLOT)
+            pbuf (if (prof? h) (c2 h F-CALLOC 1 128) 0) _ (when (prof? h) (g! h V-PSTATS pbuf))
+            tw0 (if (prof? h) (now-ns h) 0)]
+        (do (loop [j 0] (if (= j count) 0
+                          (let [tj0 (if (prof? h) (now-ns h) 0)]
+                            (do (do-job h (vat h jobs j) (vat h jobs (+ j 1)) slot)
+                                (let [tj1 (if (prof? h) (now-ns h) 0)]
+                                  (do (take-job h (vat h jobs j) (vat h jobs (+ j 1)) slot)
+                                      (when (prof? h) (do (p-add h (g h V-PROF) 32 (- tj1 tj0)) (p-add h (g h V-PROF) 40 (- (now-ns h) tj1))))
+                                      (recur (+ j 1))))))))
+            (when (prof? h) (do (p-add h pbuf 72 (- (now-ns h) tw0)) (g! h V-PSTATS pbuf)))))
+      (let [ts0 (if (prof? h) (now-ns h) 0)
+            size (+ (* w SLOTS SLOT) (if (prof? h) 4096 0)) base (c6 h F-MMAP 0 size 3 4097 -1 0) wstats (+ base (* w SLOTS SLOT))
+            at (alloc h 16) pipes (vnew h) pids (vnew h)]
         (do (need h (not= base -1) "out of memory")
             (when (> (g h V-RFILE) 0) (do (c1 h F-CLOSE (g h V-RFD)) (g! h V-RFILE 0)))
             (loop [i 0] ; each worker's two pipes: [job-read job-write done-read done-write]
@@ -1314,7 +1621,8 @@
                 (let [pid (s32 (c1 h F-FORK 0))]
                   (do (need h (>= pid 0) "cannot start")
                       (when (= pid 0)
-                        (do (loop [k 0] (if (= k (* 4 w)) 0
+                        (do (when (prof? h) (g! h V-PSTATS (+ wstats (* i 128))))
+                            (loop [k 0] (if (= k (* 4 w)) 0
                                           (do (when (not (or (= k (* 4 i)) (= k (+ 3 (* 4 i))))) (c1 h F-CLOSE (vat h pipes k))) (recur (+ k 1)))))
                             (when (and (> (g h V-FROM) 0) (= 0 (g h V-MODE)))
                               (do (need h (= 0 (s32 (c1 h F-CHDIR (g h V-FROM)))) "cannot read a directory") (g! h V-CUT (+ 1 (c1 h F-STRLEN (g h V-FROM))))))
@@ -1323,20 +1631,29 @@
             (loop [i 0] (if (= i w) 0 (do (c1 h F-CLOSE (vat h pipes (* 4 i))) (c1 h F-CLOSE (vat h pipes (+ 3 (* 4 i)))) (recur (+ i 1)))))
             (loop [j 0] (if (= j (least count (* w SLOTS))) 0
                           (do (st h at j) (need h (message h F-WRITE (vat h pipes (+ 1 (* 4 (rem j w)))) at) "worker-failed") (recur (+ j 1)))))
+            (when (prof? h) (p-add h (g h V-PROF) 24 (- (now-ns h) ts0)))
             (when (= 0 (g h V-MODE)) (refuse-conflicts h (g h V-BASE) (g h V-CHANGES))) ; while they begin
             (loop [j 0]
               (if (= j count) 0
-                (let [i (rem j w)]
+                (let [i (rem j w) tw0 (if (prof? h) (now-ns h) 0)]
                   (do (need h (and (message h F-READ (vat h pipes (+ 2 (* 4 i))) at) (= j (ld h at))) "worker-failed")
-                      (take-job h (vat h jobs j) (vat h jobs (+ j 1)) (+ base (* SLOT (+ (* i SLOTS) (rem (quot j w) SLOTS)))))
+                      (let [tw1 (if (prof? h) (now-ns h) 0)]
+                        (do (when (prof? h) (p-add h (g h V-PROF) 32 (- tw1 tw0)))
+                            (take-job h (vat h jobs j) (vat h jobs (+ j 1)) (+ base (* SLOT (+ (* i SLOTS) (rem (quot j w) SLOTS)))))
+                            (when (prof? h) (p-add h (g h V-PROF) 40 (- (now-ns h) tw1)))))
                       (let [next (+ j (* w SLOTS))]
                         (when (< next count)
                           (do (st h at next) (need h (message h F-WRITE (vat h pipes (+ 1 (* 4 i))) at) "worker-failed"))))
                       (when (= 0 (g h V-MODE)) (encode-ready h (vat h jobs (+ j 1))))
                       (recur (+ j 1))))))
-            (loop [i 0] (if (= i w) 0 (do (c1 h F-CLOSE (vat h pipes (+ 1 (* 4 i)))) (c1 h F-CLOSE (vat h pipes (+ 2 (* 4 i))))
-                                          (c3 h F-WAITPID (vat h pids i) 0 0) (recur (+ i 1)))))
-            (c2 h F-MUNMAP base size))))))
+            (let [te0 (if (prof? h) (now-ns h) 0)]
+              (do (loop [i 0] (if (= i w) 0 (do (c1 h F-CLOSE (vat h pipes (+ 1 (* 4 i)))) (c1 h F-CLOSE (vat h pipes (+ 2 (* 4 i))))
+                                                (c3 h F-WAITPID (vat h pids i) 0 0) (recur (+ i 1)))))
+                  (when (prof? h)
+                    (let [copy-stats (alloc h (* w 128))]
+                      (do (copy h copy-stats wstats (* w 128)) (g! h V-PSTATS copy-stats) (st h (+ (g h V-PROF) 64) w))))
+                  (c2 h F-MUNMAP base size)
+                  (when (prof? h) (p-add h (g h V-PROF) 48 (- (now-ns h) te0))))))))))))
 
 ;; ---- commits --------------------------------------------------------------------------------------------------
 ;; A commit is {ref, sequence, time, root, parent, files, tags}. A missing ref is 0.
@@ -1683,12 +2000,16 @@
 (defn- room [h :i64] :i64 ; how much text may stay in memory
   (let [p (c1 h F-GETENV (cstr h "AWAI_CACHE_MIB"))] (* 1048576 (if (= p 0) 512 (least 65536 (number h p))))))
 (defn- restore [h :i64 root :i64 mode :i64 threads :i64] :i64 ; mode 3, or 4 to check that it could be
-  (let [entries (entries-of h root) units (unit-list h)]
+  (let [tm0 (if (prof? h) (now-ns h) 0) entries (entries-of h root) units (unit-list h)]
     (do (g! h V-MODE mode) (when (= mode 3) (need h (= 0 (s32 (c2 h F-MKDIR (g h V-OUTDIR) 448))) "cannot create the directory"))
         (loop [i 0] (if (= i (vlen h entries)) 0
                       (let [e (vat h entries i) inline (entry-units h e units)]
                         (do (when (not= inline 0) (deliver h inline (entry-field h e 0) e 1)) (recur (+ i 1))))))
+        (when (prof? h) (p-add h (g h V-PROF) 16 (- (now-ns h) tm0)))
         (g! h V-UNITS units) (run-units h threads)
+        (when (prof? h)
+          (do (st h (+ (g h V-PROF) 56) (- (now-ns h) (ld h (+ (g h V-PROF) 72))))
+              (prof-dump h (g h V-PSTATS) (ld h (+ (g h V-PROF) 64)))))
         (when (> (g h V-BAD) 0) (die h (if (= mode 4) "damaged" "not everything could be restored"))))))
 
 ;; ---- tags -----------------------------------------------------------------------------------------------------
@@ -2206,6 +2527,10 @@
       (bind h F-GCM-IV "ccgcm_set_iv") (bind h F-GCM-AAD "ccgcm_aad") (bind h F-GCM-UPDATE "ccgcm_update") (bind h F-GCM-FINAL "ccgcm_finalize")
       (bind h F-MMAP "mmap") (bind h F-MUNMAP "munmap") (bind h F-PIPE "pipe") (bind h F-FORK "fork") (bind h F-WAITPID "waitpid")
       (bind h F-RANDOM "arc4random_buf") (bind h F-ERRNO "__error") (bind h F-DLOPEN "dlopen") (bind h F-GETENV "getenv") (bind h F-STRTOLL "strtoll")
+      (bind h F-CLOCK "clock_gettime_nsec_np")
+      (let [pr (c1 h F-GETENV (cstr h "AWAI_PROFILE"))]
+        (when (and (not= pr 0) (= 49 (lb h pr)))
+          (let [pb (c2 h F-CALLOC 1 256)] (do (st h (+ pb 72) (now-ns h)) (g! h V-PROF pb)))))
       (let [null (cstr h "/dev/null")] ; 0 means no file below, so 0, 1 and 2 must be taken
         (loop [again 0] (let [fd (s32 (c2 h F-OPEN null 2))] (do (need h (>= fd 0) "cannot start") (if (< fd 3) (recur 0) (c1 h F-CLOSE fd))))))
       (bind h V-ENC "ccaes_gcm_encrypt_mode") (g! h V-ENC (c1 h V-ENC 0)) (bind h V-DEC "ccaes_gcm_decrypt_mode") (g! h V-DEC (c1 h V-DEC 0))
@@ -2239,8 +2564,14 @@
           :else
       (let [_ (when (or (is? h command "restore") (is? h command "verify")) (g! h V-SOFT 1))
             save? (or (is? h command "save") (is? h command "save-dir"))
-            _ (open-drive h (arg h 2) (arg h 3) save?) older (c1 h F-GETENV (cstr h "AWAI_SEQUENCE")) _ (need h (or (= older 0) (not save?)) "a save follows the newest commit")
+            t-od0 (if (prof? h) (now-ns h) 0)
+            _ (when (prof? h) (st h (g h V-PROF) (- t-od0 (ld h (+ (g h V-PROF) 72)))))
+            _ (open-drive h (arg h 2) (arg h 3) save?)
+            t-od1 (if (prof? h) (now-ns h) 0)
+            _ (when (prof? h) (p-add h (g h V-PROF) 8 (- t-od1 t-od0)))
+            older (c1 h F-GETENV (cstr h "AWAI_SEQUENCE")) _ (need h (or (= older 0) (not save?)) "a save follows the newest commit")
             head (load-head h (if (= older 0) 0 (let [n (number h older)] (do (need h (> n 0) "bad number") n))))
+            _ (when (prof? h) (p-add h (g h V-PROF) 16 (- (now-ns h) t-od1)))
             _ (need h (or save? (not= head 0)) "nothing is saved here")
             least-sequence (c1 h F-GETENV (cstr h "AWAI_MIN_SEQUENCE"))
             _ (when (not= least-sequence 0) (need h (and (not= head 0) (>= (ld h (+ head 8)) (number h least-sequence))) "older than expected"))
