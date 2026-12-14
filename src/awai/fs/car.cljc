@@ -213,18 +213,48 @@
 (def ^:const codec-dag-pb 0x70)
 (def ^:const mh-sha2-256 0x12)
 (def ^:const mh-sha2-256-len 0x20)
+(def ^:const mh-blake3-256 0x1e)
+(def ^:const mh-blake3-256-len 0x20)
+(def ^:private supported-multihash-codes #{mh-sha2-256 mh-blake3-256})
 
 (defn cid-bytes
-  "CIDv1 byte-vec for `codec` over 32-byte sha2-256 `digest`."
-  [codec digest]
-  (when (not (contains? #{codec-raw codec-dag-cbor codec-dag-pb} codec))
-    (fail! :awai.fs/unsupported-codec "awai fs: unsupported codec" {:codec codec}))
-  (when (not= 32 (count digest))
-    (fail! :awai.fs/bad-digest "awai fs: sha2-256 digest must be 32 bytes"
-           {:length (count digest)}))
-  (vec (concat (encode-uvarint 1) (encode-uvarint codec)
-               (encode-uvarint mh-sha2-256) (encode-uvarint mh-sha2-256-len)
-               digest)))
+  "CIDv1 byte-vec for `codec` over a 32-byte digest.
+  2-arity defaults to sha2-256 (0x12) for backward compatibility.
+  3-arity accepts `mh-code` in #{0x12 (sha2-256), 0x1e (blake3-256)}."
+  ([codec digest] (cid-bytes codec mh-sha2-256 digest))
+  ([codec mh-code digest]
+   (when (not (contains? #{codec-raw codec-dag-cbor codec-dag-pb} codec))
+     (fail! :awai.fs/unsupported-codec "awai fs: unsupported codec" {:codec codec}))
+   (when (not (contains? supported-multihash-codes mh-code))
+     (fail! :awai.fs/unsupported-multihash "awai fs: unsupported multihash" {:code mh-code}))
+   (when (not= 32 (count digest))
+     (fail! :awai.fs/bad-digest "awai fs: digest must be 32 bytes"
+            {:length (count digest) :code mh-code}))
+   (vec (concat (encode-uvarint 1) (encode-uvarint codec)
+                (encode-uvarint mh-code) (encode-uvarint 32)
+                digest))))
+
+(defn parse-cid-multihash
+  "Parse CIDv1 byte-vec `bytes` at `offset` (default 0) admitting sha2-256
+  (0x12) and blake3-256 (0x1e) 32-byte digests. Returns
+  {:version :codec :mh-code :digest :next-offset}. Fails closed."
+  ([bytes] (parse-cid-multihash bytes 0))
+  ([bytes offset]
+   (let [[ver o1] (decode-uvarint bytes offset)
+         [codec o2] (decode-uvarint bytes o1)
+         [mhc o3] (decode-uvarint bytes o2)
+         [mlen o4] (decode-uvarint bytes o3)]
+     (when (not= 1 ver)
+       (fail! :awai.fs/unsupported-cid "awai fs: only CIDv1" {:version ver}))
+     (when (not (contains? #{codec-raw codec-dag-cbor codec-dag-pb} codec))
+       (fail! :awai.fs/unsupported-codec "awai fs: unsupported codec" {:codec codec}))
+     (when (or (not (contains? supported-multihash-codes mhc)) (not= 32 mlen))
+       (fail! :awai.fs/unsupported-multihash "awai fs: only sha2-256 or blake3-256" {:code mhc :len mlen}))
+     (when (> (+ o4 mlen) (count bytes))
+       (fail! :awai.fs/truncated-cid "awai fs: truncated cid digest" {:offset offset}))
+     {:version ver :codec codec :mh-code mhc
+      :digest (mapv u8 (subvec (vec bytes) o4 (+ o4 mlen)))
+      :next-offset (+ o4 mlen)})))
 
 (defn parse-cid
   "Parse CID byte-vec `bytes` at `offset` (default 0). Returns
@@ -318,9 +348,8 @@
     :else (fail! :awai.fs/uncodable-cbor "awai fs: cannot dag-cbor encode"
                  {:value (pr-str v)})))
 
-(defn cbor-decode
-  "Decode one DAG-CBOR value at `offset`. Returns [value next-offset]."
-  [bytes offset]
+(defn- cbor-decode*
+  [bytes offset parse-cid-fn]
   (when (>= offset (count bytes))
     (fail! :awai.fs/truncated-cbor "awai fs: truncated cbor" {:offset offset}))
   (let [b (u8 (nth bytes offset))
@@ -328,13 +357,19 @@
         info (bit-and b 0x1f)
         arg (fn [o]
               (cond (< info 24) [info (inc o)]
-                    (= info 24) [(u8 (nth bytes (inc o))) (+ o 2)]
-                    (= info 25) [(+ (bit-shift-left (u8 (nth bytes (inc o))) 8)
-                                    (u8 (nth bytes (+ o 2)))) (+ o 3)]
-                    (= info 26) [(+ (* (u8 (nth bytes (inc o))) 16777216)
-                                    (* (u8 (nth bytes (+ o 2))) 65536)
-                                    (* (u8 (nth bytes (+ o 3))) 256)
-                                    (u8 (nth bytes (+ o 4)))) (+ o 5)]
+                    (= info 24) (do (when (>= (inc o) (count bytes))
+                                      (fail! :awai.fs/truncated-cbor "awai fs: truncated cbor" {:offset offset}))
+                                    [(u8 (nth bytes (inc o))) (+ o 2)])
+                    (= info 25) (do (when (>= (+ o 2) (count bytes))
+                                      (fail! :awai.fs/truncated-cbor "awai fs: truncated cbor" {:offset offset}))
+                                    [(+ (bit-shift-left (u8 (nth bytes (inc o))) 8)
+                                        (u8 (nth bytes (+ o 2)))) (+ o 3)])
+                    (= info 26) (do (when (>= (+ o 4) (count bytes))
+                                      (fail! :awai.fs/truncated-cbor "awai fs: truncated cbor" {:offset offset}))
+                                    [(+ (* (u8 (nth bytes (inc o))) 16777216)
+                                        (* (u8 (nth bytes (+ o 2))) 65536)
+                                        (* (u8 (nth bytes (+ o 3))) 256)
+                                        (u8 (nth bytes (+ o 4)))) (+ o 5)])
                     (= info 27) (decode-cbor-u64 bytes (inc o))
                     :else (fail! :awai.fs/bad-cbor "awai fs: indefinite cbor" {:offset offset})))]
     (case major
@@ -351,25 +386,25 @@
       4 (let [[n no] (arg offset)]
           (loop [i 0 o no out []]
             (if (= i n) [out o]
-                (let [[v no2] (cbor-decode bytes o)]
+                (let [[v no2] (cbor-decode* bytes o parse-cid-fn)]
                   (recur (inc i) no2 (conj out v))))))
       5 (let [[n no] (arg offset)]
           (loop [i 0 o no out {}]
             (if (= i n) [out o]
-                (let [[k o2] (cbor-decode bytes o)
-                      [v o3] (cbor-decode bytes o2)]
+                (let [[k o2] (cbor-decode* bytes o parse-cid-fn)
+                      [v o3] (cbor-decode* bytes o2 parse-cid-fn)]
                   (when (not (string? k))
                     (fail! :awai.fs/bad-cbor "awai fs: non-string map key" {:offset offset}))
                   (recur (inc i) o3 (assoc out k v))))))
       6 (let [[t no] (arg offset)
-              [v no2] (cbor-decode bytes no)]
+              [v no2] (cbor-decode* bytes no parse-cid-fn)]
           (when (not= 42 t)
             (fail! :awai.fs/bad-cbor-tag "awai fs: only tag 42 links" {:tag t}))
           (when (or (not (map? v)) (not (contains? v :bytes))
                     (< (count (:bytes v)) 2) (not= 0 (first (:bytes v))))
             (fail! :awai.fs/bad-cbor-tag "awai fs: tag 42 needs 0x00 plus a CID" {:offset offset}))
           (let [cid (subvec (:bytes v) 1)
-                parsed (parse-cid cid)]
+                parsed (parse-cid-fn cid)]
             (when (not= (count cid) (:next-offset parsed))
               (fail! :awai.fs/bad-cbor-tag "awai fs: trailing CID link bytes" {:offset offset}))
             [{:tag 42 :bytes cid} no2]))
@@ -378,6 +413,18 @@
               (= b 0xf5) [true (inc offset)]
               :else (fail! :awai.fs/bad-cbor "awai fs: unsupported simple/float"
                            {:offset offset})))))
+
+(defn cbor-decode
+  "Decode one DAG-CBOR value at `offset` (legacy sha2-256 CID links).
+  Returns [value next-offset]."
+  [bytes offset]
+  (cbor-decode* bytes offset parse-cid))
+
+(defn cbor-decode-multihash
+  "Decode one DAG-CBOR value at `offset` admitting sha2-256 (0x12) and
+  blake3-256 (0x1e) tag-42 CID links. Returns [value next-offset]."
+  [bytes offset]
+  (cbor-decode* bytes offset parse-cid-multihash))
 
 ;; CARv1: varint(header-cbor) header-cbor, then varint(cid+data) cid data...
 (defn carv1-encode
@@ -422,6 +469,42 @@
             (recur end (conj blocks {:cid (vec (subvec (vec bytes) so next-offset))
                                      :bytes data :offset o}))))))))
 
+(defn carv1-decode-multihash
+  "Decode CARv1 `bytes` admitting sha2-256 (0x12) and blake3-256 (0x1e) CIDs.
+  Returns {:version 1 :roots [cid...] :blocks [{:cid :mh-code :digest :bytes :offset}]}."
+  [bytes]
+  (let [v (vec bytes)
+        n (count v)
+        [hlen ho] (decode-uvarint v 0)
+        _ (when (> (+ ho hlen) n)
+            (fail! :awai.fs/truncated-car "awai fs: truncated car header" {}))
+        [header hnext] (cbor-decode-multihash (vec (subvec v ho (+ ho hlen))) 0)
+        _ (when (not= hnext hlen)
+            (fail! :awai.fs/bad-car "awai fs: car header trailing bytes" {}))
+        _ (when (or (not (map? header)) (not= 1 (get header "version")))
+            (fail! :awai.fs/bad-car "awai fs: car version must be 1"
+                   {:header (pr-str header)}))
+        roots (get header "roots")
+        _ (when (or (not (sequential? roots))
+                    (some #(or (not (map? %)) (not= 42 (:tag %))) roots))
+            (fail! :awai.fs/bad-car "awai fs: car roots must be CID links" {}))]
+    (loop [o (+ ho hlen) blocks []]
+      (if (>= o n)
+        {:version 1 :roots (mapv :bytes roots) :blocks blocks}
+        (let [[slen so] (decode-uvarint v o)
+              end (+ so slen)]
+          (when (or (zero? slen) (> end n))
+            (fail! :awai.fs/truncated-car "awai fs: truncated car section" {:offset o}))
+          (let [{:keys [next-offset mh-code digest]} (parse-cid-multihash v so)]
+            (when (> next-offset end)
+              (fail! :awai.fs/truncated-car "awai fs: cid exceeds section" {:offset o}))
+            (let [data (vec (subvec v next-offset end))]
+              (recur end (conj blocks {:cid (vec (subvec v so next-offset))
+                                       :mh-code mh-code
+                                       :digest digest
+                                       :bytes data
+                                       :offset o})))))))))
+
 ;; Pack table of contents: the root block of an awai pack CAR.
 (defn pack-root-block
   "DAG-CBOR root block for a pack whose leaf blocks have `leaf-cids`
@@ -432,19 +515,288 @@
     {:cid (cid-bytes codec-dag-cbor (hash-fn body)) :bytes body}))
 
 (defn decode-u32-le
-  "Read 4 little-endian bytes at `offset`. Returns [value next-offset]."
+  "Read 4 little-endian bytes at `offset` as unsigned u32. Returns [value next-offset]."
   [bytes offset]
   (when (> (+ offset 4) (count bytes))
     (fail! :awai.fs/truncated-u32 "awai fs: truncated u32" {:offset offset}))
   [(+ (u8 (nth bytes offset))
-      (bit-shift-left (u8 (nth bytes (+ offset 1))) 8)
-      (bit-shift-left (u8 (nth bytes (+ offset 2))) 16)
-      (bit-shift-left (u8 (nth bytes (+ offset 3))) 24))
+      (* (u8 (nth bytes (+ offset 1))) 256)
+      (* (u8 (nth bytes (+ offset 2))) 65536)
+      (* (u8 (nth bytes (+ offset 3))) 16777216))
    (+ offset 4)])
 
-;; CARv2 envelope + MultihashIndexSorted (sha2-256 single bucket).
+(defn- decode-u64-le-safe
+  "Read 8 little-endian bytes at `offset`, failing closed above 2^53 - 1
+  so values remain exact on both CLJ and CLJS."
+  [bytes offset]
+  (when (> (+ offset 8) (count bytes))
+    (fail! :awai.fs/truncated-u64 "awai fs: truncated u64" {:offset offset}))
+  (let [b6 (u8 (nth bytes (+ offset 6)))
+        b7 (u8 (nth bytes (+ offset 7)))]
+    (when (or (pos? b7) (>= b6 32))
+      (fail! :awai.fs/u64-too-large "awai fs: u64 exceeds exact range" {:offset offset}))
+    (decode-u64-le bytes offset)))
+
+(defn- compare-bytes
+  "Lexicographic unsigned byte comparison of two byte sequences."
+  [a b]
+  (let [na (count a) nb (count b) n (min na nb)]
+    (loop [i 0]
+      (if (= i n)
+        (compare na nb)
+        (let [va (u8 (nth a i)) vb (u8 (nth b i))]
+          (if (= va vb)
+            (recur (inc i))
+            (if (< va vb) -1 1)))))))
+
+;; CARv2 envelope + MultihashIndexSorted (0x0401).
+;; Legacy `carv2-encode` / `carv2-decode` preserve the existing single-hash
+;; sha2-256 layout byte-for-byte. Standard IPLD `0x0401` multi-hash codec
+;; functions (`parse-carv2-header`, `encode-multihash-index`,
+;; `decode-multihash-index`, `carv2-encode-multihash`, `carv2-decode-multihash`)
+;; implement the multi-bucket IPLD `0x0401` wire format for sha2-256 (0x12) and
+;; blake3-256 (0x1e).
 (def carv2-pragma [0x0a 0xa1 0x67 0x76 0x65 0x72 0x73 0x69 0x6f 0x6e 0x02])
-(def ^:private index-format-multihash-sorted 0x0401)
+(def ^:const index-format-multihash-sorted 0x0401)
+(def ^:const default-max-index-bytes (* 8 1024 1024))
+(def ^:const default-max-index-records 100000)
+
+(defn parse-carv2-header
+  "Parse and strictly validate a 51-byte CARv2 pragma + header.
+  Enforces `characteristics == 0` and valid extents. Optional `opts`:
+  {:total-size n}. Returns {:characteristics 0 :data-offset :data-size :index-offset}."
+  ([bytes] (parse-carv2-header bytes {}))
+  ([bytes {:keys [total-size]}]
+   (let [v (vec bytes)
+         n (count v)]
+     (when (< n 51)
+       (fail! :awai.fs/truncated-car "awai fs: too short for carv2" {:length n}))
+     (when (not= carv2-pragma (vec (subvec v 0 11)))
+       (fail! :awai.fs/bad-car "awai fs: bad carv2 pragma" {}))
+     (let [chars (mapv u8 (subvec v 11 27))]
+       (when (some pos? chars)
+         (fail! :awai.fs/bad-car "awai fs: non-zero carv2 characteristics"
+                {:characteristics chars})))
+     (let [[data-offset _] (decode-u64-le-safe v 27)
+           [data-size _] (decode-u64-le-safe v 35)
+           [index-offset _] (decode-u64-le-safe v 43)
+           payload-end (+ data-offset data-size)]
+       (when (or (< data-offset 51)
+                 (<= data-size 0)
+                 (> payload-end 9007199254740991)
+                 (and (not (zero? index-offset))
+                      (< index-offset payload-end))
+                 (and (some? total-size)
+                      (or (> payload-end total-size)
+                          (and (not (zero? index-offset))
+                               (>= index-offset total-size)))))
+         (fail! :awai.fs/bad-car "awai fs: bad carv2 extents"
+                {:data-offset data-offset :data-size data-size
+                 :index-offset index-offset :total-size total-size}))
+       {:characteristics 0
+        :data-offset data-offset
+        :data-size data-size
+        :index-offset index-offset}))))
+
+(defn encode-multihash-index
+  "Encode standard IPLD MultihashIndexSorted (0x0401) multi-bucket index bytes.
+  `entries` is a non-empty seq of either {:cid cid-bytes :offset payload-offset}
+  or {:mh-code code :digest digest-32b :offset payload-offset}.
+  Wire format: uvarint(0x0401) + u32le(num-codes) + buckets strictly ascending
+  by mh-code (0x12 before 0x1e), each bucket: u64le(mh-code) + u32le(1) +
+  u32le(40) + u64le(count) + entries sorted lexicographically by digest bytes."
+  [entries]
+  (when (empty? entries)
+    (fail! :awai.fs/bad-car-index "awai fs: multihash index requires at least one entry" {}))
+  (let [normalized
+        (mapv (fn [entry]
+                (let [{:keys [mh-code digest]}
+                      (if (contains? entry :cid)
+                        (let [p (parse-cid-multihash (:cid entry))]
+                          (when (not= (count (:cid entry)) (:next-offset p))
+                            (fail! :awai.fs/bad-car-index "awai fs: trailing cid bytes in index entry" {}))
+                          p)
+                        (do
+                          (when-not (contains? supported-multihash-codes (:mh-code entry))
+                            (fail! :awai.fs/unsupported-multihash "awai fs: unsupported multihash"
+                                   {:code (:mh-code entry)}))
+                          (when (not= 32 (count (:digest entry)))
+                            (fail! :awai.fs/bad-digest "awai fs: digest must be 32 bytes"
+                                   {:length (count (:digest entry))}))
+                          {:mh-code (:mh-code entry) :digest (mapv u8 (:digest entry))}))
+                      off (:offset entry)]
+                  (when (or (not (integer? off)) (neg? off) (>= off 4294967296))
+                    (fail! :awai.fs/bad-car-index "awai fs: invalid index offset" {:offset off}))
+                  [mh-code digest off]))
+              entries)
+        grouped (group-by first normalized)
+        codes (sort (keys grouped))
+        bucket-bytes
+        (mapcat
+          (fn [code]
+            (let [sorted-items (vec (sort (fn [[_ d1 _] [_ d2 _]] (compare-bytes d1 d2))
+                                          (get grouped code)))]
+              (loop [i 1]
+                (when (< i (count sorted-items))
+                  (when (zero? (compare-bytes (second (nth sorted-items (dec i)))
+                                              (second (nth sorted-items i))))
+                    (fail! :awai.fs/bad-car-index "awai fs: duplicate digest in multihash index"
+                           {:code code}))
+                  (recur (inc i))))
+              (concat (encode-u64-le code)
+                      (encode-u32-le 1)
+                      (encode-u32-le 40)
+                      (encode-u64-le (count sorted-items))
+                      (mapcat (fn [[_ d off]] (concat d (encode-u64-le off))) sorted-items))))
+          codes)]
+    (vec (concat (encode-uvarint index-format-multihash-sorted)
+                 (encode-u32-le (count codes))
+                 bucket-bytes))))
+
+(defn decode-multihash-index
+  "Decode standard IPLD MultihashIndexSorted (0x0401) multi-bucket index bytes.
+  Options: {:max-index-bytes :max-records :data-size}.
+  Fails closed on bad codec, num-codes == 0, unsupported/unsorted/duplicate
+  mh-code buckets, num-widths != 1, width != 40, empty buckets, unsorted or
+  duplicate entries, truncation, trailing bytes, or exceeded bounds.
+  Returns {:format 0x0401 :buckets [...] :entries {[mh-code digest] offset} :record-count n}."
+  ([bytes] (decode-multihash-index bytes {}))
+  ([bytes {:keys [max-index-bytes max-records data-size]
+           :or {max-index-bytes default-max-index-bytes
+                max-records default-max-index-records}}]
+   (let [v (vec bytes)
+         n (count v)]
+     (when (or (zero? n) (> n max-index-bytes))
+       (fail! :awai.fs/bad-car-index "awai fs: index byte bound exceeded"
+              {:length n :max-index-bytes max-index-bytes}))
+     (let [[fmt fo] (decode-uvarint v 0)]
+       (when (or (not= index-format-multihash-sorted fmt)
+                 (not= (subvec v 0 fo) (encode-uvarint fmt)))
+         (fail! :awai.fs/bad-car-index "awai fs: unsupported index format" {:format fmt}))
+       (let [[num-codes o0] (decode-u32-le v fo)]
+         (when (zero? num-codes)
+           (fail! :awai.fs/bad-car-index "awai fs: index num-codes must be >= 1" {:num-codes num-codes}))
+         (when (> (* num-codes 24) (- n o0))
+           (fail! :awai.fs/bad-car-index "awai fs: truncated multihash index buckets"
+                  {:num-codes num-codes :remaining (- n o0)}))
+         (loop [bi 0 o o0 prev-code nil buckets [] entries {} total-records 0]
+           (if (= bi num-codes)
+             (do
+               (when (not= o n)
+                 (fail! :awai.fs/bad-car-index "awai fs: trailing bytes in multihash index"
+                        {:offset o :length n}))
+               {:format index-format-multihash-sorted
+                :buckets buckets
+                :entries entries
+                :record-count total-records})
+             (let [[code o1] (decode-u64-le-safe v o)
+                   _ (when-not (contains? supported-multihash-codes code)
+                       (fail! :awai.fs/unsupported-multihash "awai fs: unsupported multihash code in index"
+                              {:code code}))
+                   _ (when (and (some? prev-code) (<= code prev-code))
+                       (fail! :awai.fs/bad-car-index "awai fs: unsorted or duplicate multihash bucket"
+                              {:prev prev-code :code code}))
+                   [num-widths o2] (decode-u32-le v o1)
+                   _ (when (not= 1 num-widths)
+                       (fail! :awai.fs/bad-car-index "awai fs: unsupported multihash num-widths"
+                              {:num-widths num-widths :code code}))
+                   [width o3] (decode-u32-le v o2)
+                   _ (when (not= 40 width)
+                       (fail! :awai.fs/bad-car-index "awai fs: unsupported index entry width"
+                              {:width width :code code}))
+                   [cnt o4] (decode-u64-le-safe v o3)
+                   _ (when (<= cnt 0)
+                       (fail! :awai.fs/bad-car-index "awai fs: empty multihash index bucket"
+                              {:code code :count cnt}))
+                   next-total (+ total-records cnt)
+                   _ (when (> next-total max-records)
+                       (fail! :awai.fs/bad-car-index "awai fs: index record bound exceeded"
+                              {:records next-total :max-records max-records}))
+                   bucket-end (+ o4 (* cnt 40))
+                   _ (when (> bucket-end n)
+                       (fail! :awai.fs/bad-car-index "awai fs: truncated multihash index bucket"
+                              {:code code :count cnt :needed bucket-end :length n}))
+                   [bucket-entries entries']
+                   (loop [i 0 e o4 prev-digest nil bentries [] emap entries]
+                     (if (= i cnt)
+                       [bentries emap]
+                       (let [digest (mapv u8 (subvec v e (+ e 32)))
+                             [off _] (decode-u64-le-safe v (+ e 32))]
+                         (when (and (some? data-size) (>= off data-size))
+                           (fail! :awai.fs/bad-car-index "awai fs: index offset outside payload"
+                                  {:offset off :data-size data-size}))
+                         (when (and (some? prev-digest) (not (neg? (compare-bytes prev-digest digest))))
+                           (fail! :awai.fs/bad-car-index "awai fs: unsorted or duplicate digest in bucket"
+                                  {:code code :index i}))
+                         (recur (inc i) (+ e 40) digest
+                                (conj bentries [digest off])
+                                (assoc emap [code digest] off)))))]
+               (recur (inc bi) bucket-end code
+                      (conj buckets {:mh-code code :width 40 :count cnt :entries bucket-entries})
+                      entries' next-total)))))))))
+
+(defn carv2-encode-multihash
+  "Encode CARv2 bytes with standard IPLD MultihashIndexSorted (0x0401)
+  multi-bucket index supporting sha2-256 (0x12) and blake3-256 (0x1e) CIDs."
+  [{:keys [roots blocks index?] :or {index? true}}]
+  (let [payload (carv1-encode {:roots roots :blocks blocks})
+        data-offset (+ 11 40)
+        [hlen hstart] (decode-uvarint payload 0)
+        with-offsets (loop [o (+ hstart hlen) out []]
+                       (if (>= o (count payload))
+                         out
+                         (let [[slen so] (decode-uvarint payload o)
+                               end (+ so slen)
+                               {:keys [mh-code digest next-offset]} (parse-cid-multihash payload so)]
+                           (when (> next-offset end)
+                             (fail! :awai.fs/truncated-car "awai fs: cid exceeds section" {:offset o}))
+                           (recur end
+                                  (conj out {:mh-code mh-code :digest digest :offset o})))))
+        index (if index? (encode-multihash-index with-offsets) [])
+        header (vec (concat (repeat 16 0)
+                            (encode-u64-le data-offset)
+                            (encode-u64-le (count payload))
+                            (encode-u64-le (if index? (+ data-offset (count payload)) 0))))]
+    (vec (concat carv2-pragma header payload index))))
+
+(defn carv2-decode-multihash
+  "Decode CARv2 `bytes` using standard IPLD MultihashIndexSorted (0x0401)
+  and strict header/characteristics validation. Accepts optional `opts`
+  ({:max-index-bytes :max-records}). Returns {:version 1 :roots :blocks
+  :header :index :index-buckets}."
+  ([bytes] (carv2-decode-multihash bytes {}))
+  ([bytes opts]
+   (let [v (vec bytes)
+         n (count v)
+         {:keys [data-offset data-size index-offset] :as hdr}
+         (parse-carv2-header v {:total-size n})
+         payload-end (+ data-offset data-size)
+         car (carv1-decode-multihash (vec (subvec v data-offset payload-end)))
+         decoded-index (if (zero? index-offset)
+                         (do (when (not= payload-end n)
+                               (fail! :awai.fs/bad-car "awai fs: trailing bytes after carv2 payload"
+                                      {:payload-end payload-end :length n}))
+                             nil)
+                         (decode-multihash-index
+                           (vec (subvec v index-offset n))
+                           (assoc opts :data-size data-size)))]
+     (when decoded-index
+       (let [by-offset (into {} (map (fn [b] [(:offset b) b]) (:blocks car)))]
+         (when (not= (count (:entries decoded-index)) (count (:blocks car)))
+           (fail! :awai.fs/bad-car-index "awai fs: index record count mismatch"
+                  {:index-count (count (:entries decoded-index))
+                   :block-count (count (:blocks car))}))
+         (doseq [[[code d] off] (:entries decoded-index)]
+           (let [hit (get by-offset off)]
+             (when (or (nil? hit)
+                       (not= code (:mh-code hit))
+                       (not= d (:digest hit)))
+               (fail! :awai.fs/bad-car-index "awai fs: index/blocks mismatch"
+                      {:offset off :code code}))))))
+     (assoc car
+            :header hdr
+            :index (if decoded-index (:entries decoded-index) {})
+            :index-buckets (if decoded-index (:buckets decoded-index) [])))))
 
 (defn- build-index-section
   "Index bytes for `blocks` ([{:cid :offset}]): varint(0x0401), then one
@@ -463,75 +815,85 @@
 
 (defn carv2-encode
   "Encode CARv2 bytes for `roots` + `blocks` (same shape as carv1-encode):
-  pragma + 40-byte header + CARv1 payload + MultihashIndexSorted."
-  [{:keys [roots blocks index?] :or {index? true}}]
-  (let [payload (carv1-encode {:roots roots :blocks blocks})
-        data-offset (+ 11 40)
-        ;; Block offsets skip the header block (DAG-CBOR, no CID).
-        [hlen hstart] (decode-uvarint payload 0)
-        with-offsets (loop [o (+ hstart hlen) out []]
-                       (if (>= o (count payload))
-                         out
-                         (let [[slen so] (decode-uvarint payload o)
-                               end (+ so slen)
-                               {:keys [next-offset]} (parse-cid payload so)]
-                           (recur end
-                                  (conj out {:cid (vec (subvec (vec payload) so next-offset))
-                                             :offset o})))))
-        index (if index? (build-index-section with-offsets) [])
-        header (vec (concat (repeat 16 0)
-                            (encode-u64-le data-offset)
-                            (encode-u64-le (count payload))
-                            (encode-u64-le (if index? (+ data-offset (count payload)) 0))))]
-    (vec (concat carv2-pragma header payload index))))
+  pragma + 40-byte header + CARv1 payload + MultihashIndexSorted.
+  Default (`:index-format :legacy`) preserves the existing single-hash sha2-256
+  wire layout byte-for-byte. Pass `:index-format :ipld-0x0401` to emit the
+  standard IPLD multi-bucket 0x0401 layout (sha2-256 + blake3-256)."
+  [{:keys [roots blocks index? index-format] :or {index? true index-format :legacy} :as opts}]
+  (if (= :ipld-0x0401 index-format)
+    (carv2-encode-multihash opts)
+    (let [payload (carv1-encode {:roots roots :blocks blocks})
+          data-offset (+ 11 40)
+          ;; Block offsets skip the header block (DAG-CBOR, no CID).
+          [hlen hstart] (decode-uvarint payload 0)
+          with-offsets (loop [o (+ hstart hlen) out []]
+                         (if (>= o (count payload))
+                           out
+                           (let [[slen so] (decode-uvarint payload o)
+                                 end (+ so slen)
+                                 {:keys [next-offset]} (parse-cid payload so)]
+                             (recur end
+                                    (conj out {:cid (vec (subvec (vec payload) so next-offset))
+                                               :offset o})))))
+          index (if index? (build-index-section with-offsets) [])
+          header (vec (concat (repeat 16 0)
+                              (encode-u64-le data-offset)
+                              (encode-u64-le (count payload))
+                              (encode-u64-le (if index? (+ data-offset (count payload)) 0))))]
+      (vec (concat carv2-pragma header payload index)))))
 
 (defn carv2-decode
   "Decode CARv2 `bytes`. Returns {:version :roots :blocks :index} where
-  :index maps digest-vecs to payload-relative block offsets. Fails closed
-  on bad pragma, header extents, or index mismatches."
-  [bytes]
-  (let [n (count bytes)]
-    (when (< n 51)
-      (fail! :awai.fs/truncated-car "awai fs: too short for carv2" {:length n}))
-    (when (not= carv2-pragma (vec (subvec (vec bytes) 0 11)))
-      (fail! :awai.fs/bad-car "awai fs: bad carv2 pragma" {}))
-    (let [[data-offset o1] (decode-u64-le bytes 27)
-          [data-size o2] (decode-u64-le bytes 35)
-          [index-offset _] (decode-u64-le bytes 43)
-          payload-end (+ data-offset data-size)]
-      (when (or (< data-offset 51) (> payload-end n)
-                (and (not (zero? index-offset))
-                     (or (< index-offset payload-end) (>= index-offset n))))
-        (fail! :awai.fs/bad-car "awai fs: bad carv2 extents"
-               {:data-offset data-offset :data-size data-size
-                :index-offset index-offset}))
-      (let [car (carv1-decode (vec (subvec (vec bytes) data-offset payload-end)))
-            index (when-not (zero? index-offset)
-                    (let [[fmt fo] (decode-uvarint bytes index-offset)]
-                      (when (not= index-format-multihash-sorted fmt)
-                        (fail! :awai.fs/bad-car-index "awai fs: unsupported index format"
-                               {:format fmt}))
-                      (loop [o fo acc {}]
-                        (if (>= o n)
-                          acc
-                          (let [[code o1] (decode-u64-le bytes o)
-                                [width o2] (decode-u32-le bytes o1)
-                                [cnt o3] (decode-u64-le bytes o2)
-                                dlen (- width 8)]
-                            (when (or (neg? dlen) (<= cnt 0) (> (+ o3 (* cnt width)) n))
-                              (fail! :awai.fs/bad-car-index "awai fs: bad index bucket" {}))
-                            (recur (+ o3 (* cnt width))
-                                   (into acc (map (fn [i]
-                                                    (let [e (+ o3 (* i width))]
-                                                      [(vec (subvec (vec bytes) e (+ e dlen)))
-                                                       (first (decode-u64-le bytes (+ e dlen)))]))
-                                                  (range cnt)))))))))]
-        (when index
-          (doseq [[d off] index]
-            (let [hit (first (filter #(= off (:offset %)) (:blocks car)))]
-              (when (or (nil? hit) (not= d (:digest (parse-cid (:cid hit)))))
-                (fail! :awai.fs/bad-car-index "awai fs: index/blocks mismatch" {})))))
-        (assoc car :index (or index {}))))))
+  :index maps digest-vecs to payload-relative block offsets (legacy default).
+  2-arity with {:index-format :ipld-0x0401} delegates to `carv2-decode-multihash`.
+  Fails closed on bad pragma, header extents, or index mismatches."
+  ([bytes]
+   (let [n (count bytes)]
+     (when (< n 51)
+       (fail! :awai.fs/truncated-car "awai fs: too short for carv2" {:length n}))
+     (when (not= carv2-pragma (vec (subvec (vec bytes) 0 11)))
+       (fail! :awai.fs/bad-car "awai fs: bad carv2 pragma" {}))
+     (let [[data-offset o1] (decode-u64-le bytes 27)
+           [data-size o2] (decode-u64-le bytes 35)
+           [index-offset _] (decode-u64-le bytes 43)
+           payload-end (+ data-offset data-size)]
+       (when (or (< data-offset 51) (> payload-end n)
+                 (and (not (zero? index-offset))
+                      (or (< index-offset payload-end) (>= index-offset n))))
+         (fail! :awai.fs/bad-car "awai fs: bad carv2 extents"
+                {:data-offset data-offset :data-size data-size
+                 :index-offset index-offset}))
+       (let [car (carv1-decode (vec (subvec (vec bytes) data-offset payload-end)))
+             index (when-not (zero? index-offset)
+                     (let [[fmt fo] (decode-uvarint bytes index-offset)]
+                       (when (not= index-format-multihash-sorted fmt)
+                         (fail! :awai.fs/bad-car-index "awai fs: unsupported index format"
+                                {:format fmt}))
+                       (loop [o fo acc {}]
+                         (if (>= o n)
+                           acc
+                           (let [[code o1] (decode-u64-le bytes o)
+                                 [width o2] (decode-u32-le bytes o1)
+                                 [cnt o3] (decode-u64-le bytes o2)
+                                 dlen (- width 8)]
+                             (when (or (neg? dlen) (<= cnt 0) (> (+ o3 (* cnt width)) n))
+                               (fail! :awai.fs/bad-car-index "awai fs: bad index bucket" {}))
+                             (recur (+ o3 (* cnt width))
+                                    (into acc (map (fn [i]
+                                                     (let [e (+ o3 (* i width))]
+                                                       [(vec (subvec (vec bytes) e (+ e dlen)))
+                                                        (first (decode-u64-le bytes (+ e dlen)))]))
+                                                   (range cnt)))))))))]
+         (when index
+           (doseq [[d off] index]
+             (let [hit (first (filter #(= off (:offset %)) (:blocks car)))]
+               (when (or (nil? hit) (not= d (:digest (parse-cid (:cid hit)))))
+                 (fail! :awai.fs/bad-car-index "awai fs: index/blocks mismatch" {})))))
+         (assoc car :index (or index {}))))))
+  ([bytes {:keys [index-format] :as opts}]
+   (if (= :ipld-0x0401 index-format)
+     (carv2-decode-multihash bytes opts)
+     (carv2-decode bytes))))
 
 ;; Hex (chunk shas are hex strings; CIDs need digest bytes).
 (defn hex-decode
