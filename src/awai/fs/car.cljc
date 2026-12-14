@@ -599,12 +599,14 @@
         :index-offset index-offset}))))
 
 (defn encode-multihash-index
-  "Encode standard IPLD MultihashIndexSorted (0x0401) multi-bucket index bytes.
+  "Encode standard IPLD MultihashIndexSorted (0x0401) multi-bucket index bytes
+  matching go-car (v2/index/indexsorted.go), @ipld/car, and app-itonami-yataverse.
   `entries` is a non-empty seq of either {:cid cid-bytes :offset payload-offset}
   or {:mh-code code :digest digest-32b :offset payload-offset}.
   Wire format: uvarint(0x0401) + u32le(num-codes) + buckets strictly ascending
   by mh-code (0x12 before 0x1e), each bucket: u64le(mh-code) + u32le(1) +
-  u32le(40) + u64le(count) + entries sorted lexicographically by digest bytes."
+  u32le(40) + u64le(runLenBytes = 40 * count) + entries sorted lexicographically
+  by digest bytes."
   [entries]
   (when (empty? entries)
     (fail! :awai.fs/bad-car-index "awai fs: multihash index requires at least one entry" {}))
@@ -646,7 +648,7 @@
               (concat (encode-u64-le code)
                       (encode-u32-le 1)
                       (encode-u32-le 40)
-                      (encode-u64-le (count sorted-items))
+                      (encode-u64-le (* 40 (count sorted-items)))
                       (mapcat (fn [[_ d off]] (concat d (encode-u64-le off))) sorted-items))))
           codes)]
     (vec (concat (encode-uvarint index-format-multihash-sorted)
@@ -704,18 +706,22 @@
                    _ (when (not= 40 width)
                        (fail! :awai.fs/bad-car-index "awai fs: unsupported index entry width"
                               {:width width :code code}))
-                   [cnt o4] (decode-u64-le-safe v o3)
-                   _ (when (<= cnt 0)
+                   [run-len-bytes o4] (decode-u64-le-safe v o3)
+                   _ (when (<= run-len-bytes 0)
                        (fail! :awai.fs/bad-car-index "awai fs: empty multihash index bucket"
-                              {:code code :count cnt}))
+                              {:code code :run-len-bytes run-len-bytes}))
+                   _ (when-not (zero? (mod run-len-bytes 40))
+                       (fail! :awai.fs/bad-car-index "awai fs: multihash index runLenBytes not divisible by entry width"
+                              {:code code :run-len-bytes run-len-bytes :width width}))
+                   cnt (quot run-len-bytes 40)
                    next-total (+ total-records cnt)
                    _ (when (> next-total max-records)
                        (fail! :awai.fs/bad-car-index "awai fs: index record bound exceeded"
                               {:records next-total :max-records max-records}))
-                   bucket-end (+ o4 (* cnt 40))
+                   bucket-end (+ o4 run-len-bytes)
                    _ (when (> bucket-end n)
                        (fail! :awai.fs/bad-car-index "awai fs: truncated multihash index bucket"
-                              {:code code :count cnt :needed bucket-end :length n}))
+                              {:code code :run-len-bytes run-len-bytes :count cnt :needed bucket-end :length n}))
                    [bucket-entries entries']
                    (loop [i 0 e o4 prev-digest nil bentries [] emap entries]
                      (if (= i cnt)
@@ -732,7 +738,7 @@
                                 (conj bentries [digest off])
                                 (assoc emap [code digest] off)))))]
                (recur (inc bi) bucket-end code
-                      (conj buckets {:mh-code code :width 40 :count cnt :entries bucket-entries})
+                      (conj buckets {:mh-code code :width 40 :run-len-bytes run-len-bytes :count cnt :entries bucket-entries})
                       entries' next-total)))))))))
 
 (defn carv2-encode-multihash

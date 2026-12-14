@@ -152,34 +152,106 @@
     (is (= (vec (repeat 16 0)) (subvec packed 11 27)))
     (is (= 51 (:data-offset hdr)))
     (is (= (+ 51 (:data-size hdr)) (:index-offset hdr)))
-    ;; Verify exact standard IPLD 0x0401 multi-bucket layout:
+    ;; Verify exact standard IPLD 0x0401 multi-bucket layout (go-car runLenBytes = 40 * count):
     ;; varint(0x0401) [2B] + u32le(num-codes=2) [4B]
-    ;; + bucket 0 (0x12, num-widths=1, width=40, count=2, 2*40B = 104B)
-    ;; + bucket 1 (0x1e, num-widths=1, width=40, count=1, 1*40B = 64B)
+    ;; + bucket 0 (0x12, num-widths=1, width=40, runLenBytes=80, 2*40B = 104B)
+    ;; + bucket 1 (0x1e, num-widths=1, width=40, runLenBytes=40, 1*40B = 64B)
     ;; Total index length = 6 + 104 + 64 = 174B
     (is (= 174 (count idx-bytes)))
     (is (= [0x81 0x08] (subvec idx-bytes 0 2)))
     (is (= [2 0 0 0] (subvec idx-bytes 2 6)))
-    ;; Bucket 0 header: mh-code=0x12, num-widths=1, width=40, count=2
-    (is (= [0x12 0 0 0 0 0 0 0  1 0 0 0  40 0 0 0  2 0 0 0 0 0 0 0]
+    ;; Bucket 0 header: mh-code=0x12, num-widths=1, width=40, runLenBytes=80 (2*40)
+    (is (= [0x12 0 0 0 0 0 0 0  1 0 0 0  40 0 0 0  80 0 0 0 0 0 0 0]
            (subvec idx-bytes 6 30)))
-    ;; Bucket 1 header starts at 6 + 24 + 80 = 110: mh-code=0x1e, num-widths=1, width=40, count=1
-    (is (= [0x1e 0 0 0 0 0 0 0  1 0 0 0  40 0 0 0  1 0 0 0 0 0 0 0]
+    ;; Bucket 1 header starts at 6 + 24 + 80 = 110: mh-code=0x1e, num-widths=1, width=40, runLenBytes=40 (1*40)
+    (is (= [0x1e 0 0 0 0 0 0 0  1 0 0 0  40 0 0 0  40 0 0 0 0 0 0 0]
            (subvec idx-bytes 110 134)))
-    ;; Verify bucket order & entry lookup
+    ;; Verify bucket order, runLenBytes, & entry lookup
     (is (= [car/mh-sha2-256 car/mh-blake3-256] (mapv :mh-code (:index-buckets decoded))))
+    (is (= [80 40] (mapv :run-len-bytes (:index-buckets decoded))))
     (is (= 3 (count (:index decoded))))
     (is (some? (get (:index decoded) [car/mh-sha2-256 s1-digest])))
     (is (some? (get (:index decoded) [car/mh-sha2-256 s2-digest])))
     (is (some? (get (:index decoded) [car/mh-blake3-256 b3-digest])))
-    ;; Pinned golden vector digests (473B total: 51B header + 248B CARv1 + 174B IPLD 0x0401 index)
+    ;; Pinned 3-block golden vector digests (473B total: 51B header + 248B CARv1 + 174B IPLD 0x0401 index)
     (is (= 473 (count packed)))
     (is (= "0aa16776657273696f6e02000000000000000000000000000000003300000000000000f8000000000000002b01000000000000"
            (car/hex-encode (subvec packed 0 51))))
-    (is (= "410ed16e06dd90ea00cb91ffa189b81082af109f09cc880f4d3bf156f132f658"
+    (is (= "2b9f19d6f28e3f6c7cbfbef9d85574f7a52f09b6b68962d42cacd052b3d4b17b"
            (sha256-hex idx-bytes)))
-    (is (= "6e1da96e69ca82c6eccf550767c10c2007f10aac7f9b2924a38c692d27e40482"
+    (is (= "e048ffd25eac66d7ca86c7c198e7de490d890babd35a930ff42556cc47997366"
            (sha256-hex packed)))))
+
+;; 2b. Cross-repo byte-for-byte golden vector (app-itonami-yataverse PR #401 / go-car / KOTOBA-984)
+(deftest cross-repo-yataverse-870b-golden-vector
+  (let [b0 (vec (js/Buffer.from "awai-fs/sha256-block-0" "utf8"))
+        b1 (vec (js/Buffer.from "awai-fs/blake3-block-0" "utf8"))
+        b2 (vec (js/Buffer.from "awai-fs/sha256-block-1" "utf8"))
+        b3 (vec (js/Buffer.from "awai-fs/blake3-block-1" "utf8"))
+        c-b0 (car/cid-bytes car/codec-raw car/mh-sha2-256 (vec (b/sha256-bytes b0)))
+        c-b1 (car/cid-bytes car/codec-raw car/mh-blake3-256 (vec (blake/blake3 (b/u8 b1))))
+        c-b2 (car/cid-bytes car/codec-raw car/mh-sha2-256 (vec (b/sha256-bytes b2)))
+        c-b3 (car/cid-bytes car/codec-raw car/mh-blake3-256 (vec (blake/blake3 (b/u8 b3))))
+        root-bytes (car/cbor-encode {"blake3_links" [{:tag 42 :bytes c-b1} {:tag 42 :bytes c-b3}]
+                                     "schema" "awai.carv2-multihash.golden/v1"
+                                     "sha256_links" [{:tag 42 :bytes c-b0} {:tag 42 :bytes c-b2}]})
+        c-root (car/cid-bytes car/codec-dag-cbor car/mh-sha2-256 (vec (b/sha256-bytes root-bytes)))
+        ;; Verify exact CIDs against app-itonami-yataverse golden vector
+        _ (do
+            (is (= "bafyreie25npnqsfkt7jgpaill4pl5feci5k7dgpbgmkbujugyisyuwq4ii" (car/cid-str c-root)))
+            (is (= "bafkreigmwem2455erd6qdqdjjrexhr6ys3ik3h2u5cy4h5m6kw6ggjhkl4" (car/cid-str c-b0)))
+            (is (= "bafkr4iemlekvqnlmokjxf4ujno4f3pekuujiwpehugrm44nizidxeds4ru" (car/cid-str c-b1)))
+            (is (= "bafkreid4nwsukze6cm2snpy6m5r736zrhygul3oppy7aek62d77osgwitu" (car/cid-str c-b2)))
+            (is (= "bafkr4idad4zom5u7pus7xb3wxrm6zyqz72ndemab6c2zznmwqqhxahfxgm" (car/cid-str c-b3))))
+        ;; Encode via awai.fs.car/carv2-encode-multihash
+        packed (car/carv2-encode-multihash
+                 {:roots [c-root]
+                  :blocks [{:cid c-root :bytes root-bytes}
+                           {:cid c-b0 :bytes b0}
+                           {:cid c-b1 :bytes b1}
+                           {:cid c-b2 :bytes b2}
+                           {:cid c-b3 :bytes b3}]})
+        hdr (car/parse-carv2-header packed {:total-size (count packed)})
+        idx-bytes (subvec packed (:index-offset hdr))
+        ;; Also encode via awai.wnfs.pack-v2/encode-carv2-pack-u8 and assert byte-for-byte identity
+        cid-root (.decode CID (b/u8 c-root))
+        cid-b0 (.decode CID (b/u8 c-b0))
+        cid-b1 (.decode CID (b/u8 c-b1))
+        cid-b2 (.decode CID (b/u8 c-b2))
+        cid-b3 (.decode CID (b/u8 c-b3))
+        block-map {(.toString cid-root) (b/u8 root-bytes)
+                   (.toString cid-b0) (b/u8 b0)
+                   (.toString cid-b1) (b/u8 b1)
+                   (.toString cid-b2) (b/u8 b2)
+                   (.toString cid-b3) (b/u8 b3)}
+        v2-res (pack2/encode-carv2-pack-u8
+                 {:get-u8 (fn [cid] (get block-map (.toString cid)))}
+                 [cid-root cid-b0 cid-b1 cid-b2 cid-b3]
+                 cid-root)]
+    ;; Exact byte-for-byte match against app-itonami-yataverse PR #401 870B golden vector
+    (is (= 870 (count packed)))
+    (is (= {:characteristics 0 :data-offset 51 :data-size 565 :index-offset 616} hdr))
+    (is (= 254 (count idx-bytes)))
+    (is (= "880581688409b15fc05f3d961503f1105825e4fe5e5ae86932e50fecbb713555"
+           (sha256-hex idx-bytes)))
+    (is (= "1663465bf0e4454d35f857ece49df364324bc45ec5cc6c4a314878867ddda64b"
+           (sha256-hex packed)))
+    (is (= packed (vec (:bytes v2-res))))
+    ;; Round-trip every block (SHA-256 + BLAKE3) via open-carv2-pack-range
+    (let [opened (pack2/open-carv2-pack-range
+                   (fn [s e] (.subarray (:bytes v2-res) s e))
+                   (.-length (:bytes v2-res))
+                   cid-root)]
+      (try
+        (is (= [car/mh-sha2-256 car/mh-blake3-256] (mapv :mh-code (:buckets (:index opened)))))
+        (is (= [120 80] (mapv :run-len-bytes (:buckets (:index opened)))))
+        (is (= [3 2] (mapv :count (:buckets (:index opened)))))
+        (is (= root-bytes ((:get opened) cid-root)))
+        (is (= b0 ((:get opened) cid-b0)))
+        (is (= b1 ((:get opened) cid-b1)))
+        (is (= b2 ((:get opened) cid-b2)))
+        (is (= b3 ((:get opened) cid-b3)))
+        (finally ((:close opened)))))))
 
 ;; 3. SHA-256-only WNFS tree -> write-carv2-pack! -> open-carv2-pack-range -> partial read + telemetry
 (deftest sha256-wnfs-tree-carv2-range-partial-read
@@ -392,12 +464,14 @@
 (deftest multihash-index-0x0401-decoder-negative-controls
   (let [d-lo (vec (concat [0x01] (repeat 31 0)))
         d-hi (vec (concat [0x02] (repeat 31 0)))
+        mk-bucket-raw (fn [code num-widths width run-len-bytes entries]
+                        (concat (car/encode-u64-le code)
+                                (car/encode-u32-le num-widths)
+                                (car/encode-u32-le width)
+                                (car/encode-u64-le run-len-bytes)
+                                (mapcat (fn [[d off]] (concat d (car/encode-u64-le off))) entries)))
         mk-bucket (fn [code num-widths width entries]
-                    (concat (car/encode-u64-le code)
-                            (car/encode-u32-le num-widths)
-                            (car/encode-u32-le width)
-                            (car/encode-u64-le (count entries))
-                            (mapcat (fn [[d off]] (concat d (car/encode-u64-le off))) entries)))
+                    (mk-bucket-raw code num-widths width (* width (count entries)) entries))
         mk-index (fn [num-codes & buckets]
                    (vec (concat (car/encode-uvarint 0x0401)
                                 (car/encode-u32-le num-codes)
@@ -451,6 +525,17 @@
         (is (= 1 (:record-count (car/decode-multihash-index valid))))
         (is (= :awai.fs/bad-car-index
                (:type (err-data #(car/decode-multihash-index (conj valid 0))))))))
+
+    (testing "runLenBytes == 0 and runLenBytes % 40 != 0 refused (rejects legacy count encoding)"
+      (is (= :awai.fs/bad-car-index
+             (:type (err-data #(car/decode-multihash-index
+                                 (mk-index 1 (mk-bucket-raw 0x12 1 40 0 [])))))))
+      (is (= :awai.fs/bad-car-index
+             (:type (err-data #(car/decode-multihash-index
+                                 (mk-index 1 (mk-bucket-raw 0x12 1 40 1 [[d-lo 10]])))))))
+      (is (= :awai.fs/bad-car-index
+             (:type (err-data #(car/decode-multihash-index
+                                 (mk-index 1 (mk-bucket-raw 0x12 1 40 41 [[d-lo 10]]))))))))
 
     (testing "declared count mismatch / truncated index refused"
       (let [valid (mk-index 1 (mk-bucket 0x12 1 40 [[d-lo 10] [d-hi 20]]))]
