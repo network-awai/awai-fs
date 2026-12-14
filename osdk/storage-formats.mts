@@ -72,6 +72,7 @@ export function render({ formats, features }: ReturnType<typeof load>): string {
   out.push("## 読み方の注意", "",
     "- 2 つの表は役割が違うので、行をまたいで優劣を決められない。保存形式は、ファイルシステムの上のフォルダに置く。",
     "- AwaiFS は決まった大きさのファイルを専用の形式でフォーマットできる（[awai-disk-1](awai-disk-1.md)）。Finder で開くことや、本物のディスクのフォーマットはまだできない。",
+    "- WNFS 向けのパック形式として、既定の CARv1（`src/awai/wnfs/pack.cljc`）と旧単一ハッシュ SHA-256 CARv2（`src/awai/fs/car.cljc`）を後方互換で維持しつつ、標準 IPLD `MultihashIndexSorted (0x0401)` 複数バケット索引（SHA-256 `0x12` + BLAKE3 `0x1e`）による Range 部分読み取りプロファイル（`src/awai/wnfs/pack_v2.cljc`）を追加実装している（合成フィクスチャ検証済み・製品展開未測定。仕様とゴールデンベクタは [cid-hash.md](cid-hash.md)）。",
     "- 破損の検出（CRC など）は、故意の改変を見つける仕組みではない。", "", "## 出典", "");
   for (const f of formats) {
     const links = [...new Set(features.filter((x) => x.formatId === f.formatId && x.source).map((x) => x.source))];
