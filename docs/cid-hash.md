@@ -116,7 +116,7 @@ Status: **implemented additive SDK profile** (verified on synthetic SHA-256, BLA
 |---|---|---|---|---|
 | **CARv1 pack** (existing default) | `awai.wnfs.pack/write-pack!`, `open-pack` | none (linear scan of local file) | `sha2-256` (`0x12`) and `blake3-256` (`0x1e`) | 100% unchanged |
 | **Legacy single-hash CARv2** (existing) | `awai.fs.car/carv2-encode`, `carv2-decode`, `parse-cid` | compact single-bucket `varint(0x0401) + u64le(0x12) + u32le(40) + u64le(count) + entries` (omits `num-codes` and `num-widths`) | `sha2-256` (`0x12`) only | 100% preserved byte-for-byte |
-| **Standard IPLD `0x0401` multi-hash CARv2 + Range pack** (additive) | `awai.fs.car/carv2-encode-multihash`, `carv2-decode-multihash`, `encode-multihash-index`, `decode-multihash-index`, `parse-carv2-header` (or `:index-format :ipld-0x0401`); `awai.wnfs.pack-v2/write-carv2-pack!`, `open-carv2-pack-range` | standard IPLD `0x0401`: `uvarint(0x0401) + u32le(num-codes)` + buckets strictly ascending by `mh-code`, each `u64le(mh-code) + u32le(1) + u32le(40) + u64le(count)` + entries (`32B digest + u64le payload-offset`) sorted strictly ascending lexicographically by digest | `sha2-256` (`0x12`), `blake3-256` (`0x1e`), and mixed (`0x12` bucket before `0x1e` bucket) | additive; fails closed on non-zero `characteristics`, `num-codes == 0`, unknown/unsorted/duplicate `mh-code`, `width != 40`, unsorted/duplicate digests, truncation, trailing bytes, or oversized Range responses |
+| **Standard IPLD `0x0401` multi-hash CARv2 + Range pack** (additive) | `awai.fs.car/carv2-encode-multihash`, `carv2-decode-multihash`, `encode-multihash-index`, `decode-multihash-index`, `parse-carv2-header` (or `:index-format :ipld-0x0401`); `awai.wnfs.pack-v2/write-carv2-pack!`, `open-carv2-pack-range` | standard IPLD `0x0401` (`go-car` / `@ipld/car` / `KOTOBA-984` / `app-itonami-yataverse`): `uvarint(0x0401) + u32le(num-codes)` + buckets strictly ascending by `mh-code`, each `u64le(mh-code) + u32le(1) + u32le(40) + u64le(runLenBytes)` where `runLenBytes = 40 * count` + entries (`32B digest + u64le payload-offset`) sorted strictly ascending lexicographically by digest | `sha2-256` (`0x12`), `blake3-256` (`0x1e`), and mixed (`0x12` bucket before `0x1e` bucket) | additive; fails closed on non-zero `characteristics`, `num-codes == 0`, unknown/unsorted/duplicate `mh-code`, `width != 40`, `runLenBytes == 0` or `runLenBytes % 40 != 0`, unsorted/duplicate digests, truncation, trailing bytes, or oversized Range responses |
 
 `pack-v2/open-carv2-pack-range` takes a caller-supplied synchronous `(range-get start end)` returning `[start, end)` and fetches only:
 1. the 51-byte CARv2 pragma + header (`[0, 51)`), enforcing `characteristics == 0`,
@@ -124,15 +124,31 @@ Status: **implemented additive SDK profile** (verified on synthetic SHA-256, BLA
 3. the bounded CARv1 header (`[data-offset, data-offset + first-block-offset)`), validating `trusted-root`, and
 4. on demand, each requested block frame by `(payload-offset, frame-bound)`, rehashing and verifying every block against its CIDv1 digest (`sha2-256` or `blake3-256`) fail-closed before returning bytes to `wire/open-forest`, `wire/load-forest`, `private-node/resolve-node`, or `private-node/stream-file`.
 
-### Golden standard IPLD `0x0401` multi-bucket vector
+### `go-car` `runLenBytes` wire format vs `ipld.io` prose erratum
 
-Pinned in `test/awai/wnfs/pack_v2_test.cljc` (`standard-ipld-0x0401-multihash-golden-vector`) using three synthetic UTF-8 raw blocks packed in unsorted input order (`c-b3`, `c-s2`, `c-s1`) with root `[c-s1]`:
+The `ipld.io` CARv2 prose spec has a known erratum describing the per-width-bucket `u64le` header field as entry `count`, whereas the reference Go implementation (`ipld/go-car` `v2/index/indexsorted.go` L58: `binary.Write(w, LE, int64(len(s.index)))`), `@ipld/car`, `KOTOBA-984`, and `app-itonami-yataverse` (`src/snapshot-v2/carv2.mts`) all write **`runLenBytes = width * count`** (`40 * count` for 32-byte digests + 8-byte `u64le` offsets).
 
-- `c-s1` (`sha2-256` of `"awai-carv2-golden-sha256-a"`): `bafkreifzqvidis6ncjcsbl7xut6f6l4ygt7zm4kohm7oaxpwvnysxdum2a`
-- `c-s2` (`sha2-256` of `"awai-carv2-golden-sha256-b"`): `bafkreiatvuy6h7icuqjpjupsoebgto5yaiwwtsqjmnnv3egqtyoh437hpy`
-- `c-b3` (`blake3-256` of `"awai-carv2-golden-blake3-c"`): `bafkr4iaqd53vjocqnisfvyoe2it4pplj4hovghcatqdnx737jlbqejxtlu`
-- Layout: **473 bytes** total = 51B CARv2 pragma+header (`data-offset=51`, `data-size=248`, `index-offset=299`, `characteristics=0`) + 248B CARv1 payload + 174B standard IPLD `0x0401` index (`num-codes=2`: bucket `0x12` with 2 sorted entries [104B] followed by bucket `0x1e` with 1 entry [64B], prefixed by `[0x81 0x08 0x02 0x00 0x00 0x00]` [6B]).
-- 51-byte header hex:
-  `0aa16776657273696f6e02000000000000000000000000000000003300000000000000f8000000000000002b01000000000000`
-- 174-byte `0x0401` index SHA-256: `410ed16e06dd90ea00cb91ffa189b81082af109f09cc880f4d3bf156f132f658`
-- 473-byte full CARv2 pack SHA-256: `6e1da96e69ca82c6eccf550767c10c2007f10aac7f9b2924a38c692d27e40482`
+- Standard IPLD `0x0401` multi-hash codec (`encode-multihash-index`, `decode-multihash-index`, `carv2-encode-multihash`, `carv2-decode-multihash`, `pack_v2.cljc`): emits and enforces **`u64le(runLenBytes)`** (`40 * count`), failing closed whenever `runLenBytes == 0`, `runLenBytes % 40 != 0`, or buffer bounds are exceeded.
+- Legacy single-hash SHA-256 codec (`carv2-encode`, `carv2-decode`, `build-index-section` in `src/awai/fs/car.cljc`): preserved untouched (`u32le(40) + u64le(count)`, omitting `num-codes` and `num-widths`) for existing single-hash SHA-256 callers.
+
+### Cross-repo golden standard IPLD `0x0401` multi-bucket vectors
+
+1. **Cross-repo 870-byte mixed SHA-256 + BLAKE3 golden vector** (byte-for-byte identical to `app-itonami-yataverse` PR #401, pinned in `test/awai/wnfs/pack_v2_test.cljc` `cross-repo-yataverse-870b-golden-vector`):
+   - Root DAG-CBOR block (`codec = 0x71`, `mh = 0x12`): `{"blake3_links": [link(b1), link(b3)], "schema": "awai.carv2-multihash.golden/v1", "sha256_links": [link(b0), link(b2)]}` -> `bafyreie25npnqsfkt7jgpaill4pl5feci5k7dgpbgmkbujugyisyuwq4ii`
+   - Blocks in write-locality order (`root`, `b0`, `b1`, `b2`, `b3`):
+     - `b0` (`sha2-256` of `"awai-fs/sha256-block-0"`): `bafkreigmwem2455erd6qdqdjjrexhr6ys3ik3h2u5cy4h5m6kw6ggjhkl4`
+     - `b1` (`blake3-256` of `"awai-fs/blake3-block-0"`): `bafkr4iemlekvqnlmokjxf4ujno4f3pekuujiwpehugrm44nizidxeds4ru`
+     - `b2` (`sha2-256` of `"awai-fs/sha256-block-1"`): `bafkreid4nwsukze6cm2snpy6m5r736zrhygul3oppy7aek62d77osgwitu`
+     - `b3` (`blake3-256` of `"awai-fs/blake3-block-1"`): `bafkr4idad4zom5u7pus7xb3wxrm6zyqz72ndemab6c2zznmwqqhxahfxgm`
+   - Layout: **870 bytes** total = 51B CARv2 pragma+header (`data-offset=51`, `data-size=565`, `index-offset=616`, `characteristics=0`) + 565B CARv1 payload + 254B `0x0401` index (`num-codes=2`: bucket `0x12` with `runLenBytes=120` [3 entries, 144B] followed by bucket `0x1e` with `runLenBytes=80` [2 entries, 104B], prefixed by 6B).
+   - 254-byte `0x0401` index SHA-256: `880581688409b15fc05f3d961503f1105825e4fe5e5ae86932e50fecbb713555`
+   - 870-byte full CARv2 archive SHA-256: `1663465bf0e4454d35f857ece49df364324bc45ec5cc6c4a314878867ddda64b`
+
+2. **Minimal 3-block unsorted-input golden vector** (pinned in `test/awai/wnfs/pack_v2_test.cljc` `standard-ipld-0x0401-multihash-golden-vector`, input order `c-b3`, `c-s2`, `c-s1`, root `[c-s1]`):
+   - `c-s1` (`sha2-256` of `"awai-carv2-golden-sha256-a"`): `bafkreifzqvidis6ncjcsbl7xut6f6l4ygt7zm4kohm7oaxpwvnysxdum2a`
+   - `c-s2` (`sha2-256` of `"awai-carv2-golden-sha256-b"`): `bafkreiatvuy6h7icuqjpjupsoebgto5yaiwwtsqjmnnv3egqtyoh437hpy`
+   - `c-b3` (`blake3-256` of `"awai-carv2-golden-blake3-c"`): `bafkr4iaqd53vjocqnisfvyoe2it4pplj4hovghcatqdnx737jlbqejxtlu`
+   - Layout: **473 bytes** total = 51B CARv2 pragma+header (`data-offset=51`, `data-size=248`, `index-offset=299`, `characteristics=0`) + 248B CARv1 payload + 174B `0x0401` index (`num-codes=2`: bucket `0x12` with `runLenBytes=80` [2 entries, 104B] followed by bucket `0x1e` with `runLenBytes=40` [1 entry, 64B], prefixed by `[0x81 0x08 0x02 0x00 0x00 0x00]` [6B]).
+   - 51-byte header hex: `0aa16776657273696f6e02000000000000000000000000000000003300000000000000f8000000000000002b01000000000000`
+   - 174-byte `0x0401` index SHA-256: `2b9f19d6f28e3f6c7cbfbef9d85574f7a52f09b6b68962d42cacd052b3d4b17b`
+   - 473-byte full CARv2 pack SHA-256: `e048ffd25eac66d7ca86c7c198e7de490d890babd35a930ff42556cc47997366`
