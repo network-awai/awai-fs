@@ -3,6 +3,9 @@ import { $osdkMetadata } from '../../OntologyMetadata.js';
 import type { $ExpectedClientVersion } from '../../OntologyMetadata.js';
 import type { CiphertextPack } from './CiphertextPack.js';
 import type { CustodyEnvelope } from './CustodyEnvelope.js';
+import type { SourceLock } from './SourceLock.js';
+import type { RepositoryAnchor } from './RepositoryAnchor.js';
+import type { SekaiShushuDomain } from './SekaiShushuDomain.js';
 import type {
   PropertyKeys as $PropertyKeys,
   ObjectTypeDefinition as $ObjectTypeDefinition,
@@ -18,11 +21,30 @@ import type {
 
 export namespace PrivateForestRoot {
   export type PropertyKeys =
-    'blockCount' | 'cidHash' | 'nonceBytes' | 'ownerDid' | 'rootCid' | 'rootObjectId' | 'sealedAt' | 'wnfsSpecVersion';
+    | 'blockCount'
+    | 'canonicalTargetId'
+    | 'cidHash'
+    | 'createdAt'
+    | 'egressPermitted'
+    | 'executionMode'
+    | 'governanceStatus'
+    | 'lockId'
+    | 'nonceBytes'
+    | 'ontologyVerificationState'
+    | 'ownerDid'
+    | 'repositoryAnchorId'
+    | 'rootCid'
+    | 'rootObjectId'
+    | 'updatedAt'
+    | 'validationDigest'
+    | 'wnfsSpecVersion';
 
   export interface Links {
+    readonly canonicalDomain: $SingleLinkAccessor<SekaiShushuDomain>;
     readonly ciphertextPacks: CiphertextPack.ObjectSet;
     readonly custodyEnvelopes: CustodyEnvelope.ObjectSet;
+    readonly governingSourceLock: $SingleLinkAccessor<SourceLock>;
+    readonly repositoryAnchor: $SingleLinkAccessor<RepositoryAnchor>;
   }
 
   export interface Props {
@@ -35,9 +57,45 @@ export namespace PrivateForestRoot {
     /**
      *   property status: active
      *
+     *   display name: 'CanonicalTargetId'
+     */
+    readonly canonicalTargetId: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
      *   display name: 'CidHash'
      */
     readonly cidHash: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'CreatedAt'
+     */
+    readonly createdAt: $PropType['timestamp'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'EgressPermitted'
+     */
+    readonly egressPermitted: $PropType['boolean'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'ExecutionMode'
+     */
+    readonly executionMode: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'GovernanceStatus'
+     */
+    readonly governanceStatus: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'LockId'
+     */
+    readonly lockId: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -47,9 +105,21 @@ export namespace PrivateForestRoot {
     /**
      *   property status: active
      *
+     *   display name: 'OntologyVerificationState'
+     */
+    readonly ontologyVerificationState: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
      *   display name: 'OwnerDid'
      */
     readonly ownerDid: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'RepositoryAnchorId'
+     */
+    readonly repositoryAnchorId: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -65,9 +135,15 @@ export namespace PrivateForestRoot {
     /**
      *   property status: active
      *
-     *   display name: 'SealedAt'
+     *   display name: 'UpdatedAt'
      */
-    readonly sealedAt: $PropType['timestamp'] | undefined;
+    readonly updatedAt: $PropType['timestamp'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'ValidationDigest'
+     */
+    readonly validationDigest: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -104,7 +180,7 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
     strictProps: PrivateForestRoot.StrictProps;
     requiredProps: 'rootObjectId';
     apiName: 'PrivateForestRoot';
-    description: 'WNFS 0.3.0 private forest root commitment (24-byte XChaCha nonces only; SHA-256 default CID hash).';
+    description: 'WNFS 0.3.0 private forest root commitment using 24-byte XChaCha nonces with SHA-256 default CID hash.';
     displayName: 'Private Forest Root';
     icon: {
       type: 'blueprint';
@@ -112,11 +188,18 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
       name: 'cube';
     };
     implements: [];
-    interfaceMap: {};
-    inverseInterfaceMap: {};
+    interfaceMap: {
+      'gov.DomainGovernedArtifact': {};
+    };
+    inverseInterfaceMap: {
+      'gov.DomainGovernedArtifact': {};
+    };
     links: {
+      canonicalDomain: $ObjectMetadata.Link<SekaiShushuDomain, false>;
       ciphertextPacks: $ObjectMetadata.Link<CiphertextPack, true>;
       custodyEnvelopes: $ObjectMetadata.Link<CustodyEnvelope, true>;
+      governingSourceLock: $ObjectMetadata.Link<SourceLock, false>;
+      repositoryAnchor: $ObjectMetadata.Link<RepositoryAnchor, false>;
     };
     pluralDisplayName: '';
     primaryKeyApiName: 'rootObjectId';
@@ -131,9 +214,45 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
+       *   display name: 'CanonicalTargetId'
+       */
+      canonicalTargetId: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
        *   display name: 'CidHash'
        */
       cidHash: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'CreatedAt'
+       */
+      createdAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'EgressPermitted'
+       */
+      egressPermitted: $PropertyDef<'boolean', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'ExecutionMode'
+       */
+      executionMode: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'GovernanceStatus'
+       */
+      governanceStatus: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'LockId'
+       */
+      lockId: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -143,9 +262,21 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
+       *   display name: 'OntologyVerificationState'
+       */
+      ontologyVerificationState: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
        *   display name: 'OwnerDid'
        */
       ownerDid: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'RepositoryAnchorId'
+       */
+      repositoryAnchorId: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -161,9 +292,15 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
-       *   display name: 'SealedAt'
+       *   display name: 'UpdatedAt'
        */
-      sealedAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      updatedAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'ValidationDigest'
+       */
+      validationDigest: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -173,7 +310,7 @@ export interface PrivateForestRoot extends $ObjectTypeDefinition {
     };
     rid: 'ri.PrivateForestRoot';
     status: 'ACTIVE';
-    titleProperty: 'rootCid';
+    titleProperty: 'rootObjectId';
     type: 'object';
     visibility: undefined;
   };

@@ -2,6 +2,7 @@ import type { PropertyDef as $PropertyDef } from '@osdk/client';
 import { $osdkMetadata } from '../../OntologyMetadata.js';
 import type { $ExpectedClientVersion } from '../../OntologyMetadata.js';
 import type { PrivateForestRoot } from './PrivateForestRoot.js';
+import type { BenchmarkRun } from './BenchmarkRun.js';
 import type {
   PropertyKeys as $PropertyKeys,
   ObjectTypeDefinition as $ObjectTypeDefinition,
@@ -19,16 +20,25 @@ export namespace CiphertextPack {
   export type PropertyKeys =
     | 'blockCount'
     | 'byteLength'
+    | 'canonicalTargetId'
     | 'carVersion'
     | 'cidHash'
+    | 'createdAt'
+    | 'egressPermitted'
+    | 'executionMode'
+    | 'governanceStatus'
     | 'maxBlockPlaintextBytes'
+    | 'ontologyVerificationState'
     | 'packId'
-    | 'recordedAt'
+    | 'repositoryAnchorId'
     | 'rootObjectId'
-    | 'verified';
+    | 'runId'
+    | 'updatedAt'
+    | 'validationDigest';
 
   export interface Links {
     readonly forestRoot: $SingleLinkAccessor<PrivateForestRoot>;
+    readonly measuringBenchmarkRun: $SingleLinkAccessor<BenchmarkRun>;
   }
 
   export interface Props {
@@ -47,6 +57,12 @@ export namespace CiphertextPack {
     /**
      *   property status: active
      *
+     *   display name: 'CanonicalTargetId'
+     */
+    readonly canonicalTargetId: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
      *   display name: 'CarVersion'
      */
     readonly carVersion: $PropType['string'] | undefined;
@@ -59,9 +75,39 @@ export namespace CiphertextPack {
     /**
      *   property status: active
      *
+     *   display name: 'CreatedAt'
+     */
+    readonly createdAt: $PropType['timestamp'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'EgressPermitted'
+     */
+    readonly egressPermitted: $PropType['boolean'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'ExecutionMode'
+     */
+    readonly executionMode: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'GovernanceStatus'
+     */
+    readonly governanceStatus: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
      *   display name: 'MaxBlockPlaintextBytes'
      */
     readonly maxBlockPlaintextBytes: $PropType['integer'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'OntologyVerificationState'
+     */
+    readonly ontologyVerificationState: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -71,9 +117,9 @@ export namespace CiphertextPack {
     /**
      *   property status: active
      *
-     *   display name: 'RecordedAt'
+     *   display name: 'RepositoryAnchorId'
      */
-    readonly recordedAt: $PropType['timestamp'] | undefined;
+    readonly repositoryAnchorId: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -83,9 +129,21 @@ export namespace CiphertextPack {
     /**
      *   property status: active
      *
-     *   display name: 'Verified'
+     *   display name: 'RunId'
      */
-    readonly verified: $PropType['boolean'] | undefined;
+    readonly runId: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'UpdatedAt'
+     */
+    readonly updatedAt: $PropType['timestamp'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'ValidationDigest'
+     */
+    readonly validationDigest: $PropType['string'] | undefined;
   }
   export type StrictProps = Props;
 
@@ -124,10 +182,15 @@ export interface CiphertextPack extends $ObjectTypeDefinition {
       name: 'cube';
     };
     implements: [];
-    interfaceMap: {};
-    inverseInterfaceMap: {};
+    interfaceMap: {
+      'gov.DomainGovernedArtifact': {};
+    };
+    inverseInterfaceMap: {
+      'gov.DomainGovernedArtifact': {};
+    };
     links: {
       forestRoot: $ObjectMetadata.Link<PrivateForestRoot, false>;
+      measuringBenchmarkRun: $ObjectMetadata.Link<BenchmarkRun, false>;
     };
     pluralDisplayName: '';
     primaryKeyApiName: 'packId';
@@ -148,6 +211,12 @@ export interface CiphertextPack extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
+       *   display name: 'CanonicalTargetId'
+       */
+      canonicalTargetId: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
        *   display name: 'CarVersion'
        */
       carVersion: $PropertyDef<'string', 'nullable', 'single'>;
@@ -160,9 +229,39 @@ export interface CiphertextPack extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
+       *   display name: 'CreatedAt'
+       */
+      createdAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'EgressPermitted'
+       */
+      egressPermitted: $PropertyDef<'boolean', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'ExecutionMode'
+       */
+      executionMode: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'GovernanceStatus'
+       */
+      governanceStatus: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
        *   display name: 'MaxBlockPlaintextBytes'
        */
       maxBlockPlaintextBytes: $PropertyDef<'integer', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'OntologyVerificationState'
+       */
+      ontologyVerificationState: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -172,9 +271,9 @@ export interface CiphertextPack extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
-       *   display name: 'RecordedAt'
+       *   display name: 'RepositoryAnchorId'
        */
-      recordedAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      repositoryAnchorId: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -184,13 +283,25 @@ export interface CiphertextPack extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
-       *   display name: 'Verified'
+       *   display name: 'RunId'
        */
-      verified: $PropertyDef<'boolean', 'nullable', 'single'>;
+      runId: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'UpdatedAt'
+       */
+      updatedAt: $PropertyDef<'timestamp', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'ValidationDigest'
+       */
+      validationDigest: $PropertyDef<'string', 'nullable', 'single'>;
     };
     rid: 'ri.CiphertextPack';
     status: 'ACTIVE';
-    titleProperty: 'carVersion';
+    titleProperty: 'packId';
     type: 'object';
     visibility: undefined;
   };

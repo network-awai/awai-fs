@@ -1,19 +1,137 @@
-import { defineCreateObjectAction, defineLink, defineModifyObjectAction, defineObject } from "@osdk/maker";
+import {
+  type InterfaceType,
+  type ObjectType,
+  OntologyEntityTypeEnum,
+  defineCreateObjectAction,
+  defineLink,
+  defineObject,
+  importOntologyEntity,
+  importSharedPropertyType,
+} from "@osdk/maker";
 
 const str = () => ({ type: "string" as const });
 const int = () => ({ type: "integer" as const });
-const long = () => ({ type: "long" as const });
+const dbl = () => ({ type: "double" as const });
 const bool = () => ({ type: "boolean" as const });
-const num = () => ({ type: "double" as const });
 const ts = () => ({ type: "timestamp" as const });
 
-export const privateForestRoot = defineObject({
+const oneOf = (values: readonly string[]) => ({
+  type: "oneOf" as const,
+  oneOf: values.map((value) => ({
+    label: value,
+    value: { type: "string" as const, string: value },
+  })),
+});
+
+const reqStr = () => ({ customParameterType: "string" as const, required: true });
+const reqInt = () => ({ customParameterType: "integer" as const, required: true });
+const reqDbl = () => ({ customParameterType: "double" as const, required: true });
+const reqBool = () => ({ customParameterType: "boolean" as const, required: true });
+const reqTs = () => ({ customParameterType: "timestamp" as const, required: true });
+const reqChoice = (values: readonly string[]) => ({
+  customParameterType: "string" as const,
+  required: true,
+  allowedValues: oneOf(values),
+});
+
+// Canonical SharedPropertyTypes imported from com-junkawasaki/west-manifest governance-core (zero local duplication)
+export const sptValidationDigest = importSharedPropertyType({
+  apiName: "validationDigest",
+  packageName: "gov",
+  typeHint: "string",
+});
+export const sptExecutionMode = importSharedPropertyType({
+  apiName: "executionMode",
+  packageName: "gov",
+  typeHint: "string",
+});
+export const sptEgressPermitted = importSharedPropertyType({
+  apiName: "egressPermitted",
+  packageName: "gov",
+  typeHint: "boolean",
+});
+export const sptGovernanceStatus = importSharedPropertyType({
+  apiName: "governanceStatus",
+  packageName: "gov",
+  typeHint: "string",
+});
+
+// Canonical InterfaceType imported from west-manifest.governance-core
+export const extDomainGovernedArtifact = {
+  __type: OntologyEntityTypeEnum.INTERFACE_TYPE,
+  apiName: "gov.DomainGovernedArtifact",
+  displayMetadata: {
+    displayName: "DomainGovernedArtifact",
+    description: "Canonical governed artifact interface imported from west-manifest governance-core.",
+  },
+  status: { type: "active" as const },
+  extendsInterfaces: [],
+  links: [],
+  propertiesV2: {
+    "gov.validationDigest": { required: true, sharedPropertyType: sptValidationDigest },
+    "gov.executionMode": { required: true, sharedPropertyType: sptExecutionMode },
+    "gov.egressPermitted": { required: true, sharedPropertyType: sptEgressPermitted },
+    "gov.governanceStatus": { required: true, sharedPropertyType: sptGovernanceStatus },
+  },
+  propertiesV3: {
+    "gov.validationDigest": { required: true, sharedPropertyType: sptValidationDigest },
+    "gov.executionMode": { required: true, sharedPropertyType: sptExecutionMode },
+    "gov.egressPermitted": { required: true, sharedPropertyType: sptEgressPermitted },
+    "gov.governanceStatus": { required: true, sharedPropertyType: sptGovernanceStatus },
+  },
+} as const;
+importOntologyEntity(extDomainGovernedArtifact as unknown as Parameters<typeof importOntologyEntity>[0]);
+
+// Canonical parent ObjectTypes imported for cross-ontology defineLink
+export const extRepositoryAnchor = {
+  __type: OntologyEntityTypeEnum.OBJECT_TYPE,
+  apiName: "gov.RepositoryAnchor",
+  displayName: "Repository Anchor",
+  pluralDisplayName: "Repository Anchors",
+  primaryKeyPropertyApiName: "repoId",
+  titlePropertyApiName: "repoId",
+  properties: [
+    { apiName: "repoId", type: "string", displayName: "Repository ID" },
+    { apiName: "org", type: "string", displayName: "Owned Organization" },
+    { apiName: "verificationState", type: "string", displayName: "Verification State" },
+  ],
+} as const;
+importOntologyEntity(extRepositoryAnchor as unknown as Parameters<typeof importOntologyEntity>[0]);
+
+export const extCanonicalParent = {
+  __type: OntologyEntityTypeEnum.OBJECT_TYPE,
+  apiName: "oac.SekaiShushuDomain",
+  displayName: "Sekai Shushu Domain",
+  pluralDisplayName: "Sekai Shushu Domains",
+  primaryKeyPropertyApiName: "domainId",
+  titlePropertyApiName: "domainId",
+  properties: [
+    { apiName: "domainId", type: "string", displayName: "Canonical Parent ID" },
+    { apiName: "canonicalCode", type: "string", displayName: "Canonical Code" },
+  ],
+} as const;
+importOntologyEntity(extCanonicalParent as unknown as Parameters<typeof importOntologyEntity>[0]);
+
+const interfaceMapping = [
+  {
+    implements: extDomainGovernedArtifact as unknown as InterfaceType,
+    propertyMapping: [
+      { interfaceProperty: "gov.validationDigest", mapsTo: "validationDigest" },
+      { interfaceProperty: "gov.executionMode", mapsTo: "executionMode" },
+      { interfaceProperty: "gov.egressPermitted", mapsTo: "egressPermitted" },
+      { interfaceProperty: "gov.governanceStatus", mapsTo: "governanceStatus" },
+    ],
+  },
+];
+
+export const objPrivateForestRoot = defineObject({
   apiName: "PrivateForestRoot",
   displayName: "Private Forest Root",
   pluralDisplayName: "Private Forest Roots",
-  description: "WNFS 0.3.0 private forest root commitment (24-byte XChaCha nonces only; SHA-256 default CID hash).",
+  description: "WNFS 0.3.0 private forest root commitment using 24-byte XChaCha nonces with SHA-256 default CID hash.",
   primaryKeyPropertyApiName: "rootObjectId",
-  titlePropertyApiName: "rootCid",
+  titlePropertyApiName: "rootObjectId",
+  implementsInterfaces: interfaceMapping,
   properties: {
     rootObjectId: str(),
     ownerDid: str(),
@@ -22,17 +140,27 @@ export const privateForestRoot = defineObject({
     rootCid: str(),
     nonceBytes: int(),
     blockCount: int(),
-    sealedAt: ts(),
+    lockId: str(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const ciphertextPack = defineObject({
+export const objCiphertextPack = defineObject({
   apiName: "CiphertextPack",
   displayName: "Ciphertext Pack",
   pluralDisplayName: "Ciphertext Packs",
   description: "CARv1 ciphertext pack bounded to 10,000 blocks and 256 MiB total size.",
   primaryKeyPropertyApiName: "packId",
-  titlePropertyApiName: "carVersion",
+  titlePropertyApiName: "packId",
+  implementsInterfaces: interfaceMapping,
   properties: {
     packId: str(),
     rootObjectId: str(),
@@ -41,362 +169,401 @@ export const ciphertextPack = defineObject({
     blockCount: int(),
     byteLength: int(),
     maxBlockPlaintextBytes: int(),
-    verified: bool(),
-    recordedAt: ts(),
+    runId: str(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const custodyEnvelope = defineObject({
+export const objCustodyEnvelope = defineObject({
   apiName: "CustodyEnvelope",
   displayName: "Custody Envelope",
   pluralDisplayName: "Custody Envelopes",
-  description: "External Kotoba hybrid envelope wrapping WNFS root capability with explicit caller-supplied root and no implicit rollback.",
+  description: "External Kotoba hybrid envelope wrapping WNFS root capability with explicit caller-supplied root and no implicit trust.",
   primaryKeyPropertyApiName: "envelopeId",
-  titlePropertyApiName: "envelopeFormat",
+  titlePropertyApiName: "envelopeId",
+  implementsInterfaces: interfaceMapping,
   properties: {
     envelopeId: str(),
     rootObjectId: str(),
-    ownerDid: str(),
-    envelopeFormat: str(),
-    implicitRollbackAllowed: bool(),
+    kotobaEnvelopeVersion: str(),
+    hybridMode: str(),
     callerSuppliedRoot: bool(),
     sealedAt: ts(),
+    expiresAt: ts(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const rootCiphertextPacks = defineLink({
-  apiName: "root-ciphertext-packs",
-  one: { object: privateForestRoot, metadata: { apiName: "ciphertextPacks" } },
-  toMany: { object: ciphertextPack, metadata: { apiName: "forestRoot" } },
-  manyForeignKeyProperty: "rootObjectId",
-});
-
-export const rootCustodyEnvelopes = defineLink({
-  apiName: "root-custody-envelopes",
-  one: { object: privateForestRoot, metadata: { apiName: "custodyEnvelopes" } },
-  toMany: { object: custodyEnvelope, metadata: { apiName: "forestRoot" } },
-  manyForeignKeyProperty: "rootObjectId",
-});
-
-export const sealForestRoot = defineCreateObjectAction({
-  objectType: privateForestRoot,
-  apiName: "seal-forest-root",
-  displayName: "Seal Forest Root",
-  description: "Record a WNFS private forest root with 24-byte nonce and verified CID hash metadata.",
-  primaryKeyOption: "userInput",
-});
-
-export const registerCiphertextPack = defineCreateObjectAction({
-  objectType: ciphertextPack,
-  apiName: "register-ciphertext-pack",
-  displayName: "Register Ciphertext Pack",
-  description: "Register a CARv1 ciphertext pack within WNFS admission limits.",
-  primaryKeyOption: "userInput",
-});
-
-export const sealCustodyEnvelope = defineCreateObjectAction({
-  objectType: custodyEnvelope,
-  apiName: "seal-custody-envelope",
-  displayName: "Seal Custody Envelope",
-  description: "Wrap a caller-supplied root capability in an external Kotoba envelope without implicit rollback.",
-  primaryKeyOption: "userInput",
-});
-
-// Performance control (AWAI-4397). Rules that Maker cannot express are in perf-control.mts.
-
-export const perfStage = defineObject({
-  apiName: "PerfStage",
-  displayName: "Perf Stage",
-  pluralDisplayName: "Perf Stages",
-  description: "One stage of the AwaiFS performance plan; accepted only with a measurement and a merged pull request.",
-  primaryKeyPropertyApiName: "stageId",
-  titlePropertyApiName: "title",
-  properties: {
-    stageId: str(),
-    title: str(),
-    linearIssue: str(),
-    status: str(),
-    acceptedRunId: str(),
-    mergedPullRequest: str(),
-  },
-});
-
-export const benchRun = defineObject({
-  apiName: "BenchRun",
-  displayName: "Bench Run",
-  pluralDisplayName: "Bench Runs",
-  description: "A recorded measurement with the commit and command that produced it.",
+export const objBenchmarkRun = defineObject({
+  apiName: "BenchmarkRun",
+  displayName: "Benchmark Run",
+  pluralDisplayName: "Benchmark Runs",
+  description: "A single benchmark execution capturing throughput, latency, and overhead metrics across seal, read, and graph operations.",
   primaryKeyPropertyApiName: "runId",
   titlePropertyApiName: "runId",
+  implementsInterfaces: interfaceMapping,
   properties: {
     runId: str(),
-    stageId: str(),
-    commitSha: str(),
-    command: str(),
-    resultPath: str(),
-    measuredAt: ts(),
+    runDate: ts(),
+    corpusSize: str(),
+    sealDurationMs: dbl(),
+    readDurationMs: dbl(),
+    graphSearchMs: dbl(),
+    graphUpdateMs: dbl(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const perfMetric = defineObject({
-  apiName: "PerfMetric",
-  displayName: "Perf Metric",
-  pluralDisplayName: "Perf Metrics",
-  description: "One value of a bench run. An unmeasured value has valueState unknown and no number, never 0.",
-  primaryKeyPropertyApiName: "metricId",
-  titlePropertyApiName: "name",
+export const objHashOracle = defineObject({
+  apiName: "HashOracle",
+  displayName: "Hash Oracle",
+  pluralDisplayName: "Hash Oracles",
+  description: "A dated local interoperability oracle (Rust or CLJC) used to validate hash and CID computations without being a runtime dependency.",
+  primaryKeyPropertyApiName: "oracleId",
+  titlePropertyApiName: "oracleId",
+  implementsInterfaces: interfaceMapping,
   properties: {
-    metricId: str(),
+    oracleId: str(),
+    oracleLanguage: str(),
+    hashAlgorithm: str(),
+    pinnedRevision: str(),
+    isRuntimeDependency: bool(),
+    lastValidatedAt: ts(),
     runId: str(),
-    name: str(),
-    valueState: str(),
-    value: num(),
-    unit: str(),
-    samples: int(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const perfBottleneck = defineObject({
-  apiName: "PerfBottleneck",
-  displayName: "Perf Bottleneck",
-  pluralDisplayName: "Perf Bottlenecks",
-  description: "The step that took the most time in a bench run: the only step to optimize next.",
-  primaryKeyPropertyApiName: "bottleneckId",
-  titlePropertyApiName: "name",
+export const objSourceLock = defineObject({
+  apiName: "SourceLock",
+  displayName: "Source Lock",
+  pluralDisplayName: "Source Locks",
+  description: "Immutable record of pinned upstream dependencies and their revisions for reproducible builds.",
+  primaryKeyPropertyApiName: "lockId",
+  titlePropertyApiName: "lockId",
+  implementsInterfaces: interfaceMapping,
   properties: {
-    bottleneckId: str(),
-    stageId: str(),
-    runId: str(),
-    name: str(),
+    lockId: str(),
+    upstreamPackage: str(),
+    upstreamVersion: str(),
+    upstreamRevision: str(),
+    privateNodeVersion: str(),
+    lockedAt: ts(),
+    repositoryAnchorId: str(),
+    canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(),
+    updatedAt: ts(),
   },
 });
 
-export const perfDecision = defineObject({
-  apiName: "PerfDecision",
-  displayName: "Perf Decision",
-  pluralDisplayName: "Perf Decisions",
-  description: "An owner decision that the performance work depends on.",
-  primaryKeyPropertyApiName: "decisionId",
-  titlePropertyApiName: "summary",
-  properties: {
-    decisionId: str(),
-    summary: str(),
-    decidedAt: ts(),
+export const linkForestRootHasCiphertextPack = defineLink({
+  apiName: "forestRootHasCiphertextPack",
+  one: {
+    object: objPrivateForestRoot,
+    metadata: {
+      apiName: "ciphertextPacks",
+      displayName: "ciphertextPacks",
+      pluralDisplayName: "ciphertextPacks",
+      visibility: "NORMAL",
+    },
   },
-});
-
-export const perfBlocker = defineObject({
-  apiName: "PerfBlocker",
-  displayName: "Perf Blocker",
-  pluralDisplayName: "Perf Blockers",
-  description: "What stops a stage, and the decision that resolved it.",
-  primaryKeyPropertyApiName: "blockerId",
-  titlePropertyApiName: "summary",
-  properties: {
-    blockerId: str(),
-    stageId: str(),
-    summary: str(),
-    status: str(),
-    decisionId: str(),
+  toMany: {
+    object: objCiphertextPack,
+    metadata: {
+      apiName: "forestRoot",
+      displayName: "forestRoot",
+      pluralDisplayName: "forestRoot",
+      visibility: "NORMAL",
+    },
   },
+  manyForeignKeyProperty: "rootObjectId",
 });
 
-defineLink({
-  apiName: "perf-stage-runs",
-  one: { object: perfStage, metadata: { apiName: "benchRuns" } },
-  toMany: { object: benchRun, metadata: { apiName: "stage" } },
-  manyForeignKeyProperty: "stageId",
+export const linkForestRootWrappedByCustodyEnvelope = defineLink({
+  apiName: "forestRootWrappedByCustodyEnvelope",
+  one: {
+    object: objPrivateForestRoot,
+    metadata: {
+      apiName: "custodyEnvelopes",
+      displayName: "custodyEnvelopes",
+      pluralDisplayName: "custodyEnvelopes",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objCustodyEnvelope,
+    metadata: {
+      apiName: "wrappedForestRoot",
+      displayName: "wrappedForestRoot",
+      pluralDisplayName: "wrappedForestRoot",
+      visibility: "NORMAL",
+    },
+  },
+  manyForeignKeyProperty: "rootObjectId",
 });
 
-defineLink({
-  apiName: "perf-run-metrics",
-  one: { object: benchRun, metadata: { apiName: "metrics" } },
-  toMany: { object: perfMetric, metadata: { apiName: "run" } },
+export const linkBenchmarkRunValidatedAgainstHashOracle = defineLink({
+  apiName: "benchmarkRunValidatedAgainstHashOracle",
+  one: {
+    object: objBenchmarkRun,
+    metadata: {
+      apiName: "validatedHashOracles",
+      displayName: "validatedHashOracles",
+      pluralDisplayName: "validatedHashOracles",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objHashOracle,
+    metadata: {
+      apiName: "benchmarkRun",
+      displayName: "benchmarkRun",
+      pluralDisplayName: "benchmarkRun",
+      visibility: "NORMAL",
+    },
+  },
   manyForeignKeyProperty: "runId",
 });
 
-defineLink({
-  apiName: "perf-stage-bottlenecks",
-  one: { object: perfStage, metadata: { apiName: "bottlenecks" } },
-  toMany: { object: perfBottleneck, metadata: { apiName: "stage" } },
-  manyForeignKeyProperty: "stageId",
+export const linkSourceLockGovernsForestRoot = defineLink({
+  apiName: "sourceLockGovernsForestRoot",
+  one: {
+    object: objSourceLock,
+    metadata: {
+      apiName: "governedForestRoots",
+      displayName: "governedForestRoots",
+      pluralDisplayName: "governedForestRoots",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objPrivateForestRoot,
+    metadata: {
+      apiName: "governingSourceLock",
+      displayName: "governingSourceLock",
+      pluralDisplayName: "governingSourceLock",
+      visibility: "NORMAL",
+    },
+  },
+  manyForeignKeyProperty: "lockId",
 });
 
-defineLink({
-  apiName: "perf-run-bottlenecks",
-  one: { object: benchRun, metadata: { apiName: "bottlenecks" } },
-  toMany: { object: perfBottleneck, metadata: { apiName: "run" } },
+export const linkBenchmarkRunMeasuredOnCiphertextPack = defineLink({
+  apiName: "benchmarkRunMeasuredOnCiphertextPack",
+  one: {
+    object: objBenchmarkRun,
+    metadata: {
+      apiName: "measuredPacks",
+      displayName: "measuredPacks",
+      pluralDisplayName: "measuredPacks",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objCiphertextPack,
+    metadata: {
+      apiName: "measuringBenchmarkRun",
+      displayName: "measuringBenchmarkRun",
+      pluralDisplayName: "measuringBenchmarkRun",
+      visibility: "NORMAL",
+    },
+  },
   manyForeignKeyProperty: "runId",
 });
 
-defineLink({
-  apiName: "perf-stage-blockers",
-  one: { object: perfStage, metadata: { apiName: "blockers" } },
-  toMany: { object: perfBlocker, metadata: { apiName: "stage" } },
-  manyForeignKeyProperty: "stageId",
+export const linkToRepositoryAnchor = defineLink({
+  apiName: "awaiWnfsForestToRepositoryAnchor",
+  one: {
+    object: extRepositoryAnchor as unknown as ObjectType,
+    metadata: {
+      apiName: "awaiWnfsForestGovernedRecords",
+      displayName: "awaiWnfsForestGovernedRecords",
+      pluralDisplayName: "awaiWnfsForestGovernedRecords",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objPrivateForestRoot,
+    metadata: {
+      apiName: "repositoryAnchor",
+      displayName: "repositoryAnchor",
+      pluralDisplayName: "repositoryAnchor",
+      visibility: "NORMAL",
+    },
+  },
+  manyForeignKeyProperty: "repositoryAnchorId",
 });
 
-defineLink({
-  apiName: "perf-decision-blockers",
-  one: { object: perfDecision, metadata: { apiName: "resolvedBlockers" } },
-  toMany: { object: perfBlocker, metadata: { apiName: "decision" } },
-  manyForeignKeyProperty: "decisionId",
+export const linkToCanonicalParent = defineLink({
+  apiName: "awaiWnfsForestToCanonicalParent",
+  one: {
+    object: extCanonicalParent as unknown as ObjectType,
+    metadata: {
+      apiName: "awaiWnfsForestDomainItems",
+      displayName: "awaiWnfsForestDomainItems",
+      pluralDisplayName: "awaiWnfsForestDomainItems",
+      visibility: "NORMAL",
+    },
+  },
+  toMany: {
+    object: objPrivateForestRoot,
+    metadata: {
+      apiName: "canonicalDomain",
+      displayName: "canonicalDomain",
+      pluralDisplayName: "canonicalDomain",
+      visibility: "NORMAL",
+    },
+  },
+  manyForeignKeyProperty: "canonicalTargetId",
 });
 
-export const recordBenchRun = defineCreateObjectAction({
-  objectType: benchRun,
-  apiName: "record-bench-run",
-  displayName: "Record Bench Run",
-  description: "Record a measurement.",
-  primaryKeyOption: "userInput",
-});
-
-export const recordPerfMetric = defineCreateObjectAction({
-  objectType: perfMetric,
-  apiName: "record-perf-metric",
-  displayName: "Record Perf Metric",
-  description: "Record one value of a measurement.",
-  primaryKeyOption: "userInput",
-});
-
-export const setBottleneck = defineCreateObjectAction({
-  objectType: perfBottleneck,
-  apiName: "set-bottleneck",
-  displayName: "Set Bottleneck",
-  description: "Name the step that took the most time in a run.",
-  primaryKeyOption: "userInput",
-});
-
-export const openBlocker = defineCreateObjectAction({
-  objectType: perfBlocker,
-  apiName: "open-blocker",
-  displayName: "Open Blocker",
-  description: "Record what stops a stage.",
-  primaryKeyOption: "userInput",
-});
-
-export const resolveBlocker = defineModifyObjectAction({
-  objectType: perfBlocker,
-  apiName: "resolve-blocker",
-  displayName: "Resolve Blocker",
-  description: "Close a blocker with the decision that resolved it.",
-});
-
-export const advanceStage = defineModifyObjectAction({
-  objectType: perfStage,
-  apiName: "advance-stage",
-  displayName: "Advance Stage",
-  description: "Accept a stage; perf-control refuses it without a passing measurement and a merged pull request.",
-});
-
-// How AwaiFS compares with other storage formats and file systems (AWAI-4411). Rules are in storage-formats.mts.
-
-export const storageFormat = defineObject({
-  apiName: "StorageFormat",
-  displayName: "Storage Format",
-  pluralDisplayName: "Storage Formats",
-  description: "A format that keeps files: a store kept inside another file system, or a file system of its own.",
-  primaryKeyPropertyApiName: "formatId",
-  titlePropertyApiName: "name",
-  properties: {
-    formatId: str(),
-    name: str(),
-    category: str(),
-    status: str(),
-    checkedAt: str(),
+export const actionSealForestRoot = defineCreateObjectAction({
+  objectType: objPrivateForestRoot,
+  apiName: "seal-forest-root",
+  displayName: "Seal Forest Root",
+  description: "Seal a new private forest root commitment, computing the root CID and recording the sealedAt timestamp.",
+  status: "active",
+  parameterConfiguration: {
+    rootObjectId: reqStr(),
+    ownerDid: reqStr(),
+    wnfsSpecVersion: reqStr(),
+    cidHash: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
   },
 });
 
-export const formatFeature = defineObject({
-  apiName: "FormatFeature",
-  displayName: "Format Feature",
-  pluralDisplayName: "Format Features",
-  description: "One feature of a storage format: yes, partial, no or unknown. With no source it was not checked against one.",
-  primaryKeyPropertyApiName: "featureId",
-  titlePropertyApiName: "feature",
-  properties: {
-    featureId: str(),
-    formatId: str(),
-    feature: str(),
-    state: str(),
-    detail: str(),
-    source: str(),
+export const actionVerifyCiphertextPack = defineCreateObjectAction({
+  objectType: objCiphertextPack,
+  apiName: "verify-ciphertext-pack",
+  displayName: "Verify Ciphertext Pack",
+  description: "Run integrity verification on a ciphertext pack against its recorded CID hash and block count.",
+  status: "active",
+  parameterConfiguration: {
+    packId: reqStr(),
+    rootObjectId: reqStr(),
+    carVersion: reqStr(),
+    cidHash: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
   },
 });
 
-export const storageFormatFeatures = defineLink({
-  apiName: "storage-format-features",
-  one: { object: storageFormat, metadata: { apiName: "features" } },
-  toMany: { object: formatFeature, metadata: { apiName: "format" } },
-  manyForeignKeyProperty: "formatId",
-});
-
-// Resident index objects read from saved awai-graph-v1 commits (AWAI-4419).
-
-export const fileObject = defineObject({
-  apiName: "File",
-  displayName: "File",
-  pluralDisplayName: "Files",
-  description: "A regular file in the newest committed awai-graph-v1 tree, read from the resident index.",
-  primaryKeyPropertyApiName: "path",
-  titlePropertyApiName: "path",
-  properties: {
-    path: str(),
-    size: long(),
-    mtime: long(),
-    mode: int(),
+export const actionWrapCustodyEnvelope = defineCreateObjectAction({
+  objectType: objCustodyEnvelope,
+  apiName: "wrap-custody-envelope",
+  displayName: "Wrap Custody Envelope",
+  description: "Create a Kotoba hybrid custody envelope wrapping an existing forest root with explicit caller-supplied root.",
+  status: "active",
+  parameterConfiguration: {
+    envelopeId: reqStr(),
+    rootObjectId: reqStr(),
+    kotobaEnvelopeVersion: reqStr(),
+    hybridMode: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
   },
 });
 
-export const tagObject = defineObject({
-  apiName: "Tag",
-  displayName: "Tag",
-  pluralDisplayName: "Tags",
-  description: "A non-link NFC tag attached to a committed file in the awai-graph-v1 tag log.",
-  primaryKeyPropertyApiName: "tagId",
-  titlePropertyApiName: "tag",
-  properties: {
-    tagId: str(),
-    path: str(),
-    tag: str(),
+export const actionRecordBenchmarkRun = defineCreateObjectAction({
+  objectType: objBenchmarkRun,
+  apiName: "record-benchmark-run",
+  displayName: "Record Benchmark Run",
+  description: "Record a new benchmark run with seal, read, and graph timing metrics from the bench harness.",
+  status: "active",
+  parameterConfiguration: {
+    runId: reqStr(),
+    runDate: reqTs(),
+    corpusSize: reqStr(),
+    sealDurationMs: reqDbl(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
   },
 });
 
-export const fileLink = defineObject({
-  apiName: "FileLink",
-  displayName: "Link",
-  pluralDisplayName: "Links",
-  description: "A directed link from a committed file to a target path, stored as a link:PATH tag in the same awai-graph-v1 record (exposed as Link / FileLink in Ontology SQL and Ayatori; @osdk/maker reserves the bare apiName 'Link').",
-  primaryKeyPropertyApiName: "linkId",
-  titlePropertyApiName: "dst",
-  properties: {
-    linkId: str(),
-    src: str(),
-    dst: str(),
+export const actionPinSourceLock = defineCreateObjectAction({
+  objectType: objSourceLock,
+  apiName: "pin-source-lock",
+  displayName: "Pin Source Lock",
+  description: "Pin an upstream dependency revision in the source lock to prevent automatic version fallback.",
+  status: "active",
+  parameterConfiguration: {
+    lockId: reqStr(),
+    upstreamPackage: reqStr(),
+    upstreamVersion: reqStr(),
+    upstreamRevision: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
   },
 });
 
-export const File = fileObject;
-export const Tag = tagObject;
-export const Link = fileLink;
-
-export const fileTags = defineLink({
-  apiName: "file-tags",
-  one: { object: fileObject, metadata: { apiName: "tags" } },
-  toMany: { object: tagObject, metadata: { apiName: "file" } },
-  manyForeignKeyProperty: "path",
-});
-
-export const fileOutgoingLinks = defineLink({
-  apiName: "file-outgoing-links",
-  one: { object: fileObject, metadata: { apiName: "outgoingLinks" } },
-  toMany: { object: fileLink, metadata: { apiName: "sourceFile" } },
-  manyForeignKeyProperty: "src",
-});
-
-export const fileIncomingLinks = defineLink({
-  apiName: "file-incoming-links",
-  one: { object: fileObject, metadata: { apiName: "incomingLinks" } },
-  toMany: { object: fileLink, metadata: { apiName: "targetFile" } },
-  manyForeignKeyProperty: "dst",
+export const actionValidateHashOracle = defineCreateObjectAction({
+  objectType: objHashOracle,
+  apiName: "validate-hash-oracle",
+  displayName: "Validate Hash Oracle",
+  description: "Re-run hash oracle validation against the synthetic corpus and update lastValidatedAt.",
+  status: "active",
+  parameterConfiguration: {
+    oracleId: reqStr(),
+    oracleLanguage: reqStr(),
+    hashAlgorithm: reqStr(),
+    pinnedRevision: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(),
+    governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
 });
