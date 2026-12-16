@@ -56,7 +56,7 @@ implementation's `verify-block` does). Build detail: `cid 0.10.1` needs `core2 0
 the oracle was built with rs-wnfs's own `Cargo.lock` (rustc 1.99.1). The oracle is a one-off local measurement: it is not
 part of `pnpm test`, CI, build or packaging. `forest-storage`/CI are unaffected.
 What this does **not** show: a SHA-256 forest in a production rs-wnfs deployment (their default store writes BLAKE3),
-other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-drive admission (separate open items below).
+other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-hozon admission (separate open items below).
 
 ## Comparison
 
@@ -65,7 +65,7 @@ other upstream consumers (wnfs-wasm, other clients), or Yataverse/app-drive admi
 | CID computation, 262,144-byte block, Uint8Array, node | ≈ 53–62 MiB/s (pure JS, `@noble/hashes`) | **≈ 1100 MiB/s** (`node:crypto`) | B5u / B5s; earlier raw SHA-256 597–1543 MiB/s |
 | 1,073,577,984 B end to end (single run each, shared machine) | seal 138 s wall / 74 s user CPU; read 73 s wall / 71 s user | seal 160 s wall / **66 s** user; read 73 s wall / **56 s** user; peak RSS 174 / 184 MB; SHA-256 of the file matches | `results-20261118/e2e-max`, `e2e-sha` |
 | WebView | no native BLAKE3 (JS or Wasm only) | WebCrypto `subtle.digest` is native | not measured in a WebView |
-| **Yataverse Drive pack parser** | **not admitted** (SHA-256 CAR links only; app-drive #9: "needs BLAKE3 CID admission before a production cutover") | **admitted today** | AWAI-3399, app-drive #9 |
+| **Yataverse Drive pack parser** | **not admitted** (SHA-256 CAR links only; app-hozon #9: "needs BLAKE3 CID admission before a production cutover") | **admitted today** | AWAI-3399, app-hozon #9 |
 | pack id and receipts | pack id is SHA-256 of the whole CAR (already) | same | `sync.js`, receipt design |
 | CARv2 index (in `awai.fs.car` and `awai.wnfs.pack-v2`) | legacy `carv2-encode` stays SHA-256-only for byte compatibility; additive standard IPLD `0x0401` multi-bucket codec (`carv2-encode-multihash`, `pack-v2/write-carv2-pack!`, `pack-v2/open-carv2-pack-range`) indexes both `0x12` SHA2-256 and `0x1e` BLAKE3-256 | supported in both legacy single-hash and standard IPLD `0x0401` multi-hash Range packs | `src/awai/fs/car.cljc`, `src/awai/wnfs/pack_v2.cljc`, `test/awai/wnfs/pack_v2_test.cljc` |
 | upstream compatibility (rs-wnfs 0.3.0 oracle) | corpus is BLAKE3: bytes and CIDs identical | forest/node CIDs differ by construction (not in the upstream corpus). **rs-wnfs 0.3.0 reads and writes SHA-256-CID forests, and interoperates both ways with this implementation** (checked, see "Upstream check"); no upstream change needed | `bench/results-20261118/rs-wnfs-sha256/` |
@@ -90,7 +90,7 @@ Owner decision 2026-11-18: change the default to SHA-256 (option 2). Consequence
 - **New data**: every newly written block CID is `sha2-256` unless a store is opened with `:cid-hash :blake3`.
 - **Existing data**: unchanged and readable (readers verify both). Nothing is rewritten; any move is a copy.
 - **Upstream corpus tests** now pass `:blake3` explicitly (the upstream rs-wnfs corpus is BLAKE3); they still match byte for byte.
-- **app-drive** pins an apex revision and has its own browser codec; it keeps its current behaviour until it bumps the pin
+- **app-hozon** pins an apex revision and has its own browser codec; it keeps its current behaviour until it bumps the pin
   and confirms its codec (AWAI-3390 / AWAI-3399). A version marker per snapshot is AWAI-3399's decision.
 - **Yataverse** already admits SHA-256 CID links; raw and dag-cbor (0x71) with the same limits is still to be confirmed.
 
@@ -101,7 +101,7 @@ the owner decides and the open check below is done.
 
 ## Open items before changing any default
 
-- Browser worker (`app-drive` platform codec): confirm it builds and verifies SHA-256 CIDs the same way; not read here.
+- Browser worker (`app-hozon` platform codec): confirm it builds and verifies SHA-256 CIDs the same way; not read here.
 - Yataverse: confirm the Drive pack parser admits SHA-256 links to **raw and dag-cbor (0x71)** blocks with the same
   size limits, and that receipts bind the pack digest the same way.
 - Measure SHA-256 CID cost in Android WebView and WKWebView (WebCrypto), and BLAKE3 Wasm for option 1.
