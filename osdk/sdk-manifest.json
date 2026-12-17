@@ -1,0 +1,98 @@
+{
+  "ontologyRid": "ri.ontology.main.ontology.network-awai-awai-fs-v1",
+  "ontologyApiName": "networkAwaiAwaiFs",
+  "ontologySha256": "033d5a9aa3131df7540c35119673a43f07453a5adc50ef9021d9822560e78be1",
+  "ontologyMetadataSha256": "9cc676a2ce4822ab105cbbbe3857be901b911ef368539b87424319cbbba53a30",
+  "sdkTreeSha256": "1d5c1b6bc00b5521a5a903438f7a6c9c329b28204d1dea7efc966fffee3cb21f",
+  "fileCount": 22,
+  "files": [
+    {
+      "path": "sdk/OntologyMetadata.ts",
+      "sha256": "dace369e3716dcac700db776bc1463ec2fe8928a5269810b5d1cd93c942ea4f3"
+    },
+    {
+      "path": "sdk/index.ts",
+      "sha256": "28be9bcc8077b7564bf416db977cb5aacbeabcdb23529afa2530e0b5ce830ec6"
+    },
+    {
+      "path": "sdk/ontology/actions.ts",
+      "sha256": "20c132b3dcc2a6c69c84f67ebe54484ee7848dd422a75397680b0a927fdac99b"
+    },
+    {
+      "path": "sdk/ontology/actions/pinSourceLock.ts",
+      "sha256": "2e234f7ad78207cc119113bf3853cd9bc9b8fc5b7f2366e5ccebe6e67a1278e6"
+    },
+    {
+      "path": "sdk/ontology/actions/recordBenchmarkRun.ts",
+      "sha256": "56a5fd278d8045427d7601baf479cf0847bcb187e851f4f4d509c32c69ba069a"
+    },
+    {
+      "path": "sdk/ontology/actions/sealForestRoot.ts",
+      "sha256": "f0ab0947a38d5038d395632604a5c01ed963c2b8fc2046dfb9265709c5f5932e"
+    },
+    {
+      "path": "sdk/ontology/actions/validateHashOracle.ts",
+      "sha256": "8788d9b1af877f02217a4c84deb47ba88bfeb49cdeaa040272783cce027b0569"
+    },
+    {
+      "path": "sdk/ontology/actions/verifyCiphertextPack.ts",
+      "sha256": "3eccd185bea73d427b22ee3bfde28ec8affd23703573b56b21e638ae0ee24d43"
+    },
+    {
+      "path": "sdk/ontology/actions/wrapCustodyEnvelope.ts",
+      "sha256": "fbff6ac9267bc07ba1474c2d945894de21d4e44611be568f2c86b9672bfa8b16"
+    },
+    {
+      "path": "sdk/ontology/agents.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    },
+    {
+      "path": "sdk/ontology/interfaces.ts",
+      "sha256": "880015bae18831f601d8d4b2bac91a534e2cc2b1b79c6e75658dbf90cf86e3b5"
+    },
+    {
+      "path": "sdk/ontology/interfaces/DomainGovernedArtifact.ts",
+      "sha256": "ac53fde8353c9801d02af7d3d3bfeb11ad11ae20d715e847a3bde7fb8a24ea8b"
+    },
+    {
+      "path": "sdk/ontology/objects.ts",
+      "sha256": "c281ae64339da910f643ae72beaaa7ec004261dee90c0c5b48bf1786b363a202"
+    },
+    {
+      "path": "sdk/ontology/objects/BenchmarkRun.ts",
+      "sha256": "3c303c2875c6ba03da2e5b94ca1b170baceb797e4fa3a76da8324f5e96aaad7c"
+    },
+    {
+      "path": "sdk/ontology/objects/CiphertextPack.ts",
+      "sha256": "9519114e4247ea8231e632140ec4ac4c76e315f6b05bef4084b8322c224c3308"
+    },
+    {
+      "path": "sdk/ontology/objects/CustodyEnvelope.ts",
+      "sha256": "49b566f1365a71da5da73ec0c62cb067157d7aaee9b651795f5852387c532932"
+    },
+    {
+      "path": "sdk/ontology/objects/HashOracle.ts",
+      "sha256": "be8a4718fc90da1e4e2c0c9c74509fdf3651084102f699dc6291c600491479c3"
+    },
+    {
+      "path": "sdk/ontology/objects/PrivateForestRoot.ts",
+      "sha256": "b522e5a8ed12ed2cf03f30735f62693e5b6aa032665a0ca275eb6b18b0215aa2"
+    },
+    {
+      "path": "sdk/ontology/objects/RepositoryAnchor.ts",
+      "sha256": "ba0ef4733239b6629aac71db8e79529da9bdd5aa81906df92d6d703688a6d6f5"
+    },
+    {
+      "path": "sdk/ontology/objects/SekaiShushuDomain.ts",
+      "sha256": "dd1de0488cb668c4279a06fedf559e00cae10de30b08b899c151f293ea544bc2"
+    },
+    {
+      "path": "sdk/ontology/objects/SourceLock.ts",
+      "sha256": "cd3fb6fbb5694d6e442571a2fa5c472cf283594cd6f98a9b8bebd493fcd99225"
+    },
+    {
+      "path": "sdk/ontology/queries.ts",
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    }
+  ]
+}

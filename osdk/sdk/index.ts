@@ -1,34 +1,25 @@
 export {
-  advanceStage,
-  openBlocker,
-  recordBenchRun,
-  recordPerfMetric,
-  registerCiphertextPack,
-  resolveBlocker,
-  sealCustodyEnvelope,
+  pinSourceLock,
+  recordBenchmarkRun,
   sealForestRoot,
-  setBottleneck,
+  validateHashOracle,
+  verifyCiphertextPack,
+  wrapCustodyEnvelope,
 } from './ontology/actions.js';
 export * as $Actions from './ontology/actions.js';
 export {} from './ontology/agents.js';
 export * as $Agents from './ontology/agents.js';
-export {} from './ontology/interfaces.js';
+export { DomainGovernedArtifact } from './ontology/interfaces.js';
 export * as $Interfaces from './ontology/interfaces.js';
 export {
-  BenchRun,
+  BenchmarkRun,
   CiphertextPack,
   CustodyEnvelope,
-  File,
-  FileLink,
-  FormatFeature,
-  PerfBlocker,
-  PerfBottleneck,
-  PerfDecision,
-  PerfMetric,
-  PerfStage,
+  RepositoryAnchor,
+  HashOracle,
+  SekaiShushuDomain,
   PrivateForestRoot,
-  StorageFormat,
-  Tag,
+  SourceLock,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';

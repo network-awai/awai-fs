@@ -1,0 +1,142 @@
+; Pure Kotoba S-form Companion Ontology for network-awai/awai-fs
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology network.awai.awaiwnfsforest.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:verification-state :hypothesis)
+  (:as-of "2026-12-16")
+  (:authority "network-awai/awai-fs")
+  (:iri-base "https://itonami.cloud/ns/awai-wnfs-forest#")
+  (:imports ["lang/ontology-as-code.kotoba" "west-manifest/docs/process-cycle/ontology/oac/governance-core.kotoba" "itonami/ontology/oac-keisan-shushu.kotoba"])
+
+  (class :awai-wnfs-forest/PrivateForestRoot
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/rootObjectId)
+    (:required [:awai-wnfs-forest/rootObjectId :awai-wnfs-forest/ownerDid :awai-wnfs-forest/wnfsSpecVersion :awai-wnfs-forest/cidHash :awai-wnfs-forest/rootCid :awai-wnfs-forest/nonceBytes :awai-wnfs-forest/blockCount :awai-wnfs-forest/lockId])
+    (:invariant "A PrivateForestRoot must use exactly 24-byte XChaCha nonces and SHA-256 CID hash; no automatic version fallback is permitted.")
+    (:meaning "governing"))
+
+  (class :awai-wnfs-forest/CiphertextPack
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/packId)
+    (:required [:awai-wnfs-forest/packId :awai-wnfs-forest/rootObjectId :awai-wnfs-forest/carVersion :awai-wnfs-forest/cidHash :awai-wnfs-forest/blockCount :awai-wnfs-forest/byteLength :awai-wnfs-forest/maxBlockPlaintextBytes :awai-wnfs-forest/runId])
+    (:invariant "A CiphertextPack must not exceed 10,000 blocks or 256 MiB total byte length.")
+    (:meaning "governing"))
+
+  (class :awai-wnfs-forest/CustodyEnvelope
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/envelopeId)
+    (:required [:awai-wnfs-forest/envelopeId :awai-wnfs-forest/rootObjectId :awai-wnfs-forest/kotobaEnvelopeVersion :awai-wnfs-forest/hybridMode :awai-wnfs-forest/callerSuppliedRoot :awai-wnfs-forest/sealedAt :awai-wnfs-forest/expiresAt])
+    (:invariant "A CustodyEnvelope must carry an explicit caller-supplied root with no implicit trust delegation.")
+    (:meaning "governing"))
+
+  (class :awai-wnfs-forest/BenchmarkRun
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/runId)
+    (:required [:awai-wnfs-forest/runId :awai-wnfs-forest/runDate :awai-wnfs-forest/corpusSize :awai-wnfs-forest/sealDurationMs :awai-wnfs-forest/readDurationMs :awai-wnfs-forest/graphSearchMs :awai-wnfs-forest/graphUpdateMs])
+    (:invariant "A HashOracle must never be marked as a runtime dependency; it serves only as a dated local interoperability oracle.")
+    (:meaning "governing"))
+
+  (class :awai-wnfs-forest/HashOracle
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/oracleId)
+    (:required [:awai-wnfs-forest/oracleId :awai-wnfs-forest/oracleLanguage :awai-wnfs-forest/hashAlgorithm :awai-wnfs-forest/pinnedRevision :awai-wnfs-forest/isRuntimeDependency :awai-wnfs-forest/lastValidatedAt :awai-wnfs-forest/runId])
+    (:invariant "A SourceLock revision must be pinned exactly; no automatic version fallback or drift is allowed.")
+    (:meaning "governing"))
+
+  (class :awai-wnfs-forest/SourceLock
+    (:extends [:kotoba/Resource])
+    (:implements [:gov/DomainGovernedArtifact :gov/DomainGovernedArtifact])
+    (:verification-state :hypothesis)
+    (:primary-key :awai-wnfs-forest/lockId)
+    (:required [:awai-wnfs-forest/lockId :awai-wnfs-forest/upstreamPackage :awai-wnfs-forest/upstreamVersion :awai-wnfs-forest/upstreamRevision :awai-wnfs-forest/privateNodeVersion :awai-wnfs-forest/lockedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "Immutable record of pinned upstream dependencies and their revisions for reproducible builds."))
+
+  (relation :awai-wnfs-forest/forestRootHasCiphertextPack
+    (:from :awai-wnfs-forest/PrivateForestRoot)
+    (:to :awai-wnfs-forest/CiphertextPack)
+    (:foreign-key :awai-wnfs-forest/rootObjectId))
+
+  (relation :awai-wnfs-forest/forestRootWrappedByCustodyEnvelope
+    (:from :awai-wnfs-forest/PrivateForestRoot)
+    (:to :awai-wnfs-forest/CustodyEnvelope)
+    (:foreign-key :awai-wnfs-forest/rootObjectId))
+
+  (relation :awai-wnfs-forest/benchmarkRunValidatedAgainstHashOracle
+    (:from :awai-wnfs-forest/BenchmarkRun)
+    (:to :awai-wnfs-forest/HashOracle)
+    (:foreign-key :awai-wnfs-forest/runId))
+
+  (relation :awai-wnfs-forest/sourceLockGovernsForestRoot
+    (:from :awai-wnfs-forest/SourceLock)
+    (:to :awai-wnfs-forest/PrivateForestRoot)
+    (:foreign-key :awai-wnfs-forest/lockId))
+
+  (relation :awai-wnfs-forest/benchmarkRunMeasuredOnCiphertextPack
+    (:from :awai-wnfs-forest/BenchmarkRun)
+    (:to :awai-wnfs-forest/CiphertextPack)
+    (:foreign-key :awai-wnfs-forest/runId))
+
+  (cross-relation :awai-wnfs-forest/awaiWnfsForestToRepositoryAnchor
+    (:from :awai-wnfs-forest/PrivateForestRoot)
+    (:target-ontology "west-manifest.governance-core")
+    (:to :gov/RepositoryAnchor)
+    (:foreign-key :awai-wnfs-forest/repositoryAnchorId))
+
+  (cross-relation :awai-wnfs-forest/awaiWnfsForestToCanonicalParent
+    (:from :awai-wnfs-forest/PrivateForestRoot)
+    (:target-ontology "itonami.oac.keisan.shushu")
+    (:to :oac/SekaiShushuDomain)
+    (:foreign-key :awai-wnfs-forest/canonicalTargetId))
+
+  (action :awai-wnfs-forest/seal-forest-root
+    (:target :awai-wnfs-forest/PrivateForestRoot)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Seal a new private forest root commitment, computing the root CID and recording the sealedAt timestamp."))
+
+  (action :awai-wnfs-forest/verify-ciphertext-pack
+    (:target :awai-wnfs-forest/CiphertextPack)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Run integrity verification on a ciphertext pack against its recorded CID hash and block count."))
+
+  (action :awai-wnfs-forest/wrap-custody-envelope
+    (:target :awai-wnfs-forest/CustodyEnvelope)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a Kotoba hybrid custody envelope wrapping an existing forest root with explicit caller-supplied root."))
+
+  (action :awai-wnfs-forest/record-benchmark-run
+    (:target :awai-wnfs-forest/BenchmarkRun)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record a new benchmark run with seal, read, and graph timing metrics from the bench harness."))
+
+  (action :awai-wnfs-forest/pin-source-lock
+    (:target :awai-wnfs-forest/SourceLock)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Pin an upstream dependency revision in the source lock to prevent automatic version fallback."))
+
+  (action :awai-wnfs-forest/validate-hash-oracle
+    (:target :awai-wnfs-forest/HashOracle)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Re-run hash oracle validation against the synthetic corpus and update lastValidatedAt."))
+
+)
