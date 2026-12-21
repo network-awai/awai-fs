@@ -9,7 +9,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { HierarchicalFilter } from "./filter-slab.mts";
+import { HierarchicalFilter, FilterSlab, loadSlabFileOrRebuild, saveSlabFileAtomic } from "./filter-slab.mts";
 
 // ---- NFSv3 / SunRPC constants (RFC 1813, RFC 5531) -----------------------------------------------------------
 
@@ -289,6 +289,8 @@ interface MountOptions {
   allowOutsideSymlink?: boolean;
   baseDrive?: string;
   baseKey?: string;
+  sharedSlab?: FilterSlab;
+  sharedSlabFile?: string;
   depCasDir?: string;
   gitObjectsDir?: string;
   searchSocket?: string;
@@ -398,7 +400,7 @@ export class AwaiMountServer {
   // AWAI-4595 M3: layered CoW state. layerFiles maps a path to its
   // read-only L0/L1/L2 entry; layered marks paths whose visible node came
   // from a lower layer and therefore copy up into L3 on first write.
-  private readonly filterIndex = new HierarchicalFilter();
+  private readonly filterIndex: HierarchicalFilter;
   private layered = false;
   private readonly layerFiles = new Map<string, { layer: number; hostPath: string }>();
   private readonly baseEntries = new Map<string, CommittedEntry>();
@@ -442,6 +444,7 @@ export class AwaiMountServer {
     const st = fs.existsSync(opts.drivePath) ? fs.lstatSync(opts.drivePath) : null;
     this.isDisk = st !== null && st.isFile();
     this.diskSizeBytes = this.isDisk && st ? st.size : 0;
+    this.filterIndex = new HierarchicalFilter(opts.sharedSlab);
     this.manageServeSocket = true;
     this.internalServeSocket =
       opts.serveSocket ?? path.join(opts.stagingDir, `serve-${process.pid}.sock`);
@@ -850,6 +853,12 @@ export class AwaiMountServer {
     const hasLayer = Boolean(this.opts.baseDrive || this.opts.depCasDir || this.opts.gitObjectsDir);
     if (!hasLayer) return;
     this.layered = true;
+    // AWAI-4595 M3.5 hub path: the shared immutable slab arrives pre-built and
+    // verified by the hub (including any .slab cache load). Layer inserts below
+    // reuse those filters through intern dedup instead of storing duplicates.
+    if (this.opts.sharedSlab && this.opts.sharedSlabFile) {
+      try { saveSlabFileAtomic(this.opts.sharedSlabFile, this.opts.sharedSlab); } catch {}
+    }
     if (this.opts.gitObjectsDir) this.collectLayerHostFiles(this.opts.gitObjectsDir, 0, "");
     if (this.opts.baseDrive) {
       if (!this.opts.baseKey) throw new Error("--base-key is required with --base-drive");
@@ -2913,6 +2922,8 @@ export class AwaiMountServer {
       committedSeq: this.committedSeq,
       layered: this.layered,
       filterStats: this.layered ? this.filterIndex.stats() : null,
+      sharedSlabInstances: this.opts.sharedSlab ? 1 : 0,
+      sharedSlabDigest: this.opts.sharedSlab ? this.opts.sharedSlab.stats().uniqueFilters : 0,
       searchSocket: this.opts.searchSocket ?? null,
     };
     const readyJson = JSON.stringify(readyInfo);
@@ -2921,7 +2932,7 @@ export class AwaiMountServer {
       fs.writeFileSync(tmp, readyJson + "\n");
       fs.renameSync(tmp, this.opts.readyFile);
     }
-    process.stdout.write(readyJson + "\n");
+    if (!this.opts.readyFile) process.stdout.write(readyJson + "\n");
   }
 
   async stop(): Promise<void> {
@@ -2984,6 +2995,11 @@ export class AwaiMountServer {
 
 // ---- CLI entry point -----------------------------------------------------------------------------------------
 
+function loadSharedSlabFromFile(file: string): FilterSlab {
+  // Fail-closed: a digest mismatch rebuilds an empty slab (never serve tampered data).
+  return loadSlabFileOrRebuild(file).slab;
+}
+
 function parseArgs(argv: string[]): MountOptions {
   const pos: string[] = [];
   let fsmonitorSocket: string | undefined;
@@ -2998,6 +3014,7 @@ function parseArgs(argv: string[]): MountOptions {
   let depCasDir: string | undefined;
   let gitObjectsDir: string | undefined;
   let searchSocket: string | undefined;
+  let slabFile: string | undefined;
   let doMount = true;
 
   for (let i = 0; i < argv.length; i++) {
@@ -3024,6 +3041,8 @@ function parseArgs(argv: string[]): MountOptions {
       gitObjectsDir = argv[++i];
     } else if (a === "--search-socket") {
       searchSocket = argv[++i];
+    } else if (a === "--slab-file") {
+      slabFile = argv[++i];
     } else if (a === "--ready-file") {
       readyFile = argv[++i];
     } else if (a === "--no-mount") {
@@ -3059,6 +3078,8 @@ function parseArgs(argv: string[]): MountOptions {
     depCasDir: depCasDir ? path.resolve(depCasDir) : undefined,
     gitObjectsDir: gitObjectsDir ? path.resolve(gitObjectsDir) : undefined,
     searchSocket: searchSocket ? path.resolve(searchSocket) : undefined,
+    sharedSlabFile: slabFile ? path.resolve(slabFile) : undefined,
+    sharedSlab: slabFile ? loadSharedSlabFromFile(path.resolve(slabFile)) : undefined,
   };
 }
 

@@ -304,6 +304,7 @@ export const objWorktreeMount = defineObject({
   properties: {
     mountRid: str(), repoId: str(), branch: str(), transport: str(), mountPath: str(),
     l0Ref: str(), l1BaseCid: str(), l2DepCasCid: str(), l3DriveId: str(), l4ScratchPath: str(),
+    deltaFormat: str(), hubSocket: str(), sharedSlabDigest: str(),
     tierPolicyId: str(), state: str(), unpushedCommits: int(), dirtyCount: int(), activeLeaseCount: int(),
     mountedAt: ts(), repositoryAnchorId: str(), canonicalTargetId: str(), ontologyVerificationState: str(),
     validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },

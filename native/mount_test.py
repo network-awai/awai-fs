@@ -1176,6 +1176,102 @@ try:
     reap_ok = subprocess.run([NODE, os.path.join(REPO_ROOT, "native", "worktree-ctl.mts"), "reap-worktree-mount", "--validate-only", "--rid", ctl_rid, "--mount-path", wt1_mnt, "--unpushed-commits", "0", "--dirty-count", "0", "--active-lease-count", "0"], capture_output=True, text=True)
     check("m3-ctl: reap accepted all-zero", reap_ok.returncode == 0, reap_ok.stdout, reap_ok.stderr)
 
+    # =========================================================================
+    # 9. AWAI-4595 M3.5: folder delta, shared hub, shared slab, tamper rebuild
+    # =========================================================================
+    check("m35: section reached", True)
+    hub_base = os.path.join(W, "m35-base")
+    os.makedirs(hub_base + "/blocks", exist_ok=True)
+    hub_src = os.path.join(W, "m35-src")
+    open(hub_src, "wb").write(b"l1-shared-marker-body" + bytes([10]))
+    hub_ops = os.path.join(W, "m35-ops")
+    open(hub_ops, "wb").write(b"Ashared.txt" + bytes([0]) + hub_src.encode() + bytes([0]) + b"1700000000" + bytes([0]) + b"420" + bytes([0]))
+    check("m35: base save", run_awaifs("save", hub_base, KEY, hub_ops, "1").returncode == 0)
+    hub_sock = os.path.join(W, "m35-hub.sock")
+    hub_slab = os.path.join(W, "m35-shared.slab")
+    hub_root = os.path.join(W, "m35-hubroot")
+    os.makedirs(hub_root, exist_ok=True)
+    def hub_req(req, timeout_s=90):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as cc:
+            cc.settimeout(timeout_s)
+            cc.connect(hub_sock)
+            cc.sendall((json.dumps(req) + chr(10)).encode())
+            out = b""
+            while True:
+                dd = cc.recv(65536)
+                if not dd:
+                    break
+                out += dd
+                if out.endswith(bytes([10])):
+                    break
+        return json.loads(out.decode().strip())
+    def hub_ctl(args, timeout_s=120):
+        return subprocess.run([NODE, os.path.join(REPO_ROOT, "native", "worktree-ctl.mts")] + args, capture_output=True, text=True, timeout=timeout_s)
+    hub_proc = subprocess.Popen([NODE, os.path.join(REPO_ROOT, "native", "mount-hub.mts"), B, KEY, "--base-drive", hub_base, "--base-key", KEY, "--slab-file", hub_slab, "--hub-socket", hub_sock, "--hub-root", hub_root, "--cache-mib", "128"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    active_procs.append(hub_proc) if "active_procs" in dir() else None
+    hub_ready = hub_proc.stdout.readline() if hub_proc.stdout else ""
+    check("m35: hub ready", bool(hub_ready), hub_ready[:300] if hub_ready else "no-line")
+    try:
+        hub_rid = "ri.ontology.awaifs.worktree-mount.m35-hub-test"
+        hub_tier = "ri.ontology.awaifs.mount-tier-policy.default"
+        m35_deltas = []
+        m35_mounts = []
+        for hi in range(2):
+            hd = os.path.join(W, "m35-delta" + str(hi))
+            hm = os.path.join(W, "m35-mnt" + str(hi))
+            hs = os.path.join(W, "m35-scratch" + str(hi))
+            fr = hub_ctl(["fork-worktree-mount", "--execute", "--rid", hub_rid, "--tier-policy-id", hub_tier, "--transport", "nfsv3", "--mount-path", hm, "--key-ref", "keystore:m35", "--key-fingerprint", "sha256:m35", "--free-apfs-gib", "80", "--delta-drive", hd, "--scratch-dir", hs, "--awaifs-bin", B, "--key-path", KEY])
+            check(f"m35: folder fork wt{hi}", fr.returncode == 0 and os.path.isdir(hd + "/blocks"), fr.stdout[:300], fr.stderr[:200])
+            m35_deltas.append(hd)
+            ssock_h = os.path.join(SD, "m35-search" + str(hi) + ".sock")
+            ar = hub_req({"action": "attach-worktree", "mountPath": hm, "deltaDrive": hd, "searchSocket": ssock_h, "scratchDir": hs})
+            check(f"m35: hub attach wt{hi}", ar.get("ok") is True, str(ar)[:300])
+            active_mounts.append(hm)
+            m35_mounts.append((hm, hd, ssock_h))
+        st_hub = hub_req({"action": "stats"})
+        hstats = st_hub.get("stats") or {}
+        check("m35: hub stats shared slab instances", hstats.get("sharedSlabInstances") == 1 and hstats.get("mountedWorktrees") == 2, str(hstats)[:400])
+        check("m35: slab file exists", os.path.exists(hub_slab) and os.path.getsize(hub_slab) > 0, hub_slab)
+        hm0, hd0, ss0 = m35_mounts[0]
+        hm1, hd1, ss1 = m35_mounts[1]
+        ino_before = os.stat(hm0 + "/shared.txt").st_ino
+        write_fsync(hm0 + "/shared.txt", b"wt0-copyup-marker" + bytes([10]))
+        ino_after = os.stat(hm0 + "/shared.txt").st_ino
+        check("m35: copy-up inode stable", ino_before == ino_after, ino_before, ino_after)
+        check("m35: wt0 edit isolated", open(hm1 + "/shared.txt", "rb").read() == b"l1-shared-marker-body" + bytes([10]))
+        # Whiteout is exercised on a second L1 file so the copy-up inode check above stays on shared.txt.
+        # (The hub base save above only carries shared.txt; create gone.txt in wt0 first, then delete it.)
+        write_fsync(hm0 + "/gone.txt", b"wt0-gone-marker" + bytes([10]))
+        check("m35: wt0 gone created", open(hm0 + "/gone.txt", "rb").read() == b"wt0-gone-marker" + bytes([10]))
+        check("m35: wt1 has no gone", not os.path.lexists(hm1 + "/gone.txt"))
+        os.unlink(hm0 + "/gone.txt")
+        check("m35: wt0 whiteout hides", not os.path.lexists(hm0 + "/gone.txt"))
+        check("m35: wt1 unaffected by whiteout", open(hm1 + "/shared.txt", "rb").read() == b"l1-shared-marker-body" + bytes([10]))
+        write_fsync(hm0 + "/gone.txt", b"wt0-recreated-marker" + bytes([10]))
+        write_fsync(hm1 + "/only-wt1.txt", b"wt1-unique-marker" + bytes([10]))
+        for needle, expect_in in [("wt0-recreated-marker", ss0), ("wt1-unique-marker", ss1), ("l1-shared-marker-body", ss1)]:
+            hits_h = query_search(expect_in, "grep", needle)
+            check(f"m35: search {needle[:18]}", hits_h is not None and len(hits_h) >= 1, hits_h)
+        dr = hub_req({"action": "detach-worktree", "mountPath": hm0})
+        check("m35: hub detach wt0", dr.get("ok") is True, str(dr)[:300])
+        if hm0 in active_mounts:
+            active_mounts.remove(hm0)
+        check("m35: wt1 healthy after detach", open(hm1 + "/shared.txt", "rb").read() == b"l1-shared-marker-body" + bytes([10]))
+        dr1 = hub_req({"action": "detach-worktree", "mountPath": hm1})
+        check("m35: hub detach wt1", dr1.get("ok") is True, str(dr1)[:300])
+        if hm1 in active_mounts:
+            active_mounts.remove(hm1)
+    finally:
+        try:
+            hub_proc.send_signal(signal.SIGTERM)
+            hub_proc.wait(timeout=15)
+        except Exception:
+            try:
+                hub_proc.kill()
+                hub_proc.wait(timeout=5)
+            except Exception:
+                pass
+
 
 finally:
     for mnt in list(active_mounts):

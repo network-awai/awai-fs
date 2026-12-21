@@ -1,9 +1,9 @@
 {
   "ontologyRid": "ri.ontology.main.ontology.network-awai-awai-fs-v1",
   "ontologyApiName": "networkAwaiAwaiFs",
-  "ontologySha256": "9bb5854aed5ec27791ae9f867b4c2735a164bb84f2404cfc1e0fce0111f6098f",
-  "ontologyMetadataSha256": "4de4704d595c177ff1937e53b3aa768c0cf93d5c26c6236109bc647823cc06c8",
-  "sdkTreeSha256": "600f5ea976cb12f4d940743c123847dcfc66c8a55f3acb89c1c5004673b54ac0",
+  "ontologySha256": "faf7c1e4673b76437b7e8de8c323046f72bded82def94bf32cf5eabc857518d2",
+  "ontologyMetadataSha256": "2e5858ec15a05ee99494f32c13eaefb39ad468c406e5473ccf61d247dcabcd99",
+  "sdkTreeSha256": "36caee445e1ce457c05a44420c990dfca333076c6e5916aa96488966cae5b0b9",
   "fileCount": 32,
   "files": [
     {
@@ -20,11 +20,11 @@
     },
     {
       "path": "sdk/ontology/actions/forkWorktreeMount.ts",
-      "sha256": "e9ba29fb707d0b3287e62f90c8943216507aeda7052fcb7bddf3deadde50bf99"
+      "sha256": "fc0c6d92de9d3080c55197eaaf02862f155b928c31191dbfe39f102587d0dbd5"
     },
     {
       "path": "sdk/ontology/actions/mountWorktree.ts",
-      "sha256": "67c3ad93d5553485f7e579cff88504d00687fbfa00b9d0c87a56613dbc517851"
+      "sha256": "6918b9d9059c69ca17c87b47d9a4cdfd5c10abaf758fbc96e64256c6644a042b"
     },
     {
       "path": "sdk/ontology/actions/pinSourceLock.ts",
@@ -32,7 +32,7 @@
     },
     {
       "path": "sdk/ontology/actions/reapWorktreeMount.ts",
-      "sha256": "30e37235c18589a2b6b0229e34e027bf57f75888c12489aa911e078e3c0f6521"
+      "sha256": "ff6c1f37814851d5f35c6a8b24b2229e982d5fa9a24fc55f6de61a49880725fc"
     },
     {
       "path": "sdk/ontology/actions/recordBenchmarkRun.ts",
@@ -48,7 +48,7 @@
     },
     {
       "path": "sdk/ontology/actions/unmountWorktree.ts",
-      "sha256": "1842a2cd93208b13134125dfa8a7e80e8ee058c34ea78be423d3803d9c8af9d8"
+      "sha256": "18bf7e5e982340db8a6349cfd9391bf3cd6a007c8c470fa8e6ae40434db09d51"
     },
     {
       "path": "sdk/ontology/actions/validateHashOracle.ts",
@@ -128,7 +128,7 @@
     },
     {
       "path": "sdk/ontology/objects/WorktreeMount.ts",
-      "sha256": "f3d02e130137c79b2e070643de2ca56308864299a2eae1448d6239007d939227"
+      "sha256": "1845f6d295e103e3bbffed6e71db24c080828ea41f3de841d972a53bb6a20d85"
     },
     {
       "path": "sdk/ontology/queries.ts",

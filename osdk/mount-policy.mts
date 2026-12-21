@@ -3,13 +3,15 @@ export const MOUNT_RID_MAX_LENGTH = 128;
 export const MIN_FREE_APFS_GIB = 50;
 export const SYMLINK_TARGET_MAX_BYTES = 1024;
 
-export type MountActionApiName = "mount-worktree" | "fork-worktree-mount" | "snapshot-worktree-mount" | "unmount-worktree" | "reap-worktree-mount";
+export type MountActionApiName = "mount-worktree" | "fork-worktree-mount" | "snapshot-worktree-mount" | "unmount-worktree" | "reap-worktree-mount" | "attach-worktree" | "detach-worktree" | "stats";
+export type DeltaFormat = "folder" | "disk";
+export const DEFAULT_DELTA_FORMAT: DeltaFormat = "folder";
 
 export interface MountPolicyInput {
   rid?: unknown; mountRid?: unknown; tierPolicyId?: unknown; transport?: unknown; mountPath?: unknown;
   keyRef?: unknown; keyFingerprint?: unknown; rawKeyBytes?: unknown; secretHex?: unknown; secretBase64?: unknown;
   freeApfsGib?: unknown; tierASyncReceipt?: unknown; cid?: unknown;
-  unpushedCommits?: unknown; dirtyCount?: unknown; activeLeaseCount?: unknown; egressPermitted?: unknown;
+  unpushedCommits?: unknown; dirtyCount?: unknown; activeLeaseCount?: unknown; egressPermitted?: unknown; deltaFormat?: unknown;
 }
 export interface MountPolicyResult { ok: boolean; action: MountActionApiName; reasons: string[]; }
 
@@ -51,6 +53,8 @@ function baseReasons(action: MountActionApiName, input: MountPolicyInput): strin
 export function evaluateMountAction(action: MountActionApiName, input: MountPolicyInput): MountPolicyResult {
   if (!isRecord(input)) return { ok: false, action, reasons: ["invalid-input"] };
   const reasons = baseReasons(action, input);
+  if (input.deltaFormat !== undefined && input.deltaFormat !== "folder" && input.deltaFormat !== "disk") reasons.push("invalid-delta-format");
+  if (action === "attach-worktree") { if (!validateMountRid(input.tierPolicyId)) reasons.push("invalid-tier-policy-rid"); if (!["nfsv3", "fuse3", "virtio-fs"].includes(String(input.transport))) reasons.push("invalid-transport"); if (typeof input.mountPath !== "string" || input.mountPath.length === 0) reasons.push("invalid-mount-path"); }
   if (action === "mount-worktree" || action === "fork-worktree-mount") {
     if (!validateMountRid(input.tierPolicyId)) reasons.push("invalid-tier-policy-rid");
     if (!["nfsv3", "fuse3", "virtio-fs"].includes(String(input.transport))) reasons.push("invalid-transport");
@@ -165,5 +169,15 @@ export const MOUNT_V2_DESIGN_DECISION = {
     { id: "opt:single-drive-nfsv3-patch-only", scoreTotal: 119 },
     { id: "opt:macos-fskit-or-fileprovider-first", scoreTotal: 87 },
     { id: "opt:macfuse-kext-universal-fuse", scoreTotal: 73 },
+  ],
+} as const;
+export const MOUNT_V2_M35_DESIGN_DECISION = {
+  decisionId: "awai-fs.mount-v2.m35-shared-hub", criteriaSetId: "design-default@2026-12-18.2",
+  chosenOptionId: "opt:folder-delta-shared-hub-shared-slab", scoreTotal: 151, scoreMax: 160,
+  requiresOwner: false, proposalOnly: true, grantsAuthority: false,
+  options: [
+    { id: "opt:folder-delta-shared-hub-shared-slab", scoreTotal: 151 },
+    { id: "opt:separate-processes-shared-l1-only", scoreTotal: 122 },
+    { id: "opt:folder-delta-only-no-shared-daemon", scoreTotal: 113 },
   ],
 } as const;

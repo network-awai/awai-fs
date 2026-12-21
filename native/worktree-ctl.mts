@@ -11,7 +11,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { evaluateMountAction } from "../osdk/mount-policy.mts";
 
-export type WorktreeCtlAction = "mount-worktree" | "fork-worktree-mount" | "snapshot-worktree-mount" | "unmount-worktree" | "reap-worktree-mount";
+export type WorktreeCtlAction = "mount-worktree" | "fork-worktree-mount" | "snapshot-worktree-mount" | "unmount-worktree" | "reap-worktree-mount" | "attach-worktree" | "detach-worktree" | "stats";
 
 export interface WorktreeCtlOptions {
   action: WorktreeCtlAction | "help";
@@ -38,13 +38,20 @@ export interface WorktreeCtlOptions {
   activeLeaseCount?: number;
   awaifsBin?: string;
   keyPathForFormat?: string;
+  deltaFormat?: "folder" | "disk";
+  deltaSizeMb?: number;
+  hubSocket?: string;
+  stagingDir?: string;
+  fsmonitorSocket?: string;
+  searchSocket?: string;
+  cacheMib?: number;
 }
 
 export function usage(): string {
   return [
     "Usage: node native/worktree-ctl.mts <action> [--validate-only] [--execute] [options]",
     "",
-    "Actions: mount-worktree | fork-worktree-mount | snapshot-worktree-mount | unmount-worktree | reap-worktree-mount",
+    "Actions: mount-worktree | fork-worktree-mount | snapshot-worktree-mount | unmount-worktree | reap-worktree-mount | attach-worktree | detach-worktree | stats",
     "",
     "Options:",
     "  --rid <rid> --tier-policy-id <rid> --transport <nfsv3|fuse3|virtio-fs> --mount-path <dir>",
@@ -59,7 +66,7 @@ export function usage(): string {
   ].join("\n");
 }
 
-const ACTIONS: WorktreeCtlAction[] = ["mount-worktree", "fork-worktree-mount", "snapshot-worktree-mount", "unmount-worktree", "reap-worktree-mount"];
+const ACTIONS: WorktreeCtlAction[] = ["mount-worktree", "fork-worktree-mount", "snapshot-worktree-mount", "unmount-worktree", "reap-worktree-mount", "attach-worktree", "detach-worktree", "stats"];
 
 export function parseWorktreeCtlArgs(argv: readonly string[]): WorktreeCtlOptions {
   let action: string | undefined;
@@ -91,6 +98,13 @@ export function parseWorktreeCtlArgs(argv: readonly string[]): WorktreeCtlOption
     if (a === "--dep-cas-dir") { o.depCasDir = need(++i, a); continue; }
     if (a === "--git-objects-dir") { o.gitObjectsDir = need(++i, a); continue; }
     if (a === "--awaifs-bin") { o.awaifsBin = need(++i, a); continue; }
+    if (a === "--delta-format") { const v = need(++i, a); if (v !== "folder" && v !== "disk") throw new Error("invalid --delta-format: " + v); o.deltaFormat = v; continue; }
+    if (a === "--delta-size-mb") { o.deltaSizeMb = Number(need(++i, a)); continue; }
+    if (a === "--hub-socket") { o.hubSocket = need(++i, a); continue; }
+    if (a === "--staging-dir") { o.stagingDir = need(++i, a); continue; }
+    if (a === "--fsmonitor-socket") { o.fsmonitorSocket = need(++i, a); continue; }
+    if (a === "--search-socket") { o.searchSocket = need(++i, a); continue; }
+    if (a === "--cache-mib") { o.cacheMib = Number(need(++i, a)); continue; }
     if (a === "--key-path") { o.keyPathForFormat = need(++i, a); continue; }
     if (a === "--cid") { o.cid = need(++i, a); continue; }
     if (a === "--tier-a-sync-receipt") { o.tierASyncReceipt = need(++i, a); continue; }
@@ -123,6 +137,7 @@ export function policyInputFor(o: WorktreeCtlOptions): Record<string, unknown> {
     unpushedCommits: o.unpushedCommits,
     dirtyCount: o.dirtyCount,
     activeLeaseCount: o.activeLeaseCount,
+    deltaFormat: o.deltaFormat ?? "folder",
   };
 }
 
@@ -135,6 +150,7 @@ export interface Receipt {
   deltaDrive?: string;
   scratchDir?: string;
   latencyMs?: number;
+  deltaFormat?: string;
 }
 
 function ensureDir(p: string): void {
@@ -155,11 +171,22 @@ export function executeWorktreeCtl(o: WorktreeCtlOptions): Receipt {
     if (!o.awaifsBin || !o.keyPathForFormat) return { ...base, ok: false, reasons: ["missing-awaifs-bin-or-key-path"], executed: false };
     const parent = path.dirname(path.resolve(o.deltaDrive));
     ensureDir(parent);
-    const fmt = spawnSync(o.awaifsBin, ["format", o.deltaDrive, "32"], { encoding: "utf8" });
-    if (fmt.status !== 0) return { ...base, ok: false, reasons: ["format-failed"], executed: false };
+    const fmtName = o.deltaFormat ?? "folder";
+    if (fmtName === "folder") {
+      try {
+        fs.mkdirSync(o.deltaDrive, { recursive: true, mode: 0o700 });
+        fs.mkdirSync(path.join(o.deltaDrive, "blocks"), { recursive: true, mode: 0o700 });
+      } catch {
+        return { ...base, ok: false, reasons: ["format-failed"], executed: false };
+      }
+    } else {
+      const sz = o.deltaSizeMb && Number.isFinite(o.deltaSizeMb) && o.deltaSizeMb >= 1 ? Math.floor(o.deltaSizeMb) : 32;
+      const fmt = spawnSync(o.awaifsBin, ["format", o.deltaDrive, String(sz)], { encoding: "utf8" });
+      if (fmt.status !== 0) return { ...base, ok: false, reasons: ["format-failed"], executed: false };
+    }
     if (o.scratchDir) ensureDir(o.scratchDir);
     void o.baseDrive; void o.baseKey; void o.depCasDir; void o.gitObjectsDir;
-    return { ...base, executed: true, deltaDrive: o.deltaDrive, scratchDir: o.scratchDir, latencyMs: Date.now() - started };
+    return { ...base, executed: true, deltaDrive: o.deltaDrive, scratchDir: o.scratchDir, latencyMs: Date.now() - started, deltaFormat: fmtName };
   }
   if (action === "mount-worktree") {
     if (o.mountPath) ensureDir(o.mountPath);
@@ -195,6 +222,10 @@ export function executeWorktreeCtl(o: WorktreeCtlOptions): Receipt {
     void path;
     return { ...base, executed: true, deltaDrive: o.deltaDrive, scratchDir: o.scratchDir, latencyMs: Date.now() - started };
   }
+  if (action === "attach-worktree" || action === "detach-worktree" || action === "stats") {
+    if (!o.hubSocket) return { ...base, ok: false, reasons: ["missing-hub-socket"], executed: false };
+    return { ...base, executed: false };
+  }
   return base;
 }
 
@@ -211,10 +242,58 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
     console.log(usage());
     return 0;
   }
+  if ((o.action === "attach-worktree" || o.action === "detach-worktree" || o.action === "stats") && o.hubSocket) {
+    if (!o.execute && o.action !== "stats") {
+      // VALIDATE_ONLY: policy-shaped receipt, hub untouched.
+      const receipt0 = executeWorktreeCtl(o);
+      console.log(JSON.stringify(receipt0));
+      return receipt0.ok ? 0 : 1;
+    }
+    const request: Record<string, unknown> = {
+      action: o.action,
+      mountPath: o.mountPath,
+      deltaDrive: o.deltaDrive,
+      scratchDir: o.scratchDir,
+      stagingDir: o.stagingDir,
+      fsmonitorSocket: o.fsmonitorSocket,
+      searchSocket: o.searchSocket,
+      cacheMib: o.cacheMib,
+    };
+    const reply = hubRequestSync(o.hubSocket, request);
+    console.log(JSON.stringify({ action: o.action, phase: "VALIDATE_AND_EXECUTE", ok: reply.ok === true, executed: o.execute, hubReply: reply }));
+    return reply.ok === true ? 0 : 1;
+  }
   const receipt = executeWorktreeCtl(o);
   console.log(JSON.stringify(receipt));
   return receipt.ok ? 0 : 1;
 }
+
+function hubRequestSync(socketPath: string, request: Record<string, unknown>, timeoutMs = 60000): Record<string, unknown> {
+  // One-shot synchronous hub call. The Node CLI is synchronous in main(), so
+  // delegate the socket round-trip to a short-lived inline module evaluator.
+  // The helper writes the request line, keeps the write side open, resolves
+  // on the first newline-terminated reply line, then closes. This matches
+  // the hub control protocol (one JSON object per line).
+  const script = [
+    "import net from 'node:net';",
+    "const p = process.argv[process.argv.length - 2]; const req = JSON.parse(process.argv[process.argv.length - 1]);",
+    "const c = net.createConnection(p); let b=''; let done=false;",
+    "const finish = () => { if (done) return; done=true; try { c.end(); } catch {} process.stdout.write(b); process.exit(0); };",
+    "c.on('connect', () => c.write(JSON.stringify(req) + String.fromCharCode(10)));",
+    "c.on('data', (d) => { b += d; if (b.includes(String.fromCharCode(10))) finish(); });",
+    "c.on('end', finish);",
+    "c.on('error', (e) => { process.stdout.write(JSON.stringify({ok:false,error:e.message})); });",
+    "setTimeout(() => { process.stdout.write(JSON.stringify({ok:false,error:'hub-request-timeout'})); process.exit(0); }, " + "60000" + ");",
+  ].join("\n");
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script, socketPath, JSON.stringify(request)], { encoding: "utf8", timeout: timeoutMs });
+  try {
+    const txt = (r.stdout ?? "").trim();
+    return txt ? (JSON.parse(txt) as Record<string, unknown>) : { ok: false, error: "empty-hub-reply", stderr: (r.stderr ?? "").slice(0, 300) };
+  } catch {
+    return { ok: false, error: "bad-hub-reply", stdout: (r.stdout ?? "").slice(0, 300), stderr: (r.stderr ?? "").slice(0, 300) };
+  }
+}
+
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exit(main());
