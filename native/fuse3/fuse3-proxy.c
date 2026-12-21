@@ -251,7 +251,7 @@ int main(int argc, char **argv) {
     if (op == 26 /* INIT */) {
       { const char *dbg = getenv("AWAIFS_FUSE_DEBUG"); if (dbg) { FILE *df = fopen(dbg, "a"); if (df) { fprintf(df, "proxy: INIT-IN major=%u minor=%u max_readahead=%u flags=0x%x flags2=0x%x blen=%zu\n", blen>=4?rd32(body):0, blen>=8?rd32(body+4):0, blen>=12?rd32(body+8):0, blen>=16?rd32(body+12):0, blen>=20?rd32(body+16):0, blen); fclose(df); } } }
       unsigned char out[80]; memset(out, 0, sizeof out);
-      wr32(out + 0, 7); wr32(out + 4, 45);
+      wr32(out + 0, 7); wr32(out + 4, 39);
       wr32(out + 8, 131072); wr32(out + 12, 0); wr32(out + 16, 0);
       wr16(out + 20, 10); wr16(out + 22, 5);
       wr32(out + 24, 131072); wr32(out + 28, 1);
@@ -280,8 +280,17 @@ int main(int argc, char **argv) {
       uint64_t fh = blen >= 8 ? rd64(body) : 0; uint64_t off = blen >= 16 ? rd64(body + 8) : 0; uint32_t size = blen >= 24 ? rd32(body + 16) : 0;
       size_t avail = blen > 40 ? blen - 40 : 0; if (size > avail) size = (uint32_t)avail;
       char *hex = malloc((size_t)size * 2 + 1); hex_encode(body + 40, size, hex, (size_t)size * 2 + 1);
-      snprintf(req, sizeof req, "{\"op\":\"write\",\"ino\":%" PRIu64 ",\"fh\":%" PRIu64 ",\"offset\":%" PRIu64 ",\"dataHex\":\"%s\"}", hdr.nodeid, fh, off, hex);
+      /* Heap-format the request: the fixed stack buffer truncated large
+       * writes, producing a malformed JSON line whose hub_call failed
+       * and whose reply was a bare EIO to the caller (git init copy-fd). */
+      int need = snprintf(NULL, 0, "{\"op\":\"write\",\"ino\":%" PRIu64 ",\"fh\":%" PRIu64 ",\"offset\":%" PRIu64 ",\"dataHex\":\"%s\"}", hdr.nodeid, fh, off, hex);
+      char *dyn = malloc((size_t)need + 1);
+      if (!dyn) { free(hex); send_reply(devfd, hdr.unique, -12, NULL, 0); continue; }
+      snprintf(dyn, (size_t)need + 1, "{\"op\":\"write\",\"ino\":%" PRIu64 ",\"fh\":%" PRIu64 ",\"offset\":%" PRIu64 ",\"dataHex\":\"%s\"}", hdr.nodeid, fh, off, hex);
       free(hex);
+      if (hub_call(dyn, resp, sizeof resp) < 0) { free(dyn); send_reply(devfd, hdr.unique, -5, NULL, 0); continue; }
+      free(dyn);
+      { int werr = reply_error(resp); unsigned char wo[8]; memset(wo, 0, sizeof wo); wr32(wo, (uint32_t)json_int(resp, "written", 0)); send_reply(devfd, hdr.unique, werr, werr ? NULL : wo, werr ? 0 : 8); continue; }
     } else if (op == 28 /* READDIR */) {
       uint64_t fh = blen >= 8 ? rd64(body) : 0; uint64_t off = blen >= 16 ? rd64(body + 8) : 0; uint32_t size = blen >= 24 ? rd32(body + 16) : 0;
       snprintf(req, sizeof req, "{\"op\":\"readdir\",\"ino\":%" PRIu64 ",\"fh\":%" PRIu64 ",\"offset\":%" PRIu64 ",\"size\":%u}", hdr.nodeid, fh, off, size);
@@ -313,16 +322,23 @@ int main(int argc, char **argv) {
       char esc[600]; json_escape(nm, nl, esc, sizeof esc);
       snprintf(req, sizeof req, "{\"op\":\"rmdir\",\"ino\":%" PRIu64 ",\"name\":\"%s\"}", hdr.nodeid, esc);
     } else if (op == 6 /* SYMLINK */) {
-      const unsigned char *tgt = body; size_t tl = 0; while (tl < blen && tgt[tl]) tl++;
-      const unsigned char *nm = tgt + tl + 1; size_t rest = blen - tl - 1; size_t nl = 0; while (nl < rest && nm[nl]) nl++;
-      char et[1200]; char en[600]; json_escape(tgt, tl, et, sizeof et); json_escape(nm, nl, en, sizeof en);
+      /* Kernel wire order for FUSE_SYMLINK is name\0target\0 (the new
+       * link path first, then its contents), matching
+       * fuse_lowlevel_ops.symlink(req, link, parent, name) after the
+       * kernel swaps them into wire order. Reading them backwards
+       * created the link under the target name and reported EEXIST
+       * for the real name. */
+      const unsigned char *nm = body; size_t nl = 0; while (nl < blen && nm[nl]) nl++;
+      const unsigned char *tgt = nm + nl + 1; size_t rest = blen - nl - 1; size_t tl = 0; while (tl < rest && tgt[tl]) tl++;
+      char en[600]; char et[1200]; json_escape(nm, nl, en, sizeof en); json_escape(tgt, tl, et, sizeof et);
       snprintf(req, sizeof req, "{\"op\":\"symlink\",\"ino\":%" PRIu64 ",\"name\":\"%s\",\"target\":\"%s\"}", hdr.nodeid, en, et);
     } else if (op == 12 /* RENAME */ || op == 45 /* RENAME2 */) {
-      size_t nl = 0; while (nl < blen && body[nl]) nl++;
-      const unsigned char *nm2 = body + nl + 1; size_t rest = blen - nl - 1; size_t n2 = 0; while (n2 < rest && nm2[n2]) n2++;
-      uint64_t newdir = 0;
-      if (op == 45) { if (blen > nl + 1) {} }
-      char e1[600]; char e2[600]; json_escape(body, nl, e1, sizeof e1); json_escape(nm2, n2, e2, sizeof e2);
+      size_t base = 0; uint64_t newdir = 0;
+      if (op == 45 && blen >= 16) { newdir = rd64(body); base = 16; }
+      else if (op == 12 && blen >= 8) { newdir = rd64(body); base = 8; }
+      const unsigned char *n1p = body + base; size_t nl = 0; while (base + nl < blen && n1p[nl]) nl++;
+      const unsigned char *nm2 = n1p + nl + 1; size_t rest = blen - base - nl - 1; size_t n2 = 0; while (n2 < rest && nm2[n2]) n2++;
+      char e1[600]; char e2[600]; json_escape(n1p, nl, e1, sizeof e1); json_escape(nm2, n2, e2, sizeof e2);
       /* newdir sits in the struct before the second name for RENAME2; the kernel
        * layout cannot be recovered from the C-string scan alone, so the hub
        * resolves by path when newdir is zero. This proxy passes the parsed
@@ -354,7 +370,12 @@ int main(int argc, char **argv) {
     } else {
       snprintf(req, sizeof req, "{\"op\":\"error\",\"error\":-38}");
     }
-    if (op == 21 || op == 22 || op == 23 || op == 24) { send_reply(devfd, hdr.unique, -95, NULL, 0); continue; }
+    if (op == 21 || op == 22 || op == 23 || op == 24) {
+      /* xattr ops: report ENODATA (-61) so callers that probe for xattr
+       * support (e.g. git checking ACLs during init) treat it as
+       * "no value" instead of a hard ENOTSUP failure. */
+      send_reply(devfd, hdr.unique, -61, NULL, 0); continue;
+    }
     if (hub_call(req, resp, sizeof resp) < 0) { send_reply(devfd, hdr.unique, -5, NULL, 0); continue; }
     int err = reply_error(resp);
     if (err != 0) { send_reply(devfd, hdr.unique, err, NULL, 0); continue; }

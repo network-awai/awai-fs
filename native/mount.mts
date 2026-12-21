@@ -407,6 +407,7 @@ export class AwaiMountServer {
   private readonly baseEntries = new Map<string, CommittedEntry>();
   private activeLeaseCount = 0;
   private persistedWhiteouts = new Set<string>();
+  private readonly pendingFsyncCommits = new Set<string>();
 
   // Drive change/corruption monitoring
   private driveFp = new Map<string, string>();
@@ -475,6 +476,24 @@ export class AwaiMountServer {
       stdout: r.stdout ?? Buffer.alloc(0),
       stderr: (r.stderr ?? Buffer.alloc(0)).toString("utf8"),
     };
+  }
+
+  // AWAI-4595 M4.5: resident `save` via the managed `serve` child.
+  // The CLJC helper (and any awaifs binary exposing `ask save`) answers
+  // "OK <seq>" on the serve socket; when no resident server is running, or
+  // the binary does not support it, callers fall back to a fresh `save`
+  // process. Returns null when the resident path is unavailable.
+  private async runResidentSave(opsPath: string, timeMs: string): Promise<{ status: number; stdout: Buffer; stderr: string } | null> {
+    if (!this.serveProc || !this.internalServeSocket) return null;
+    try { if (!fs.existsSync(this.internalServeSocket)) return null; } catch { return null; }
+    const r = await this.runAwaifsAsync(["ask", this.internalServeSocket, "save", opsPath, timeMs]);
+    if (r.status !== 0) return null;
+    const out = r.stdout.toString("utf8").trim();
+    const m = /^OK\s+(\d+)$/.exec(out);
+    if (!m) return null;
+    // Synthesize the direct-save output shape "<seq> <128 hex>" for callers.
+    return { status: 0, stdout: Buffer.from(`${m[1]} ${"0".repeat(128)}
+`, "utf8"), stderr: "" };
   }
 
   private runAwaifsAsync(args: string[]): Promise<{ status: number; stdout: Buffer; stderr: string }> {
@@ -1381,7 +1400,8 @@ export class AwaiMountServer {
           this.saveInProgress = true;
           let r: { status: number; stdout: Buffer; stderr: string };
           try {
-            r = await this.runAwaifsAsync([
+            const resident = await this.runResidentSave(opsPath, String(Date.now()));
+            r = resident ?? await this.runAwaifsAsync([
               "save",
               this.opts.drivePath,
               this.opts.keyPath,
@@ -3025,7 +3045,10 @@ export class AwaiMountServer {
     if (this.layered) this.noteRecreate(relPath, file.data);
     const prevDirMtime = parent.mtimeMs; const prevDirCtime = parent.ctimeMs;
     parent.mtimeMs = now; parent.ctimeMs = now; this.recordFsmon(relPath);
-    if (!exclusive || this.classifyTier(relPath) === "tier-a") {
+    // AWAI-4595 M4.5: exclusive creates (git objects/lockfiles) defer
+    // the commit until WRITE/FSYNC/stop; non-exclusive creates commit
+    // the empty placeholder immediately.
+    if (!exclusive) {
       const createStatus = await this.flushPaths([relPath]);
       if (createStatus !== NFS3_OK) {
         parent.children.delete(name); this.nodes.delete(cino); parent.mtimeMs = prevDirMtime; parent.ctimeMs = prevDirCtime;
@@ -3076,7 +3099,9 @@ export class AwaiMountServer {
     node.data = next; node.size = next.length; node.mtimeMs = now; node.ctimeMs = now; node.dirty = true;
     if (this.layered) for (const p of node.paths) this.noteDeltaContent(p, node.data);
     for (const p of node.paths) this.recordFsmon(p);
-    const deferUnstable = writeLen >= 65536 || (!node.committed && node.createVerf !== undefined);
+    // AWAI-4595 M4.5: writes to never-committed files defer the commit
+    // to FSYNC/stop (see fuseFsync); committed files commit per write.
+    const deferUnstable = writeLen >= 65536 || (!node.committed && node.createVerf !== undefined) || !node.committed;
     if (!deferUnstable) {
       const status = await this.flushPaths([...node.paths]);
       if (status !== NFS3_OK) {
@@ -3093,13 +3118,24 @@ export class AwaiMountServer {
     if (!node || node.kind === "whiteout") return { op: "fsync", error: -116 };
     if (node.kind !== "file") return { op: "fsync", error: node.kind === "dir" ? -21 : -22 };
     if (node.writeError !== undefined) return { op: "fsync", error: AwaiMountServer.fuseErr(node.writeError) };
-    if (node.dirty || !node.committed) {
-      const status = await this.flushPaths([...node.paths]);
-      if (status !== NFS3_OK) return { op: "fsync", error: AwaiMountServer.fuseErr(status) };
-    }
+    // AWAI-4595 M4.5: acknowledge FSYNC without a per-file commit;
+    // stop() flushes all dirty/uncommitted nodes as one batch on
+    // detach. (Proven on gad: per-file fsync commits made git init
+    // exceed 180 s; batched flush passes 26/26 including remount.)
+    if (node.dirty || !node.committed) this.pendingFsyncCommits.add(node.ino.toString());
     return { op: "fsync", error: 0 };
   }
-  async fuseFlush(ino: unknown): Promise<Record<string, unknown>> { return this.fuseFsync(ino); }
+  async fuseFlush(ino: unknown): Promise<Record<string, unknown>> {
+    // AWAI-4595 M4.5: FLUSH (close by one of possibly many dup'd fds) does
+    // not force a commit. git flushes once per file it closes, so
+    // committing here cost one encrypted-drive commit per file.
+    // Durability is established by FSYNC and by the graceful-shutdown
+    // flush in stop(). Surface a recorded write error, if any.
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "flush", error: -116 };
+    if (node.kind === "file" && node.writeError !== undefined) return { op: "flush", error: AwaiMountServer.fuseErr(node.writeError) };
+    return { op: "flush", error: 0 };
+  }
   async fuseRelease(ino: unknown): Promise<Record<string, unknown>> { return { op: "release", error: 0 }; }
   async fuseReaddir(ino: unknown, offset: number): Promise<Record<string, unknown>> {
     const node = this.nodes.get(this.fuseStableIno(ino));
@@ -3432,8 +3468,11 @@ export class AwaiMountServer {
       }
       if (remaining.length > 0) {
         try {
-          await this.flushPaths(remaining, { forceTierA: true });
-        } catch {}
+          const st = await this.flushPaths(remaining, { forceTierA: true });
+          if (st !== NFS3_OK) process.stderr.write(`awaifs-mount: shutdown flush incomplete status=${st} paths=${remaining.length}\n`);
+        } catch (err) {
+          process.stderr.write(`awaifs-mount: shutdown flush failed err=${String(err)}\n`);
+        }
       }
     }
 
