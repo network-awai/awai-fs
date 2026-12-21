@@ -34,7 +34,13 @@
                               data ((:read-block source) i)]
                           (when (= i (dec (js/Math.ceil (/ size m/max-plaintext-block)))) ((:close source)) (reset! opened nil))
                           data))}))
-     (defn- source-of [file ^js stat] (lazy-source file (.-size stat) (js/Math.floor (.-mtimeMs stat))))
+     (defn- source-of [file ^js stat]
+       ;; AWAI-4595 M4.5: carry the permission bits through commit!,
+       ;; which otherwise defaults every file to mode 420 (0644) and
+       ;; strips the execute bit (e.g. tool scripts saved via save-dir
+       ;; could no longer be exec'd through a symlink).
+       (assoc (lazy-source file (.-size stat) (js/Math.floor (.-mtimeMs stat)))
+              :mode (bit-and (.-mode stat) 511)))
      (defn- walk [dir under visit]
        (doseq [entry (fs/readdirSync dir #js {:withFileTypes true})]
          (let [file (str dir "/" (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]

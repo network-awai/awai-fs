@@ -114,6 +114,17 @@
               (.write conn (str (:size e) " " (:mtime e) " " (:mode e) " " (:path e) "\n")))))
         (close-drive od)
         (.end conn)))))
+(defn- serve-save [conn ops-path time-str]
+  (let [od (open-drive @serve-dir @serve-key)
+        head (drive/head (:drive od))]
+    (try
+      (let [changes (parse-ops (fs/readFileSync ops-path))
+            saved (drive/commit! (:drive od) head changes (js/parseInt time-str 10))]
+        (.write conn (str "OK " (:sequence saved) "\n")))
+      (catch :default e
+        (.write conn (str "ERR " (.-message e) "\n"))))
+    (close-drive od)
+    (.end conn)))
 (defn- serve-cat [conn p]
   (let [od (open-drive @serve-dir @serve-key)
         head (drive/head (:drive od))]
@@ -122,21 +133,91 @@
         (try (drive/read-file (:drive od) head p #(swap! parts conj (u8->bytes %)))
              (catch :default _ (close-drive od) (.write conn "\u0001") (.end conn) nil))
         (when head (.write conn (js/Buffer.concat (into-array @parts))) (close-drive od) (.end conn))))))
+(defn- frame-bytes [payload]
+  (let [len (if (nil? payload) -1 (.-length payload))
+        hdr (js/Buffer.allocUnsafe 8)]
+    (.writeBigInt64LE hdr (js/BigInt len) 0)
+    (if (nil? payload) hdr (js/Buffer.concat [hdr payload]))))
+(defn cmd-read-session-stdio [dir key-path]
+  (let [buf (atom (js/Buffer.alloc 0))]
+    (.on js/process.stdin "data"
+      (fn [chunk]
+        (swap! buf #(js/Buffer.concat [% chunk]))
+        (loop []
+          (let [idx (.indexOf @buf 0)]
+            (when (>= idx 0)
+              (let [rel (.subarray @buf 0 idx)
+                    rest (.subarray @buf (inc idx))]
+                (reset! buf (js/Buffer.from rest))
+                (let [od (open-drive dir key-path)
+                      head (drive/head (:drive od))]
+                  (if-not head
+                    (do (close-drive od) (.write js/process.stdout (frame-bytes nil)))
+                    (let [parts (atom [])]
+                      (try (drive/read-file (:drive od) head (.toString rel "utf8") #(swap! parts conj (u8->bytes %)))
+                           (catch :default _ (reset! parts nil)))
+                      (close-drive od)
+                      (.write js/process.stdout (frame-bytes (when @parts (js/Buffer.concat (into-array @parts))))))))
+              (recur))))))
+    (js/setInterval (fn [] nil) 3600000)
+    0))
 (def serve-sock (atom nil))
+(defn- serve-read-session-conn [conn]
+  (let [buf (atom (js/Buffer.alloc 0))]
+    (.on conn "data"
+      (fn [chunk]
+        (swap! buf #(js/Buffer.concat [% chunk]))
+        (loop []
+          (let [idx (.indexOf @buf 0)]
+            (when (>= idx 0)
+              (let [rel (.subarray @buf 0 idx)
+                    rest (.subarray @buf (inc idx))]
+                (reset! buf (js/Buffer.from rest))
+                (let [od (open-drive @serve-dir @serve-key)
+                      head (drive/head (:drive od))]
+                  (if-not head
+                    (do (close-drive od) (.write conn (frame-bytes nil)))
+                    (let [parts (atom [])]
+                      (try (drive/read-file (:drive od) head (.toString rel "utf8") #(swap! parts conj (u8->bytes %)))
+                           (catch :default _ (reset! parts nil)))
+                      (close-drive od)
+                      (.write conn (frame-bytes (when @parts (js/Buffer.concat (into-array @parts))))))))
+              (recur))))))))))
 (defn- handle-serve-conn [conn]
-  (let [chunks (atom [])]
-    (.on conn "data" #(swap! chunks conj %))
+  (let [chunks (atom [])
+        decided (atom false)]
+    (.on conn "data"
+      (fn [chunk]
+        (swap! chunks conj chunk)
+        (when-not @decided
+          (let [raw (js/Buffer.concat (into-array @chunks))
+                text (.toString raw "utf8")]
+            (when (.includes text "\u0000")
+              (let [words (vec (remove empty? (str/split text "\u0000")))
+                    cmd (first words)]
+                (when (= cmd "read-session")
+                  (reset! decided true)
+                  (serve-read-session-conn conn)
+                  ;; Replay any bytes already received past the command word
+                  ;; (paths may have arrived in the same chunk).
+                  (let [idx (.indexOf raw 0)]
+                    (when (>= idx 0)
+                      (let [rest (.subarray raw (inc idx))]
+                        (when (pos? (.-length rest))
+                          (.emit conn "data" (js/Buffer.from rest))))))))))))
     (.on conn "end"
-      #(let [raw (js/Buffer.concat (into-array @chunks))
-             text (.toString raw "utf8")
-             words (vec (remove empty? (str/split text "\u0000")))
-             cmd (first words)]
-         (cond
-           (= cmd "stop") (do (try (fs/unlinkSync @serve-sock) (catch :default _ nil)) (.end conn) (js/process.exit 0))
-           (= cmd "list") (serve-list conn)
-           (= cmd "cat") (if (second words) (serve-cat conn (second words)) (do (.write conn "") (.end conn)))
-           (= cmd "find") (do (.write conn "") (.end conn))
-           :else (do (.write conn "") (.end conn)))))))
+      #(when-not @decided
+         (let [raw (js/Buffer.concat (into-array @chunks))
+               text (.toString raw "utf8")
+               words (vec (remove empty? (str/split text "\u0000")))
+               cmd (first words)]
+           (cond
+             (= cmd "stop") (do (try (fs/unlinkSync @serve-sock) (catch :default _ nil)) (.end conn) (js/process.exit 0))
+             (= cmd "list") (serve-list conn)
+             (= cmd "cat") (if (second words) (serve-cat conn (second words)) (do (.write conn "") (.end conn)))
+             (= cmd "save") (serve-save conn (second words) (nth words 2))
+             (= cmd "find") (do (.write conn "") (.end conn))
+             :else (do (.write conn "") (.end conn)))))))))
 (defn cmd-serve [dir key-path sock]
   (reset! serve-dir dir) (reset! serve-key key-path) (reset! serve-sock sock)
   (let [od (open-drive dir key-path)
@@ -159,5 +240,6 @@
       (= op "save") (js/process.exit (cmd-save (nth a 0) (nth a 1) (nth a 2) (nth a 3)))
       (= op "save-dir") (js/process.exit (cmd-save-dir (nth a 0) (nth a 1) (nth a 2) (nth a 3)))
       (= op "serve") (cmd-serve (nth a 0) (nth a 1) (nth a 2))
+      (= op "read-session-stdio") (cmd-read-session-stdio (nth a 0) (nth a 1))
       :else (die (str "unknown op: " op)))))
 (main)
