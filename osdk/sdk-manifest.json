@@ -1,10 +1,10 @@
 {
   "ontologyRid": "ri.ontology.main.ontology.network-awai-awai-fs-v1",
   "ontologyApiName": "networkAwaiAwaiFs",
-  "ontologySha256": "033d5a9aa3131df7540c35119673a43f07453a5adc50ef9021d9822560e78be1",
-  "ontologyMetadataSha256": "9cc676a2ce4822ab105cbbbe3857be901b911ef368539b87424319cbbba53a30",
-  "sdkTreeSha256": "1d5c1b6bc00b5521a5a903438f7a6c9c329b28204d1dea7efc966fffee3cb21f",
-  "fileCount": 22,
+  "ontologySha256": "9bb5854aed5ec27791ae9f867b4c2735a164bb84f2404cfc1e0fce0111f6098f",
+  "ontologyMetadataSha256": "4de4704d595c177ff1937e53b3aa768c0cf93d5c26c6236109bc647823cc06c8",
+  "sdkTreeSha256": "600f5ea976cb12f4d940743c123847dcfc66c8a55f3acb89c1c5004673b54ac0",
+  "fileCount": 32,
   "files": [
     {
       "path": "sdk/OntologyMetadata.ts",
@@ -12,15 +12,27 @@
     },
     {
       "path": "sdk/index.ts",
-      "sha256": "28be9bcc8077b7564bf416db977cb5aacbeabcdb23529afa2530e0b5ce830ec6"
+      "sha256": "c53760eab8c33d1a47b8459c0cb514dce1e8feccf575fb4a7398ae789450c516"
     },
     {
       "path": "sdk/ontology/actions.ts",
-      "sha256": "20c132b3dcc2a6c69c84f67ebe54484ee7848dd422a75397680b0a927fdac99b"
+      "sha256": "afb872c181a2cdd4888a9d8513bec2bfdfc5ed0b5cdc99d041a671cdf2c046b3"
+    },
+    {
+      "path": "sdk/ontology/actions/forkWorktreeMount.ts",
+      "sha256": "e9ba29fb707d0b3287e62f90c8943216507aeda7052fcb7bddf3deadde50bf99"
+    },
+    {
+      "path": "sdk/ontology/actions/mountWorktree.ts",
+      "sha256": "67c3ad93d5553485f7e579cff88504d00687fbfa00b9d0c87a56613dbc517851"
     },
     {
       "path": "sdk/ontology/actions/pinSourceLock.ts",
       "sha256": "2e234f7ad78207cc119113bf3853cd9bc9b8fc5b7f2366e5ccebe6e67a1278e6"
+    },
+    {
+      "path": "sdk/ontology/actions/reapWorktreeMount.ts",
+      "sha256": "30e37235c18589a2b6b0229e34e027bf57f75888c12489aa911e078e3c0f6521"
     },
     {
       "path": "sdk/ontology/actions/recordBenchmarkRun.ts",
@@ -29,6 +41,14 @@
     {
       "path": "sdk/ontology/actions/sealForestRoot.ts",
       "sha256": "f0ab0947a38d5038d395632604a5c01ed963c2b8fc2046dfb9265709c5f5932e"
+    },
+    {
+      "path": "sdk/ontology/actions/snapshotWorktreeMount.ts",
+      "sha256": "e28f789d3a6ff925c1260e777c92c4d6363a9d39482d2cc7a22f05d69d49d140"
+    },
+    {
+      "path": "sdk/ontology/actions/unmountWorktree.ts",
+      "sha256": "1842a2cd93208b13134125dfa8a7e80e8ee058c34ea78be423d3803d9c8af9d8"
     },
     {
       "path": "sdk/ontology/actions/validateHashOracle.ts",
@@ -56,7 +76,7 @@
     },
     {
       "path": "sdk/ontology/objects.ts",
-      "sha256": "c281ae64339da910f643ae72beaaa7ec004261dee90c0c5b48bf1786b363a202"
+      "sha256": "69278c5850728a7a9c2998a413a10a8e96f1f79b790d9d2d8692b24d26c940c9"
     },
     {
       "path": "sdk/ontology/objects/BenchmarkRun.ts",
@@ -75,6 +95,22 @@
       "sha256": "be8a4718fc90da1e4e2c0c9c74509fdf3651084102f699dc6291c600491479c3"
     },
     {
+      "path": "sdk/ontology/objects/MountBenchRun.ts",
+      "sha256": "4d9c735d945e0fb2cb25b8e230d2647c59299c150e77c69046989da982551aed"
+    },
+    {
+      "path": "sdk/ontology/objects/MountDesignDecision.ts",
+      "sha256": "2241ba8b5d2357574503816c65e578f45df84f302fe47d7b22a433f3f859c3fa"
+    },
+    {
+      "path": "sdk/ontology/objects/MountLayer.ts",
+      "sha256": "67824a52d4addb1fffda73ac82b6e669943dbbab37d4c709c5f9e20b214ef21d"
+    },
+    {
+      "path": "sdk/ontology/objects/MountTierPolicy.ts",
+      "sha256": "dd71aec34160a5f83aa328eac6c25a7dd9761f5e106b944c228be7a150495d5d"
+    },
+    {
       "path": "sdk/ontology/objects/PrivateForestRoot.ts",
       "sha256": "b522e5a8ed12ed2cf03f30735f62693e5b6aa032665a0ca275eb6b18b0215aa2"
     },
@@ -89,6 +125,10 @@
     {
       "path": "sdk/ontology/objects/SourceLock.ts",
       "sha256": "cd3fb6fbb5694d6e442571a2fa5c472cf283594cd6f98a9b8bebd493fcd99225"
+    },
+    {
+      "path": "sdk/ontology/objects/WorktreeMount.ts",
+      "sha256": "f3d02e130137c79b2e070643de2ca56308864299a2eae1448d6239007d939227"
     },
     {
       "path": "sdk/ontology/queries.ts",

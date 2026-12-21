@@ -1,6 +1,11 @@
+export { forkWorktreeMount } from './actions/forkWorktreeMount.js';
+export { mountWorktree } from './actions/mountWorktree.js';
 export { pinSourceLock } from './actions/pinSourceLock.js';
+export { reapWorktreeMount } from './actions/reapWorktreeMount.js';
 export { recordBenchmarkRun } from './actions/recordBenchmarkRun.js';
 export { sealForestRoot } from './actions/sealForestRoot.js';
+export { snapshotWorktreeMount } from './actions/snapshotWorktreeMount.js';
+export { unmountWorktree } from './actions/unmountWorktree.js';
 export { validateHashOracle } from './actions/validateHashOracle.js';
 export { verifyCiphertextPack } from './actions/verifyCiphertextPack.js';
 export { wrapCustodyEnvelope } from './actions/wrapCustodyEnvelope.js';

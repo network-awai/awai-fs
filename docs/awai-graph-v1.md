@@ -6,6 +6,8 @@ of RSA labels, deduplication with the owner's key on the owner's own storage onl
 
 Status: implemented in `.cljc` under `src/awai/graph/` and in Kotoba under `native/`, not used by any product. Not independently reviewed.
 
+Symlink-bearing commits use version 2 instead. See [awai-graph-v2.md](awai-graph-v2.md). A commit with no symlinks remains byte-identical version 1, so older programs keep reading symlink-free drives with `olderProgramsRead: yes` for v1.
+
 ## Objects
 
 Everything is an encrypted object of at most 262,144 bytes, stored under its CIDv1 (raw, SHA-256 of the ciphertext).

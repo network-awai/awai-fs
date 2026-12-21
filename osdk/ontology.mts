@@ -293,6 +293,231 @@ export const objSourceLock = defineObject({
   },
 });
 
+export const objWorktreeMount = defineObject({
+  apiName: "WorktreeMount",
+  displayName: "Worktree Mount",
+  pluralDisplayName: "Worktree Mounts",
+  description: "AWAI-4595 Mount v2 worktree mount record. RID primary key ri.ontology.awaifs.worktree-mount.<locator>.",
+  primaryKeyPropertyApiName: "mountRid",
+  titlePropertyApiName: "mountRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    mountRid: str(), repoId: str(), branch: str(), transport: str(), mountPath: str(),
+    l0Ref: str(), l1BaseCid: str(), l2DepCasCid: str(), l3DriveId: str(), l4ScratchPath: str(),
+    tierPolicyId: str(), state: str(), unpushedCommits: int(), dirtyCount: int(), activeLeaseCount: int(),
+    mountedAt: ts(), repositoryAnchorId: str(), canonicalTargetId: str(), ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const objMountLayer = defineObject({
+  apiName: "MountLayer",
+  displayName: "Mount Layer",
+  pluralDisplayName: "Mount Layers",
+  description: "AWAI-4595 Mount v2 layer record for one mount slot.",
+  primaryKeyPropertyApiName: "layerRid",
+  titlePropertyApiName: "layerRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    layerRid: str(), mountRid: str(), slot: str(), mode: str(), cid: str(), byteSize: int(),
+    dedupRatio: dbl(), acSeconds: int(), repositoryAnchorId: str(), canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const objMountTierPolicy = defineObject({
+  apiName: "MountTierPolicy",
+  displayName: "Mount Tier Policy",
+  pluralDisplayName: "Mount Tier Policies",
+  description: "AWAI-4595 split durability tier policy for mount paths.",
+  primaryKeyPropertyApiName: "tierPolicyRid",
+  titlePropertyApiName: "tierPolicyRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    tierPolicyRid: str(), name: str(), durableGlobs: str(), ephemeralGlobs: str(), allowOutsideSymlink: bool(),
+    repositoryAnchorId: str(), canonicalTargetId: str(), ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const objMountBenchRun = defineObject({
+  apiName: "MountBenchRun",
+  displayName: "Mount Bench Run",
+  pluralDisplayName: "Mount Bench Runs",
+  description: "AWAI-4595 Mount v2 benchmark measurement. valueState keeps measured values separate from target or hypothesis values.",
+  primaryKeyPropertyApiName: "benchRunRid",
+  titlePropertyApiName: "benchRunRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    benchRunRid: str(), mountRid: str(), hostPlane: str(), metric: str(), valueState: str(), value: dbl(),
+    unit: str(), commitSha: str(), rawDigest: str(), repositoryAnchorId: str(), canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const objMountDesignDecision = defineObject({
+  apiName: "MountDesignDecision",
+  displayName: "Mount Design Decision",
+  pluralDisplayName: "Mount Design Decisions",
+  description: "AWAI-4595 Mount v2 architecture design decision record.",
+  primaryKeyPropertyApiName: "decisionRid",
+  titlePropertyApiName: "decisionRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    decisionRid: str(), decisionId: str(), criteriaSetId: str(), chosenOptionId: str(), scoreTotal: int(),
+    inputsDigest: str(), requiresOwner: bool(), repositoryAnchorId: str(), canonicalTargetId: str(),
+    ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const linkWorktreeMountHasMountLayer = defineLink({
+  apiName: "worktreeMountHasMountLayer",
+  one: {
+    object: objWorktreeMount,
+    metadata: { apiName: "mountLayers", displayName: "mountLayers", pluralDisplayName: "mountLayers", visibility: "NORMAL" },
+  },
+  toMany: {
+    object: objMountLayer,
+    metadata: { apiName: "worktreeMount", displayName: "worktreeMount", pluralDisplayName: "worktreeMount", visibility: "NORMAL" },
+  },
+  manyForeignKeyProperty: "mountRid",
+});
+
+export const linkWorktreeMountGovernedByTierPolicy = defineLink({
+  apiName: "worktreeMountGovernedByTierPolicy",
+  one: {
+    object: objMountTierPolicy,
+    metadata: { apiName: "worktreeMounts", displayName: "worktreeMounts", pluralDisplayName: "worktreeMounts", visibility: "NORMAL" },
+  },
+  toMany: {
+    object: objWorktreeMount,
+    metadata: { apiName: "tierPolicy", displayName: "tierPolicy", pluralDisplayName: "tierPolicy", visibility: "NORMAL" },
+  },
+  manyForeignKeyProperty: "tierPolicyId",
+});
+
+export const linkWorktreeMountHasBenchRun = defineLink({
+  apiName: "worktreeMountHasBenchRun",
+  one: {
+    object: objWorktreeMount,
+    metadata: { apiName: "benchRuns", displayName: "benchRuns", pluralDisplayName: "benchRuns", visibility: "NORMAL" },
+  },
+  toMany: {
+    object: objMountBenchRun,
+    metadata: { apiName: "worktreeMount", displayName: "worktreeMount", pluralDisplayName: "worktreeMount", visibility: "NORMAL" },
+  },
+  manyForeignKeyProperty: "mountRid",
+});
+
+export const linkMountDesignDecisionForMount = defineLink({
+  apiName: "mountDesignDecisionForMount",
+  one: {
+    object: objMountDesignDecision,
+    metadata: { apiName: "worktreeMounts", displayName: "worktreeMounts", pluralDisplayName: "worktreeMounts", visibility: "NORMAL" },
+  },
+  toMany: {
+    object: objWorktreeMount,
+    metadata: { apiName: "designDecision", displayName: "designDecision", pluralDisplayName: "designDecision", visibility: "NORMAL" },
+  },
+  manyForeignKeyProperty: "tierPolicyId",
+});
+
+export const actionMountWorktree = defineCreateObjectAction({
+  objectType: objWorktreeMount,
+  apiName: "mount-worktree",
+  displayName: "Mount Worktree",
+  description: "Validate and mount an AWAI-4595 worktree mount record. Evaluated by osdk/mount-policy.mts before execution.",
+  status: "active",
+  parameterConfiguration: {
+    mountRid: reqStr(), repoId: reqStr(), branch: reqStr(), transport: reqStr(), mountPath: reqStr(),
+    tierPolicyId: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionForkWorktreeMount = defineCreateObjectAction({
+  objectType: objWorktreeMount,
+  apiName: "fork-worktree-mount",
+  displayName: "Fork Worktree Mount",
+  description: "Validate and fork an AWAI-4595 worktree mount onto shared immutable layers with a new writable delta.",
+  status: "active",
+  parameterConfiguration: {
+    mountRid: reqStr(), repoId: reqStr(), branch: reqStr(), transport: reqStr(), mountPath: reqStr(),
+    tierPolicyId: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionSnapshotWorktreeMount = defineCreateObjectAction({
+  objectType: objMountLayer,
+  apiName: "snapshot-worktree-mount",
+  displayName: "Snapshot Worktree Mount",
+  description: "Validate and snapshot an AWAI-4595 worktree mount after a durable Tier A sync receipt.",
+  status: "active",
+  parameterConfiguration: {
+    layerRid: reqStr(), mountRid: reqStr(), slot: reqStr(), mode: reqStr(), cid: reqStr(),
+    egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionUnmountWorktree = defineCreateObjectAction({
+  objectType: objWorktreeMount,
+  apiName: "unmount-worktree",
+  displayName: "Unmount Worktree",
+  description: "Validate an AWAI-4595 unmount with no dirty or leased state left behind.",
+  status: "active",
+  parameterConfiguration: {
+    mountRid: reqStr(), mountPath: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionReapWorktreeMount = defineCreateObjectAction({
+  objectType: objWorktreeMount,
+  apiName: "reap-worktree-mount",
+  displayName: "Reap Worktree Mount",
+  description: "Reap an AWAI-4595 mount only when unpushed commits, dirty files, and active leases are all zero.",
+  status: "active",
+  parameterConfiguration: {
+    mountRid: reqStr(), mountPath: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
 export const linkForestRootHasCiphertextPack = defineLink({
   apiName: "forestRootHasCiphertextPack",
   one: {

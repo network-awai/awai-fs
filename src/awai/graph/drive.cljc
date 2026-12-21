@@ -76,7 +76,7 @@
      (defn- bytes-equal? [a b] (zero? (.compare js/Buffer a b)))
      (defn- load-commit [ctx ref]
        (let [value (o/decode (o/fetch ctx "commit" ref))]
-         (when-not (and (array? value) (= 7 (.-length value)) (= 1 (aget value 0))
+         (when-not (and (array? value) (= 7 (.-length value)) (or (= 1 (aget value 0)) (= 2 (aget value 0)))
                         (every? #(m/bounded-int? (aget value %)) [1 2 5]) (pos? (aget value 1)))
            (m/reject :invalid-commit))
          (let [[_ sequence time root parent files log] value]
@@ -84,7 +84,7 @@
            (when parent (o/admit-ref parent))
            (when log (o/admit-ref log))
            (when-not (and (= (some? root) (pos? files)) (= (some? parent) (> sequence 1))) (m/reject :invalid-commit))
-           {:ref ref :sequence sequence :time time :root root :parent parent :files files :tags log})))
+           {:ref ref :version (aget value 0) :sequence sequence :time time :root root :parent parent :files files :tags log})))
 
      ;; A drive is {:ctx :dir}; a head is a commit map, or nil for an empty drive.
      (defn- head-name [n] (str "head-" (.padStart (str n) 8 "0")))
@@ -208,10 +208,19 @@
              _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
              _ (refuse-conflicts! ctx root changes)
              added (vec (filter second changes))
+             symlink-added (filter (fn [[_ source]] (:symlink source)) added)
+             _ (doseq [[_ source] symlink-added] (t/admit-symlink-target (:symlink source)))
+             file-added (remove (fn [[_ source]] (:symlink source)) added)
+             has-symlink-change? (boolean (seq symlink-added))
              edits (into (into (sorted-map) (remove second) changes)
-                         (map (fn [[path source] content]
-                                [path #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420) content]])
-                              added (store-contents! ctx (mapv second added))))
+                         (concat
+                          (map (fn [[path source] content]
+                                 [path #js [path (:size source) (or (:mtime source) 0) (or (:mode source) 420) content]])
+                               file-added (store-contents! ctx (mapv second file-added)))
+                          (map (fn [[path source]]
+                                 (let [target (:symlink source)]
+                                   [path #js [path (js/Buffer.byteLength target "utf8") (or (:mtime source) 0) (or (:mode source) 511) target 1]]))
+                               symlink-added)))
              root (if (seq edits) (t/edit ctx root edits) root)
              files (+ (or (:files base) 0) (- (count (filter second changes)) (count existing)))
              cleared (when (:tags base) (for [[path source] changes :when (nil? source)] [path nil false]))
@@ -221,15 +230,19 @@
                             [path (tags/admit-tag tag) (boolean add?)])
                           tag-changes)
              log (tags/append! ctx (:tags base) (concat cleared tagged))
-             ref (o/put! ctx "commit" (o/encode #js [1 sequence time root (or (:ref base) nil) files (or log nil)]))]
+             version (if (or (= 2 (:version base)) has-symlink-change?) 2 1)
+             ref (o/put! ctx "commit" (o/encode #js [version sequence time root (or (:ref base) nil) files (or log nil)]))]
          (when-let [commit (:commit (:store ctx))] (commit))
-         (let [saved {:ref ref :sequence sequence :time time :root root :parent (:ref base) :files files :tags log}]
+         (let [saved {:ref ref :version version :sequence sequence :time time :root root :parent (:ref base) :files files :tags log}]
            (save-head! drive saved)
            saved))))
 
      (defn parent [{:keys [ctx]} head] (when-let [ref (:parent head)] (load-commit ctx ref)))
 
-     (defn- entry-map [entry] {:path (aget entry 0) :size (aget entry 1) :mtime (aget entry 2) :mode (aget entry 3)})
+     (defn- entry-map [entry]
+       (let [kind (t/entry-kind entry)]
+         (cond-> {:path (aget entry 0) :size (aget entry 1) :mtime (aget entry 2) :mode (aget entry 3)}
+           (= 1 kind) (assoc :kind kind :symlink true :target (aget entry 4)))))
      (defn stat [{:keys [ctx]} head path]
        (some-> (t/lookup ctx (:root head) (t/admit-path path)) entry-map))
      (defn each-file
@@ -248,6 +261,7 @@
        [{:keys [ctx]} head path consume]
        (let [entry (or (t/lookup ctx (:root head) (t/admit-path path)) (m/reject :missing-path))
              size (aget entry 1) content (aget entry 4)]
+         (when (t/symlink-entry? entry) (m/reject :invalid-symlink-target))
          (if (m/u8? content)
            (when (pos? size) (consume content))
            (let [refs (vec (chunk-refs ctx content)) pool (pool-for ctx (count refs)) total (volatile! 0)
@@ -347,7 +361,7 @@
            (t/walk-nodes ctx root #(copy! "node" %)
                          (fn [entry]
                            (let [content (aget entry 4)]
-                             (when-not (m/u8? content)
+                             (when-not (or (t/symlink-entry? entry) (m/u8? content))
                                (when (= 1 (aget content 0)) (doseq [ref (aget content 1)] (copy! "list" ref)))
                                (doseq [ref (chunk-refs ctx content)] (copy! "chunk" ref)))))))
          (when-let [commit (:commit (:store (:ctx target)))] (commit))
