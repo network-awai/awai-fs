@@ -15,7 +15,7 @@
     (fs/writeFileSync file content)))
 (defn save [d dir request] (saver/save! d dir (clj->js request) 0))
 (defn contents [d]
-  (let [head (drive/head d)] (into {} (map (fn [{:keys [path]}] [path (.toString (js/Buffer.from (read-bytes d head path)))])) (drive/files d head))))
+  (let [head (drive/head d)] (into {} (map (fn [{:keys [path symlink target]}] [path (if symlink target (.toString (js/Buffer.from (read-bytes d head path))))])) (drive/files d head))))
 (defn in-dirs [f] (with-dir (fn [dir] (with-dir (fn [source] (f dir source))))))
 
 (deftest a-directory-is-mirrored
@@ -25,16 +25,16 @@
        (is (= {:sequence 0 :changed 0} (save d source {:op "save"})) "nothing to save is not a commit")
        (doseq [[name content] {"a" "1" "b/c" "2" "b/日本" "3" "empty" ""}] (put! source name content))
        (fs/symlinkSync "a" (path/join source "link"))
-       (is (= {:sequence 1 :changed 4} (save d source {:op "save"})))
-       (is (= {"a" "1" "b/c" "2" "b/日本" "3" "empty" ""} (contents d)))
+       (is (= {:sequence 1 :changed 5} (save d source {:op "save"})))
+       (is (= {"a" "1", "b/c" "2", "b/日本" "3", "empty" "", "link" "a"} (contents d)))
        (is (= {:sequence 1 :changed 0} (save d source {:op "save"})))
        (put! source "a" "longer") (fs/rmSync (path/join source "b/c"))
        (is (= {:sequence 2 :changed 2} (save d source {:op "save"})))
-       (is (= {"a" "longer" "b/日本" "3" "empty" ""} (contents d)))
+       (is (= {"a" "longer", "b/日本" "3", "empty" "", "link" "a"} (contents d)))
        (testing "one file"
          (put! source "a" "named") (put! source "new/x" "not asked for")
          (is (= {:sequence 3 :changed 1} (save d source {:op "save-file" :path "a"})))
-         (is (= {"a" "named" "b/日本" "3" "empty" ""} (contents d))))
+         (is (= {"a" "named", "b/日本" "3", "empty" "", "link" "a"} (contents d))))
        (testing "refused"
          (doseq [path ["../a" "/a" "" "b/../a"]] (is (= :invalid-path (code #(save d source {:op "save-file" :path path}))) path))
          (is (= :invalid-source-file (code #(save d source {:op "save-file" :path "b"}))))

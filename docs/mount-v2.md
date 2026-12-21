@@ -1,0 +1,193 @@
+# AwaiFS S4: Layered CoW Multi-Worktree Mount v2 設計仕様書
+
+> **Implementation status (AWAI-4595, M0-M1)**. M0 adds this design document, `osdk/ontology.mts` mount object and action types, and the deterministic `osdk/mount-policy.mts` evaluators. M1 adds `awai-graph-v2` symlink storage, NFSv3 `NF3LNK` (`READLINK` and `SYMLINK`) in the loopback mount, and offline `pnpm` symlink-chain verification. M2-M5 remain future work described below.
+
+> [!NOTE]
+> **既存実装の訂正・確認（`network-awai/awai-fs` `main` @ `3e207b9`）**
+> 「マウント未実装」という先の表現は不正確でした。`network-awai/awai-fs` には **単一ドライブの無権限ループバック NFSv3 マウント（`native/mount.mts` / `AWAI-4420` S3 / PR `#45`、2,518 行・208/208 チェック通過）** が既に実装済みです。本設計（S4 / Mount v2）は、マルチエージェントの Git / worktree・`pnpm`・クロスプレーン運用を阻害する **残り 5 つのギャップ** を解消する次世代マウント仕様です。
+
+- **対象リポジトリ:** `network-awai/awai-fs`（正本 `main` @ `3e207b9`）
+- **関連仕様・実績:** `AWAI-4420`（S3 NFSv3 マウント）、`AWAI-4421`（D3 空間回収）、`AWAI-4545`（`awaifs-wal` v2 検索）、`AWAI-4571`（21mbp Thin-Controller / `gad` + Mac mini 分散）、`AWAI-2857`（Finder File Provider — 一般 Drive 専用として分離）、`ADR-0007` / `ADR-0011` / `ADR-0031` / `ADR-0093`
+- **位置づけ:** 設計提案（実装・性能証明ではない。実測済み数値は `AWAI-4420` / `AWAI-4415` / `AWAI-4545` の出典を明示し、目標値は `target` / `hypothesis` として分離）
+
+---
+
+## 1. 現状ベースライン（`AWAI-4420` S3 実測）と 5 つの未解消ギャップ
+
+### 実測ベースライン（`bench/RESULTS-20261211.md`、10,000 ファイル・39 MB・Apple M1 Max・Extreme SSD）
+
+| 計測項目 | AwaiFS NFSv3 (folder) + `fsmonitor` | AwaiFS NFSv3 (disk) + `fsmonitor` | AwaiFS (`fsmonitor` なし) | APFS (plain) | APFS + built-in `fsmonitor` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 暗号化 | あり | あり | あり | なし | なし |
+| warm `git status --short`（clean） | **33.5 ms** | **34.0 ms** | 818.6 ms | 38.6 ms | 102.4 ms |
+| warm `git status --short`（1 ファイル編集後） | 145.1 ms | 120.5 ms | 844.7 ms | **50.0 ms** | 111.7 ms |
+| warm `git status --short`（10 ファイル編集後） | 328.3 ms | 163.5 ms | 854.7 ms | **54.5 ms** | 88.6 ms |
+
+同一マウント済み暗号化ドライブ上で `awaifs ask SOCKET` 索引経路を使うと、`find` は **5.9–6.3 ms**（APFS 25.5 ms）、`grep` / `rg` は **26.8–31.5 ms**（APFS `rg` 95.8–352.1 ms / `grep` 552.3–598.2 ms）。一方、未改変の `find`/`grep`/`rg` を NFSv3 越しに流すと `1,063–3,966 ms`（APFS 比 5.8×–44× 遅い）。
+
+### 残り 5 つの未解消ギャップ
+
+1. **Symlink 非対応（`SYMLINK` / `READLINK` が `NFS3ERR_NOTSUPP`）**: `pnpm` の `.pnpm` 仮想ストア、`node_modules/.bin/*`、Cargo/Bazel/Nix 出力、Git 追跡 symlink が動作しない。
+2. **1 mount = 1 full mutable drive（CoW overlay なし）**: worktree を増やすたびにリポジトリ本体や `node_modules` が全複製され、ディスク・索引・RAM が比例膨張する。
+3. **全 `.git/index` 書込みが同期 `awaifs save` + `F_FULLFSYNC` を誘発**: `fsmonitor` 応答後に Git が約 1.1 MiB の `.git/index` を書き換えるたび、暗号化コミット＋`F_FULLFSYNC` が走り dirty `git status` が `120.5–328.3 ms` になる。
+4. **`acregmin=0, acdirmin=0` 固定**: 外部コミット・破損の即時検出を優先した設定のため、未改変ツール（`find`/`rg`/`tsc`/`rustc`）の全 stat/readdir が NFSv3 + ループバック TCP を毎回往復する。
+5. **macOS 専用実装**: `/sbin/mount_nfs` と Mach-O `ccgcm_*` 依存のため、Linux KVM（`gad`）での FUSE3 や Awai OS（Android 17 Cuttlefish）での `virtio-fs` にそのまま展開できない。
+
+---
+
+## 2. Ontology `DesignDecision`（`awai-fs.mount-v2.architecture`）
+
+- **評価基準セット:** `design-default@2026-12-18.2`（`verified-goal-throughput: 4`, `reversibility: 3`, `canonical-source-alignment: 3`, `impact-containment: 2`, `operational-simplicity: 1`, `cost-performance: 3`、満点 `160`）
+- **権限境界:** 設計・ユーザ空間実装・合成データ検証は `requiresOwner: false`。Apple 署名 / FSKit / 実ディスクフォーマット / カーネル拡張は `requiresOwner: true`（kext 自体は `AWAI-423` / `AWAI-4420` で禁止）。
+
+| 選択肢 | goal(w4) | rev(w3) | canon(w3) | impact(w2) | simple(w1) | cost(w3) | 合計 | 判定 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| **A: Layered CoW + Dual Transport（macOS NFSv3 / Linux FUSE3 / Cuttlefish `virtio-fs`）** | 9 (36) | 10 (30) | 10 (30) | 9 (18) | 7 (7) | 9 (27) | **148 / 160** | **採用**（`requiresOwner: false`） |
+| D: 単一ドライブ NFSv3 への局所パッチのみ | 6 (24) | 10 (30) | 7 (21) | 8 (16) | 10 (10) | 6 (18) | 119 / 160 | 却下（worktree 重複・Linux/Android 非対応が残る） |
+| B: macOS FSKit / File Provider 先行 | 5 (20) | 6 (18) | 4 (12) | 7 (14) | 5 (5) | 6 (18) | 87 / 160 | 却下（`ADR-0011` と乖離・署名ゲート依存） |
+| C: macFUSE kext による共通 FUSE 化 | 7 (28) | 2 (6) | 2 (6) | 3 (6) | 6 (6) | 7 (21) | 73 / 160 | 却下（kext・低セキュリティ化禁止） |
+
+---
+
+## 3. 5 層 CoW マルチワークツリー・マウント構造
+
+1 つの不変ベースと共有依存ストアを全 worktree で共有し、各エージェントの書き込みだけを極小の暗号化差分レイヤ（L3）とローカル揮発層（L4）へ閉じ込める。
+
+```mermaid
+flowchart TD
+  Client["Agent / IDE / git / pnpm / rustc"] --> VFS["OS Transport (macOS NFSv3 / Linux FUSE3 / Cuttlefish virtio-fs)"]
+  VFS --> Router["Mount v2 Layer Router + Whiteout + Inode Synthesizer"]
+  Router --> L4["L4 Ephemeral Scratch (RW, local SSD: target/, .next/, dist/, tmp)"]
+  Router --> L3["L3 Per-Worktree Delta (RW, encrypted awai-graph-v2 + whiteout)"]
+  Router --> L2["L2 Dep CAS (RO, pnpm virtual store / Nix / Cargo registry, ac=60s)"]
+  Router --> L1["L1 Base Repo Tree CID (RO, immutable commit snapshot, ac=60s)"]
+  Router --> L0["L0 Shared Git Object Store (RO, bare/promisor + packfile cache)"]
+  Router --> IDX["awaifs-wal v2 Resident Index + git fsmonitor v2 Socket"]
+  IDX --> Search["~/.local/bin/{find,rg,awai-search} / Ontology SQL / Ayatori"]
+```
+
+| 層 | 内容 | モード | 永続化・キャッシュ方針 | 共有単位 |
+| --- | --- | --- | --- | --- |
+| **L0** | 共有 `.git/objects`（bare / promisor + commit-graph） | RO（pack 追加のみ専用経路） | 不変・`acregmin=60, acdirmin=60` | リポジトリ単位 |
+| **L1** | Base Repo Tree CID（`origin/main` 等の検証済みスナップショット） | RO | 不変・`acregmin=60, acdirmin=60` | コミット CID 単位 |
+| **L2** | Dep CAS（`pnpm` 仮想ストア / Nix store / Cargo registry） | RO | 不変・`acregmin=60, acdirmin=60` | ホスト全体 / Lockfile ハッシュ単位 |
+| **L3** | Per-Worktree Mutable Delta + Whiteout（編集済みソース・tracked symlink） | RW | 暗号化 `awai-graph-v2`・Tier A `F_FULLFSYNC` | worktree / task 単位 |
+| **L4** | Ephemeral Scratch（`.git/index`, `.git/*.lock`, `target/`, `dist/`, `.turbo/`, `node_modules/.cache`） | RW | ローカル Extreme SSD 直結（再生成可能）・Tier B | worktree / session 単位 |
+
+---
+
+## 4. Split Durability Tier と dirty `git status` 高速化
+
+`AWAI-4420` で dirty `git status` が `120.5–328.3 ms` まで遅くなる主因は、Git の `.git/index` 更新（約 1.1 MiB）にまで `awaifs save` + `F_FULLFSYNC` が走ることだった。Mount v2 ではパス・属性ルールで **Tier A（Durable）** と **Tier B（Ephemeral）** を決定論的に分離する。
+
+```mermaid
+sequenceDiagram
+  participant Git as "git status (fsmonitor v2)"
+  participant Mnt as "Mount v2 Router"
+  participant L4 as "L4 Local Scratch (Tier B)"
+  participant L3 as "L3 awai-graph-v2 (Tier A)"
+  Git->>Mnt: "query fsmonitor(TOKEN)"
+  Mnt-->>Git: "changed paths in O(delta)"
+  Git->>Mnt: "write .git/index.lock + rename .git/index"
+  Mnt->>L4: "atomic rename on local SSD (no F_FULLFSYNC save)"
+  L4-->>Mnt: "OK (sub-millisecond)"
+  Mnt-->>Git: "NFS3_OK"
+  Note over Git,L3: "Source edits / explicit fsync / snapshot-worktree-mount commit to Tier A"
+  Git->>Mnt: "write src/foo.ts + fsync"
+  Mnt->>L3: "encrypt + awaifs save + F_FULLFSYNC"
+  L3-->>Mnt: "durable commit seq N"
+  Mnt-->>Git: "OK"
+```
+
+- **Tier A（Durable）**: L3 内の通常ソースコード、tracked symlink、Git ref 更新、`snapshot-worktree-mount` 呼び出し。`awaifs save` + `F_FULLFSYNC` 完了まで絶対に `OK` を返さない（fail-closed `ENOSPC` / `EIO`）。
+- **Tier B（Local Ephemeral）**: `.git/index`、`.git/*.lock`、`target/`、`dist/`、`.next/`、`.cache/`、`node_modules/.vite` 等（再生成・再導出可能なファイル）。クラッシュ時は L3 + L0 から `git reset --mixed` / 再ビルドで復元する。
+- **合成 64-bit inode 安定性**: 上位 8 bit を `layerId`（0=L0, 1=L1, 2=L2, 3=L3, 4=L4）、下位 56 bit を永続テーブル ID とする。L1→L3 の copy-up 時は **同一ファイルに元の L1 由来 inode を固定マッピング（`inodeMap`）** し、エディタ・`git`・`tsc` の inode 変化検出誤動作を防ぐ。
+- **Whiteout 仕様**: L1/L2 ファイルの削除・ディレクトリ置換は L3 内の専用メタデータレコード（`.awai-whiteout` ではなく **B+ 木内の型付き削除エントリ** — 通常ファイル名と衝突しない）として記録する。
+
+---
+
+## 5. Symlink（`NF3LNK`）とフォーマット後方互換契約
+
+- **既存 `awai-graph-v1` の不変性保証**: `awai-disk-1` / `awai-graph-v1` の `olderProgramsRead: yes` を破壊しないため、symlink を導入するドライブのみ明示的バージョン **`awai-graph-v2`**（コミットヘッダ version `2`）へ昇格する。
+- **v1 → v2 の変更点（最小差分）**:
+  - leaf node の各エントリに `kind` タグを追加: `0 = regular file`, `1 = symlink`（payload は UTF-8 ターゲット文字列、最大 1,024 文字、NUL 禁止）。
+  - 旧 v1 リーダーは未知の version `2` を fail-closed で拒否（サイレント破損・通常ファイル誤解釈を防止）。新 v2 リーダーは v1 と v2 の双方を透過読取する。
+- **マウント層の対応**:
+  - NFSv3: `NF3LNK`（type `5`）、`READLINK`（proc `5`）、`SYMLINK`（proc `10`）、`FSINFO` / `PATHCONF` で symlink フラグを有効化。
+  - **脱出防止境界**: `resolve` 時、`L1`/`L2`/`L3` 内の相対 symlink がマウントルート外を指す場合でも、ホスト側の実ファイル解決は行わず生文字列を返すのみ（OS クライアント側でも `ALLOW_OUTSIDE_SYMLINK=false` モードで OSDK 境界を強制可能）。
+  - **検証対象**: `pnpm install --offline` による `.pnpm` 仮想ストア展開、`node_modules/.bin/*` 実行、Git tracked symlink の `clone`/`status`/`diff`/`checkout`。
+
+---
+
+## 6. 検索・`git fsmonitor` v2 統合（`AWAI-4545` `awaifs-wal` v2）
+
+- **階層共有 `FilterSlab`**:
+  - L0・L1・L2 の 3+4-byte フィルタは不変なので、SHA-256 `FilterSlab` をホスト上で 1 回だけ構築し全 worktree が mmap 共有する（21mbp 実測の `4.38×` 重複排除をさらにworktree 間へ拡張）。
+  - L3 の変更分（通常数十〜数百ファイル）だけをインメモリ `O(Δ)` デルタ索引として保持し、whiteout されたパスを候補結果から差し引く。
+- **キャッシュ属性分離**:
+  - 不変層（L0/L1/L2）は `acregmin=60, acdirmin=60`（必要に応じて NFSv3 の代わりに L2 のみ read-only bind/symlink も選択可能）、可変層（L3/L4）は `acregmin=1, acdirmin=1` + `fsmonitor` v2 通知による明示無効化とし、`tsc`/`rustc` 等の大量 `stat` 往復を抑制する。
+- **ツール接続**: `~/.local/bin/{find,rg,awai-search}` がマウントポイントを検知したとき、NFSv3/FUSE3 走査ではなく直接 `awaifs-wal` v2 ソケットへ問い合わせる（`find` `5.9–6.3 ms` 帯を維持）。
+
+---
+
+## 7. クロスプレーン OS トランスポート設計（`ADR-0007` / `ADR-0011` / `AWAI-4571`）
+
+共通の **Rust / Kotoba Layer Engine + `FilterSlab` Core** の上に、OS ごとに無権限・ネイティブな薄いトランスポートを載せる。
+
+| 実行プレーン | トランスポート | 特権・署名要件 | 用途 |
+| --- | --- | --- | --- |
+| **macOS（`21mbp` / Mac mini）** | 無権限ループバック **NFSv3**（`127.0.0.1`、`native/mount.mts` 発展） | `sudo`・kext・署名不要 | 開発者エディタ・Thin-Controller のローカル worktree 表示 |
+| **Linux KVM（`gad`）** | **FUSE3**（userspace、`allow_other` 不要）＋可能なら `FUSE_PASSTHROUGH`（L0/L2/L4） | root・kext 不要 | 大量エージェント worker のビルド・CI・テスト実行 |
+| **Awai OS（Android 17 Cuttlefish）** | **`virtio-fs`**（ホスト側 `virtiofsd` に capability 限定マウント投影） | `mounts: []` を維持し、明示 OSDK grant 時のみ単一セッション RO/RW | Android ゲスト内アプリ・サンドボックスへの最小権限ファイル供給 |
+| **Finder 一般 Drive（`AWAI-2857`）** | macOS **File Provider**（開発ワークツリー用途とは明確分離） | Apple 署名・entitlement 要（`requiresOwner: true`） | 非開発者の一般ファイル閲覧・退避 |
+
+---
+
+## 8. Palantir OSDK Ontology & Action 契約（`network-awai/awai-fs/osdk/ontology.mts` 拡張案）
+
+RID 主キー形式は `ri.ontology.awaifs.<type>.<locator>`（最大 128 文字、コンテンツ CID `bafy...` とは厳密分離）。
+
+### ObjectTypes（追加案）
+- `WorktreeMount` (`rid`, `repoId`, `branch`, `transport`: `'nfsv3' | 'fuse3' | 'virtio-fs'`, `mountPath`, `l0Ref`, `l1BaseCid`, `l2DepCasCid`, `l3DriveId`, `l4ScratchPath`, `tierPolicyId`, `state`, `unpushedCommits`, `dirtyCount`, `mountedAt`)
+- `MountLayer` (`rid`, `mountRid`, `slot`: `'L0' | 'L1' | 'L2' | 'L3' | 'L4'`, `mode`: `'ro' | 'rw'`, `cid`, `byteSize`, `dedupRatio`, `acSeconds`)
+- `MountTierPolicy` (`rid`, `name`, `durableGlobs`, `ephemeralGlobs`, `allowOutsideSymlink`)
+- `MountBenchRun` (`rid`, `mountRid`, `hostPlane`, `metric`, `valueState`: `'measured' | 'unknown'`, `value`, `unit`, `commitSha`, `rawDigest`)
+- `MountDesignDecision` (`rid`, `decisionId`, `criteriaSetId`, `chosenOptionId`, `scoreTotal`, `inputsDigest`, `requiresOwner`)
+
+### Actions（`VALIDATE_ONLY -> VALIDATE_AND_EXECUTE` 必須）
+- `mount-worktree`: L0/L1/L2 整合・L3 復号鍵（`fd3` / keystore `ADR-0093`、プロンプト・ログ非露出）・空き容量（APFS `/` 50 GB ガード）を事前検証しマウントを起動。
+- `fork-worktree-mount`: 同一 L0/L1/L2 を共有する新しい L3/L4 を **O(1)** で分岐作成（目標 `< 100 ms`、`target`）。
+- `snapshot-worktree-mount`: Tier A を `F_FULLFSYNC` でコミットし、検証済み L3 CID と `MountBenchRun` を記録。
+- `unmount-worktree`: dirty/in-flight 確認 → `fsmonitor`/`serve` 停止 → `umount` → 残留マウント 0 を検証。
+- `reap-worktree-mount`: **`unpushedCommits === 0` かつ `dirtyCount === 0` かつ active lease なし** のときのみ L3/L4 を回収（fail-closed、保護対象データ削除禁止）。
+
+---
+
+## 9. 脅威モデル・`AWAI-18` 反証可能な受入基準・ロードマップ（M0–M5）
+
+### 脅威と対策
+- **鍵漏洩（`ADR-0093`）**: 鍵は `fd3` または keystore 経由でデーモンに渡し、OSDK オブジェクト・ログ・CID・`MountBenchRun` には鍵フィンガープリントのみ記録する。
+- **L4 喪失**: L4 は再生成可能なファイル専用（ソースコード・未 push コミットの L4 配置をポリシーで禁止）。
+- **Symlink 境界逸脱**: L1/L2/L3 内の symlink によるホストファイル読み書きを `allowOutsideSymlink=false` の検証で遮断。
+- **旧リーダー破損**: `awai-graph-v2` はヘッダ version で識別し、旧 v1 バイナリは fail-closed で拒否する。
+- **電源断・クラッシュ**: Tier A は `F_FULLFSYNC` 後にのみ `OK` を返す。`SIGKILL` 模擬試験で承認済み最新コミットが 100% 検証可能であることを確認する。
+
+### 反証条件（`AWAI-18` — 満たさなければ採用見送り・公開記載）
+- `pnpm install --offline` / `node_modules/.bin/*` が symlink 経由で 1 件でも失敗する
+- L1→L3 copy-up で inode が変わり、`git status` やエディタが誤検知する
+- `dirty` `git status`（1 ファイル編集後）が現行 `120.5–145.1 ms` から改善せず、APFS + `fsmonitor`（`111.7 ms`）を継続的に上回る
+- `awaifs-wal` v2 検索で raw `rg` 比の取りこぼし（偽陰性）が 1 件でも発生する
+- 3 層 `SIGKILL` 試験で承認済み Tier A データが 1 バイトでも失われる
+
+### 段階導入ロードマップ（M0–M5）
+
+| 段階 | スコープ | 受入検証 | ロールバック / ゲート |
+| --- | --- | --- | --- |
+| **M0** | 本設計書 PR（`docs/mount-v2.md`）+ `osdk/ontology.mts` 型定義・単体テスト | `pnpm --dir osdk run check` | revert で即時復帰（`requiresOwner: false`） |
+| **M1** | `awai-graph-v2`（`NF3LNK` symlink）+ `native/mount.mts` `READLINK`/`SYMLINK` + `pnpm` E2E | `mount_test.py` + `pnpm install --offline` + v1 互換テスト | v1 読取不変、`awai-graph-v2` オプトイン維持 |
+| **M2** | Split Durability Tier（L4 分離）+ 安定 64-bit `inodeMap` + 型付き whiteout | dirty `git status` A/B ベンチ（`bench/mount.py`）+ `SIGKILL` 試験 | 環境変数で全 Tier A モードへ切戻し可能 |
+| **M3** | 5 層 CoW（L0/L1/L2 共有 + L3 分岐）+ `awaifs-wal` v2 階層 `FilterSlab` 統合 | 10 worktree 同時マウントのディスク/RSS/fork 時間実測 | 単一ドライブマウントへ切戻し可能 |
+| **M4** | Linux FUSE3（`gad`）＋ `FUSE_PASSTHROUGH` 検証、次いで Cuttlefish `virtio-fs` 限定投影 | `gad` 上で worker 1 タスク完走・`mounts: []` 保全確認 | NFSv3 / 既存 sandbox 経路維持 |
+| **M5** | 実測公開（`awai.network/research/storage/` 更新、生 JSON + SHA-256 + 敗北条件） | `handan-deploy-policy.mts`（deploy-gate + live HTTP probe） | 前版 Worker へ即時ロールバック |
+
+**オーナーゲートに残る項目（`requiresOwner: true`）:** macOS File Provider / FSKit の Apple 署名・entitlement、実ディスク（`/dev/disk*`）へのフォーマット、独立第三者セキュリティ監査、有償外部クラウドの追加契約。

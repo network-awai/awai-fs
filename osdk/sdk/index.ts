@@ -1,7 +1,12 @@
 export {
+  forkWorktreeMount,
+  mountWorktree,
   pinSourceLock,
+  reapWorktreeMount,
   recordBenchmarkRun,
   sealForestRoot,
+  snapshotWorktreeMount,
+  unmountWorktree,
   validateHashOracle,
   verifyCiphertextPack,
   wrapCustodyEnvelope,
@@ -17,9 +22,14 @@ export {
   CustodyEnvelope,
   RepositoryAnchor,
   HashOracle,
+  MountBenchRun,
+  MountDesignDecision,
+  MountLayer,
+  MountTierPolicy,
   SekaiShushuDomain,
   PrivateForestRoot,
   SourceLock,
+  WorktreeMount,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';

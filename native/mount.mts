@@ -32,6 +32,8 @@ const NFS3ERR_NOTSUPP = 10004;
 
 const NF3REG = 1;
 const NF3DIR = 2;
+const NF3LNK = 5;
+const SYMLINK_TARGET_MAX_BYTES = 1024;
 
 const UNSTABLE = 0;
 const FILE_SYNC = 2;
@@ -207,6 +209,18 @@ interface DirNode {
   children: Map<string, bigint>;
 }
 
+interface SymlinkNode {
+  kind: "symlink";
+  ino: bigint;
+  mode: number;
+  mtimeMs: number;
+  ctimeMs: number;
+  target: string;
+  dirty: boolean;
+  committed: boolean;
+  paths: Set<string>;
+}
+
 interface FileNode {
   kind: "file";
   ino: bigint;
@@ -222,12 +236,14 @@ interface FileNode {
   writeError?: number;
 }
 
-type FsNode = DirNode | FileNode;
+type FsNode = DirNode | FileNode | SymlinkNode;
 
 interface CommittedEntry {
   size: number;
   mtimeMs: number;
   mode: number;
+  kind?: "file" | "symlink";
+  target?: string;
 }
 
 interface MountOptions {
@@ -241,6 +257,7 @@ interface MountOptions {
   stagingDir: string;
   readyFile?: string;
   doMount: boolean;
+  allowOutsideSymlink?: boolean;
 }
 
 // ---- Persistent read-session client to `awaifs serve` --------------------------------------------------------
@@ -605,8 +622,17 @@ export class AwaiMountServer {
       const size = Number(line.slice(0, s1));
       const mtimeMs = Number(line.slice(s1 + 1, s2));
       const mode = Number(line.slice(s2 + 1, s3)) & 0o777;
-      const relPath = line.slice(s3 + 1);
-      out.set(relPath, { size, mtimeMs, mode });
+      const rest = line.slice(s3 + 1);
+      if (rest.startsWith('L ')) {
+        const body = rest.slice(2);
+        const sp = body.indexOf(' ');
+        if (sp < 0) continue;
+        const relPath = body.slice(0, sp);
+        const target = body.slice(sp + 1);
+        out.set(relPath, { size, mtimeMs, mode, kind: 'symlink', target });
+      } else {
+        out.set(rest, { size, mtimeMs, mode });
+      }
     }
     return out;
   }
@@ -628,7 +654,7 @@ export class AwaiMountServer {
     for (const [relPath] of prev) {
       if (!next.has(relPath)) {
         const existing = this.resolvePath(relPath);
-        if (existing && existing.kind === "file" && !existing.dirty) {
+        if (existing && (existing.kind === "file" || existing.kind === "symlink") && !existing.dirty) {
           this.unlinkPathFromTree(relPath);
           this.recordFsmon(relPath);
         }
@@ -639,18 +665,29 @@ export class AwaiMountServer {
     for (const [relPath, entry] of next) {
       const old = prev.get(relPath);
       const changed =
-        !old || old.size !== entry.size || old.mtimeMs !== entry.mtimeMs || old.mode !== entry.mode;
+        !old || old.size !== entry.size || old.mtimeMs !== entry.mtimeMs || old.mode !== entry.mode || old.kind !== entry.kind || old.target !== entry.target;
       const existing = this.resolvePath(relPath);
       if (!existing) {
-        this.insertCommittedFile(relPath, entry);
+        this.insertCommittedEntry(relPath, entry);
         if (changed) this.recordFsmon(relPath);
-      } else if (existing.kind === "file" && !existing.dirty && changed) {
+      } else if (existing.kind === "symlink" && entry.kind === "symlink" && !existing.dirty && changed) {
+        existing.target = entry.target ?? "";
+        existing.mtimeMs = entry.mtimeMs;
+        existing.ctimeMs = Date.now();
+        existing.mode = entry.mode;
+        existing.committed = true;
+        this.recordFsmon(relPath);
+      } else if (existing.kind === "file" && entry.kind !== "symlink" && !existing.dirty && changed) {
         existing.size = entry.size;
         existing.mtimeMs = entry.mtimeMs;
         existing.ctimeMs = Date.now();
         existing.mode = entry.mode;
         existing.data = null;
         existing.committed = true;
+        this.recordFsmon(relPath);
+      } else if (changed && existing && existing.kind !== "dir" && !existing.dirty) {
+        this.unlinkPathFromTree(relPath);
+        this.insertCommittedEntry(relPath, entry);
         this.recordFsmon(relPath);
       }
     }
@@ -741,6 +778,26 @@ export class AwaiMountServer {
     return file;
   }
 
+  private insertCommittedEntry(relPath: string, entry: CommittedEntry): FsNode {
+    if (entry.kind === "symlink") return this.insertCommittedSymlink(relPath, entry);
+    return this.insertCommittedFile(relPath, entry);
+  }
+
+  private insertCommittedSymlink(relPath: string, entry: CommittedEntry): SymlinkNode {
+    const parent = this.ensureParentDir(relPath);
+    const base = relPath.slice(relPath.lastIndexOf("/") + 1);
+    const ino = this.nextIno++;
+    const node: SymlinkNode = {
+      kind: "symlink", ino, mode: entry.mode || 0o777, mtimeMs: entry.mtimeMs, ctimeMs: entry.mtimeMs,
+      target: entry.target ?? "", dirty: false, committed: true, paths: new Set([relPath]),
+    };
+    this.nodes.set(ino, node);
+    parent.children.set(base, ino);
+    const now = Date.now();
+    parent.mtimeMs = now; parent.ctimeMs = now;
+    return node;
+  }
+
   private resolvePath(relPath: string): FsNode | null {
     if (!relPath) return this.nodes.get(ROOT_INO) ?? null;
     const parts = relPath.split("/");
@@ -784,14 +841,14 @@ export class AwaiMountServer {
     parent.mtimeMs = now;
     parent.ctimeMs = now;
     const node = this.nodes.get(childIno);
-    if (node && node.kind === "file") {
+    if (node && (node.kind === "file" || node.kind === "symlink")) {
       node.paths.delete(relPath);
       if (node.paths.size === 0) this.nodes.delete(childIno);
     }
   }
 
-  private collectSubtreeFiles(node: FsNode, prefix: string, out: Array<{ path: string; node: FileNode }>): void {
-    if (node.kind === "file") {
+  private collectSubtreeFiles(node: FsNode, prefix: string, out: Array<{ path: string; node: FileNode | SymlinkNode }>): void {
+    if (node.kind === "file" || node.kind === "symlink") {
       out.push({ path: prefix, node });
       return;
     }
@@ -957,6 +1014,7 @@ export class AwaiMountServer {
             path: string;
             kind: "add" | "del";
             node?: FileNode;
+            symlinkNode?: SymlinkNode;
             entry?: CommittedEntry;
           }> = [];
 
@@ -977,6 +1035,11 @@ export class AwaiMountServer {
                 node,
                 entry: { size: data.length, mtimeMs, mode },
               });
+            } else if (node && node.kind === "symlink") {
+              const target = node.target;
+              const mtimeMs = Math.max(0, Math.floor(node.mtimeMs));
+              opsParts.push(Buffer.from("L" + relPath + String.fromCharCode(0) + target + String.fromCharCode(0) + mtimeMs + String.fromCharCode(0), "utf8"));
+              committedUpdates.push({ path: relPath, kind: "add", symlinkNode: node, entry: { size: Buffer.byteLength(target, "utf8"), mtimeMs, mode: node.mode & 0o777, kind: "symlink" as const, target } });
             } else if (this.committedFiles.has(relPath)) {
               opsParts.push(Buffer.from(`R${relPath}\0`, "utf8"));
               committedUpdates.push({ path: relPath, kind: "del" });
@@ -1020,7 +1083,11 @@ export class AwaiMountServer {
             this.committedSeq = newSeq;
             this.hasCommit = true;
             for (const u of committedUpdates) {
-              if (u.kind === "add" && u.entry && u.node) {
+              if (u.kind === "add" && u.entry && u.symlinkNode) {
+                this.committedFiles.set(u.path, u.entry);
+                u.symlinkNode.committed = true;
+                u.symlinkNode.dirty = false;
+              } else if (u.kind === "add" && u.entry && u.node) {
                 this.committedFiles.set(u.path, u.entry);
                 u.node.committed = true;
                 u.node.dirty = false;
@@ -1135,9 +1202,9 @@ export class AwaiMountServer {
   // ---- NFSv3 attribute encoding ----
 
   private writeFattr3(w: XdrWriter, node: FsNode): void {
-    const ftype = node.kind === "dir" ? NF3DIR : NF3REG;
+    const ftype = node.kind === "dir" ? NF3DIR : node.kind === "symlink" ? NF3LNK : NF3REG;
     const nlink = node.kind === "dir" ? 2 + node.children.size : Math.max(1, node.paths.size);
-    const size = node.kind === "dir" ? 4096 : node.size;
+    const size = node.kind === "dir" ? 4096 : node.kind === "symlink" ? Buffer.byteLength(node.target, "utf8") : node.size;
     const mSec = Math.floor(node.mtimeMs / 1000);
     const mNsec = Math.floor((node.mtimeMs % 1000) * 1_000_000);
     const cSec = Math.floor(node.ctimeMs / 1000);
@@ -1178,6 +1245,24 @@ export class AwaiMountServer {
 
   private isAppleDoubleSidecar(_parent: DirNode, name: string): boolean {
     return name.startsWith("._") && name.length > 2;
+  }
+
+  private validSymlinkTarget(target: string): boolean {
+    if (target.length === 0) return false;
+    if (target.includes(String.fromCharCode(0))) return false;
+    return Buffer.byteLength(target, "utf8") <= SYMLINK_TARGET_MAX_BYTES;
+  }
+
+  private symlinkResolvesOutside(parentPath: string, target: string): boolean {
+    if (target.startsWith("/")) return true;
+    const parts = (parentPath ? parentPath.split("/") : []).concat(target.split("/"));
+    let depth = 0;
+    for (const part of parts) {
+      if (part === "" || part === ".") continue;
+      if (part === "..") { if (depth === 0) return true; depth--; }
+      else depth++;
+    }
+    return false;
   }
 
   private validSegment(name: string): boolean {
@@ -1373,8 +1458,14 @@ export class AwaiMountServer {
 
       case 5: {
         // READLINK
-        w.u32(NFS3ERR_INVAL);
+        if (!node || node.kind !== "symlink") {
+          w.u32(!node ? NFS3ERR_STALE : NFS3ERR_INVAL);
+          this.writePostOpAttr(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        w.u32(NFS3_OK);
         this.writePostOpAttr(w, node);
+        w.str(node.target);
         return rpcReply(xid, w.finish());
       }
 
@@ -1694,9 +1785,67 @@ export class AwaiMountServer {
         return rpcReply(xid, w.finish());
       }
 
-      case 10:
+      case 10: {
+        // SYMLINK
+        if (!node || node.kind !== "dir") {
+          w.u32(!node ? NFS3ERR_STALE : NFS3ERR_NOTDIR);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        const symName = r.str();
+        const symSattr = r.sattr3();
+        symSattr;
+        const symTarget = r.str();
+        if (!this.validSegment(symName)) {
+          w.u32(symName.length > 255 ? NFS3ERR_NAMETOOLONG : NFS3ERR_INVAL);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        if (!this.validSymlinkTarget(symTarget)) {
+          w.u32(NFS3ERR_NAMETOOLONG);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        if (node.children.has(symName)) {
+          w.u32(NFS3ERR_EXIST);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        const parentPath = this.dirPath(node);
+        if (!this.opts.allowOutsideSymlink && this.symlinkResolvesOutside(parentPath, symTarget)) {
+          w.u32(NFS3ERR_ACCES);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        const symRelPath = this.childPath(node, symName);
+        if (symRelPath.length > 1024) {
+          w.u32(NFS3ERR_NAMETOOLONG);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        const now = Date.now();
+        const sino = this.nextIno++;
+        const link: SymlinkNode = { kind: "symlink", ino: sino, mode: 0o777, mtimeMs: now, ctimeMs: now, target: symTarget, dirty: true, committed: false, paths: new Set([symRelPath]) };
+        this.nodes.set(sino, link);
+        node.children.set(symName, sino);
+        node.mtimeMs = now; node.ctimeMs = now;
+        this.recordFsmon(symRelPath);
+        const symStatus = await this.flushPaths([symRelPath]);
+        if (symStatus !== NFS3_OK) {
+          node.children.delete(symName);
+          this.nodes.delete(sino);
+          w.u32(symStatus);
+          this.writeWcc(w, node);
+          return rpcReply(xid, w.finish());
+        }
+        w.u32(NFS3_OK).u32(1).fh(sino);
+        this.writePostOpAttr(w, link);
+        this.writeWcc(w, node);
+        return rpcReply(xid, w.finish());
+      }
+
       case 11: {
-        // SYMLINK / MKNOD
+        // MKNOD
         w.u32(NFS3ERR_NOTSUPP);
         this.writeWcc(w, node);
         return rpcReply(xid, w.finish());
@@ -1717,7 +1866,7 @@ export class AwaiMountServer {
           return rpcReply(xid, w.finish());
         }
         const child = this.nodes.get(cino);
-        if (!child || child.kind !== "file") {
+        if (!child || child.kind === "dir") {
           w.u32(NFS3ERR_ISDIR);
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
@@ -1865,8 +2014,10 @@ export class AwaiMountServer {
         const toPath = this.childPath(toDir, toName);
 
         // Pre-load clean file contents before moving paths so flush can save them under the new paths.
-        const movedFiles: Array<{ oldPath: string; newPath: string; node: FileNode }> = [];
-        if (src.kind === "file") {
+        const movedFiles: Array<{ oldPath: string; newPath: string; node: FileNode | SymlinkNode }> = [];
+        if (src.kind === "symlink") {
+          movedFiles.push({ oldPath: fromPath, newPath: toPath, node: src });
+        } else if (src.kind === "file") {
           try {
             await this.ensureFileData(src);
           } catch {
@@ -1877,9 +2028,14 @@ export class AwaiMountServer {
           }
           movedFiles.push({ oldPath: fromPath, newPath: toPath, node: src });
         } else {
-          const sub: Array<{ path: string; node: FileNode }> = [];
+          const sub: Array<{ path: string; node: FileNode | SymlinkNode }> = [];
           this.collectSubtreeFiles(src, fromPath, sub);
           for (const item of sub) {
+            if (item.node.kind === "symlink") {
+              const suffix2 = item.path.slice(fromPath.length);
+              movedFiles.push({ oldPath: item.path, newPath: toPath + suffix2, node: item.node });
+              continue;
+            }
             try {
               await this.ensureFileData(item.node);
             } catch {
@@ -1896,7 +2052,7 @@ export class AwaiMountServer {
         // Apply rename in memory
         fromDir.children.delete(fromName);
         if (dst) {
-          if (dst.kind === "file") {
+          if (dst.kind === "file" || dst.kind === "symlink") {
             dst.paths.delete(toPath);
             if (dst.paths.size === 0) this.nodes.delete(dst.ino);
           } else {
@@ -1939,7 +2095,7 @@ export class AwaiMountServer {
             if (dst) {
               toDir.children.set(toName, dst.ino);
               this.nodes.set(dst.ino, dst);
-              if (dst.kind === "file") dst.paths.add(toPath);
+              if (dst.kind === "file" || dst.kind === "symlink") dst.paths.add(toPath);
             }
             fromDir.children.set(fromName, src.ino);
             if (src.kind === "dir") {
@@ -2140,7 +2296,7 @@ export class AwaiMountServer {
         // FSINFO
         w.u32(NFS3_OK);
         this.writePostOpAttr(w, node ?? this.nodes.get(ROOT_INO));
-        // rtmax, rtpref, rtmult, wtmax, wtpref, wtmult, dtpref, maxfilesize, time_delta(0, 1ms), properties (LINK|HOMOGENEOUS|CANSETTIME = 0x19)
+        // rtmax, rtpref, rtmult, wtmax, wtpref, wtmult, dtpref, maxfilesize, time_delta(0, 1ms), properties (LINK|SYMLINK|HOMOGENEOUS|CANSETTIME|TRUNC = 0x3d)
         w.u32(131072)
           .u32(65536)
           .u32(4096)
@@ -2151,7 +2307,7 @@ export class AwaiMountServer {
           .u64(1n << 40n)
           .u32(0)
           .u32(1_000_000)
-          .u32(0x19);
+          .u32(0x3d);
         return rpcReply(xid, w.finish());
       }
 
@@ -2159,7 +2315,7 @@ export class AwaiMountServer {
         // PATHCONF
         w.u32(NFS3_OK);
         this.writePostOpAttr(w, node ?? this.nodes.get(ROOT_INO));
-        // linkmax, name_max, no_trunc, chown_restricted, case_insensitive, case_preserving
+        // linkmax (symlink target max), name_max, no_trunc, chown_restricted, case_insensitive, case_preserving
         w.u32(1024).u32(255).u32(1).u32(1).u32(0).u32(1);
         return rpcReply(xid, w.finish());
       }

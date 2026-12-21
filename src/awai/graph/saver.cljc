@@ -38,7 +38,7 @@
      (defn- walk [dir under visit]
        (doseq [entry (fs/readdirSync dir #js {:withFileTypes true})]
          (let [file (str dir "/" (.-name entry)) name (if (= under "") (.-name entry) (str under "/" (.-name entry)))]
-           (cond (.isDirectory entry) (walk file name visit) (.isFile entry) (visit name file)))))
+           (cond (.isDirectory entry) (walk file name visit) (.isFile entry) (visit name file) (.isSymbolicLink entry) (visit name file)))))
      (defn changed
        "What differs in `dir` from `head`, as `drive/commit!` takes it. (add! source) may replace each source."
        [d head dir add!]
@@ -49,7 +49,7 @@
                  (let [stat (fs/lstatSync file) old (.get saved name)]
                    (when old (.delete saved name))
                    (when-not (and old (= (js/Math.floor (.-mtimeMs stat)) (aget old 1)) (= (.-size stat) (aget old 0)))
-                     (vswap! changes assoc! name (add! (source-of file stat)))))))
+                     (vswap! changes assoc! name (if (= 40960 (bit-and 61440 (.-mode stat))) {:symlink (fs/readlinkSync file) :mtime (js/Math.floor (.-mtimeMs stat)) :mode 511} (add! (source-of file stat))))))))
          (.forEach saved (fn [_ name] (vswap! changes assoc! name nil)))
          (persistent! @changes)))
      (defn one-file

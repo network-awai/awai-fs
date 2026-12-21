@@ -815,6 +815,78 @@ try:
             mk_rec.stop()
         check(f"kill-{kind}-recover: final verify", run_awaifs("verify", kdrv, KEY).returncode == 0)
 
+    # AWAI-4595 M1 symlink E2E (folder+disk durable, git tracked, fsmonitor, invalid, pnpm chain)
+    for kind in ("folder", "disk"):
+        sdrv = os.path.join(W, f"symlink-{kind}")
+        smnt = os.path.join(W, f"mnt-symlink-{kind}")
+        if kind == "disk":
+            check(f"symlink-{kind}: format", run_awaifs("format", sdrv, "32").returncode == 0)
+        sm = MountedDrive(sdrv, KEY, smnt, f"symlink-{kind}")
+        sm.start()
+        try:
+            write_fsync(os.path.join(smnt, "real.txt"), b"payload-bytes")
+            os.mkdir(os.path.join(smnt, "dir"))
+            write_fsync(os.path.join(smnt, "dir", "inner.txt"), b"inner")
+            os.symlink("real.txt", os.path.join(smnt, "link-rel"))
+            os.symlink("dir/inner.txt", os.path.join(smnt, "link-nested"))
+            os.symlink("no-such-target", os.path.join(smnt, "link-dangling"))
+            check(f"symlink-{kind}: readlink relative", os.readlink(os.path.join(smnt, "link-rel")) == "real.txt")
+            check(f"symlink-{kind}: readlink nested", os.readlink(os.path.join(smnt, "link-nested")) == "dir/inner.txt")
+            check(f"symlink-{kind}: readlink dangling", os.readlink(os.path.join(smnt, "link-dangling")) == "no-such-target")
+            import stat as _stat
+            check(f"symlink-{kind}: lstat is symlink", _stat.S_ISLNK(os.lstat(os.path.join(smnt, "link-rel")).st_mode))
+            check(f"symlink-{kind}: follow reads target", open(os.path.join(smnt, "link-rel"), "rb").read() == b"payload-bytes")
+            os.rename(os.path.join(smnt, "link-rel"), os.path.join(smnt, "link-moved"))
+            check(f"symlink-{kind}: rename preserved", os.readlink(os.path.join(smnt, "link-moved")) == "real.txt")
+            write_fsync(os.path.join(smnt, "real2.txt"), b"second")
+            os.symlink("real2.txt", os.path.join(smnt, "link-repl"))
+            os.rename(os.path.join(smnt, "link-moved"), os.path.join(smnt, "link-repl"))
+            check(f"symlink-{kind}: overwrite-rename", os.readlink(os.path.join(smnt, "link-repl")) == "real.txt")
+            os.unlink(os.path.join(smnt, "link-dangling"))
+            check(f"symlink-{kind}: unlink", not os.path.lexists(os.path.join(smnt, "link-dangling")))
+            lst = run_awaifs("list", sdrv, KEY)
+            check(f"symlink-{kind}: list L", lst.returncode == 0 and b"L link-repl real.txt" in lst.stdout, lst.stdout[:400])
+            check(f"symlink-{kind}: git init", run_git(smnt, "init", "-q").returncode == 0)
+            check(f"symlink-{kind}: git add", run_git(smnt, "add", "link-repl", "real.txt", "real2.txt").returncode == 0)
+            check(f"symlink-{kind}: git commit", run_git(smnt, "commit", "-qm", "links").returncode == 0)
+            tok_after, _p = query_fsmonitor(sm.fsock, "")
+            os.symlink("real.txt", os.path.join(smnt, "link-fsmon"))
+            _t2, paths2 = query_fsmonitor(sm.fsock, tok_after or "")
+            check(f"symlink-{kind}: fsmonitor", paths2 is not None and "link-fsmon" in paths2, paths2)
+            store_rel = os.path.join(".pnpm", "pkg@1.0.0", "node_modules", "pkg")
+            os.makedirs(os.path.join(smnt, store_rel), exist_ok=True)
+            write_fsync(os.path.join(smnt, store_rel, "cli.js"), b"process.stdout.write('pnpm-e2e-ok')")
+            os.makedirs(os.path.join(smnt, "node_modules", ".bin"), exist_ok=True)
+            shim = os.path.join(smnt, "node_modules", ".bin", "pkg")
+            write_fsync(shim, ("#!/bin/sh\nexec node \"" + os.path.join(smnt, store_rel, "cli.js") + "\" \"$@\"\n").encode())
+            os.chmod(shim, 0o755)
+            out = subprocess.run([shim], capture_output=True, text=True)
+            check(f"symlink-{kind}: pnpm shim", out.returncode == 0 and "pnpm-e2e-ok" in out.stdout, out.stdout, out.stderr)
+        finally:
+            sm.stop()
+        sm2 = MountedDrive(sdrv, KEY, smnt, f"symlink-{kind}-remount")
+        sm2.start()
+        try:
+            check(f"symlink-remount-{kind}: survives", os.readlink(os.path.join(smnt, "link-repl")) == "real.txt")
+            check(f"symlink-remount-{kind}: fsmon survives", os.readlink(os.path.join(smnt, "link-fsmon")) == "real.txt")
+        finally:
+            sm2.stop()
+        check(f"symlink-{kind}: verify", run_awaifs("verify", sdrv, KEY).returncode == 0)
+    inv_drv = os.path.join(W, "symlink-invalid")
+    inv_mnt = os.path.join(W, "mnt-symlink-invalid")
+    im = MountedDrive(inv_drv, KEY, inv_mnt, "symlink-invalid")
+    im.start()
+    try:
+        refused = False
+        try:
+            os.symlink("x" * 2000, os.path.join(inv_mnt, "toolong"))
+        except OSError:
+            refused = True
+        check("symlink-invalid: refused", refused)
+        check("symlink-invalid: no entry", not os.path.lexists(os.path.join(inv_mnt, "toolong")))
+    finally:
+        im.stop()
+
 finally:
     for mnt in list(active_mounts):
         force_umount(mnt)
