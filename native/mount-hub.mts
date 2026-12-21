@@ -28,6 +28,8 @@ import {
 export interface HubAttachRequest {
   mountPath: string;
   deltaDrive: string;
+  transport?: string;
+  fuseSocket?: string;
   scratchDir?: string;
   stagingDir?: string;
   fsmonitorSocket?: string;
@@ -39,6 +41,7 @@ export interface HubAttachResult {
   ok: boolean;
   mountPath?: string;
   port?: number;
+  fuseSocket?: string;
   filterStats?: unknown;
   error?: string;
 }
@@ -61,6 +64,8 @@ export interface HubStats {
 
 export interface HubOptions {
   awaifsBin: string;
+  fuseProxyBin?: string;
+  fusermount3Bin?: string;
   keyPath: string;
   baseDrive: string;
   baseKey: string;
@@ -75,6 +80,10 @@ export interface HubOptions {
 interface AttachedMount {
   server: AwaiMountServer;
   mountPath: string;
+  transport?: string;
+  fuseSocket?: string;
+  fuseProxyProc?: ReturnType<typeof spawn> | null;
+  fuseParentProc?: ReturnType<typeof spawn> | null;
 }
 
 export class MountHub {
@@ -87,6 +96,7 @@ export class MountHub {
   private baseServeProc: ReturnType<typeof spawn> | null = null;
   private baseServeSocket: string;
   private shuttingDown = false;
+  private attachCounter = 0;
 
   constructor(opts: HubOptions) {
     this.opts = opts;
@@ -144,7 +154,7 @@ export class MountHub {
     if (this.mounts.has(mountPath)) {
       return { ok: false, mountPath, error: "already-attached" };
     }
-    const hubIndex = this.mounts.size;
+    const hubIndex = this.attachCounter++;
     const stagingDir = req.stagingDir
       ? path.resolve(req.stagingDir)
       : path.join(this.opts.hubRoot, "stage-" + hubIndex);
@@ -156,6 +166,10 @@ export class MountHub {
       fs.mkdirSync(path.join(path.resolve(req.deltaDrive), "blocks"), { recursive: true, mode: 0o700 });
     }
     fs.mkdirSync(mountPath, { recursive: true, mode: 0o700 });
+    const transport = (req.transport ?? "nfsv3").toLowerCase();
+    const fuseSocket = req.fuseSocket
+      ? path.resolve(req.fuseSocket)
+      : transport === "fuse3" ? path.join(this.opts.hubRoot, "fuse-" + hubIndex + ".sock") : undefined;
     const server = new AwaiMountServer({
       awaifsBin: this.opts.awaifsBin,
       drivePath: path.resolve(req.deltaDrive),
@@ -173,6 +187,7 @@ export class MountHub {
       searchSocket: req.searchSocket ? path.resolve(req.searchSocket) : undefined,
       sharedSlab: this.sharedSlab,
       sharedSlabFile: this.opts.slabFile,
+      transport,
       readyFile: path.join(stagingDir, 'ready.json'),
     });
     try {
@@ -181,7 +196,16 @@ export class MountHub {
       try { await server.stop(); } catch {}
       return { ok: false, mountPath, error: (err as Error).message };
     }
-    this.mounts.set(mountPath, { server, mountPath });
+    if (transport === "fuse3") {
+      const launched = await this.launchFuse3({ server, mountPath, fuseSocket: fuseSocket! });
+      if (!launched.ok) {
+        try { await server.stop(); } catch {}
+        return { ok: false, mountPath, error: launched.error };
+      }
+      this.mounts.set(mountPath, { server, mountPath, transport, fuseSocket, fuseProxyProc: launched.proxy ?? null, fuseParentProc: launched.parent ?? null });
+      return { ok: true, mountPath, port: server.port, fuseSocket };
+    }
+    this.mounts.set(mountPath, { server, mountPath, transport });
     return { ok: true, mountPath, port: server.port };
   }
 
@@ -190,6 +214,7 @@ export class MountHub {
     const entry = this.mounts.get(mountPath);
     if (!entry) return { ok: false, error: "not-attached" };
     this.mounts.delete(mountPath);
+    await this.stopFuse3(entry).catch(() => {});
     try { await entry.server.stop(); } catch (err) {
       return { ok: false, error: (err as Error).message };
     }
@@ -238,19 +263,125 @@ export class MountHub {
     };
   }
 
+  private async launchFuse3(opts: { server: AwaiMountServer; mountPath: string; fuseSocket: string }): Promise<{ ok: boolean; error?: string; proxy?: ReturnType<typeof spawn>; parent?: ReturnType<typeof spawn> }> {
+    const proxyBin = this.opts.fuseProxyBin;
+    const fusermount3 = this.opts.fusermount3Bin ?? "fusermount3";
+    if (!proxyBin) return { ok: false, error: "fuse3-proxy-bin-missing" };
+    const sock = opts.fuseSocket;
+    try { if (fs.existsSync(sock)) fs.unlinkSync(sock); } catch {}
+    const fuseSrv = net.createServer((conn) => {
+      let buf = "";
+      let chain: Promise<void> = Promise.resolve();
+      conn.on("data", (chunk) => {
+        buf = (buf as string) + chunk.toString("utf8");
+        let idx: number;
+        while ((idx = (buf as string).indexOf("\n")) >= 0) {
+          const line = (buf as string).slice(0, idx);
+          buf = (buf as string).slice(idx + 1);
+          if (!line.trim()) continue;
+          chain = chain.then(async () => {
+            try {
+              const parsed = JSON.parse(line) as Record<string, unknown>;
+              const reply = await this.handleFuse3Request(opts.server, parsed);
+              if (!conn.destroyed) conn.write(JSON.stringify(reply) + "\n");
+            } catch (err) {
+              try { if (!conn.destroyed) conn.write(JSON.stringify({ op: "error", error: -5, message: (err as Error).message }) + "\n"); } catch {}
+            }
+          });
+        }
+      });
+      conn.on("error", () => {});
+    });
+    (this as unknown as { _fuseServers?: Map<string, net.Server> })._fuseServers ??= new Map();
+    (this as unknown as { _fuseServers: Map<string, net.Server> })._fuseServers.set(opts.mountPath, fuseSrv);
+    await new Promise<void>((resolve, reject) => {
+      fuseSrv.on("error", reject);
+      fuseSrv.listen(sock, () => resolve());
+    });
+    // The real parent is native/fuse3/fusermount-parent.py (python3 socketpair +
+    // SCM_RIGHTS). Node has no socketpair/SCM_RIGHTS primitive, so the hub
+    // delegates the fd handoff to that typed helper.
+    const parentBin = this.opts.fusermount3Bin?.includes("parent") ? this.opts.fusermount3Bin : "python3";
+    const helper = path.join(import.meta.dirname, "fuse3", "fusermount-parent.py");
+    const parent = spawn(parentBin, [helper, proxyBin, opts.mountPath, sock, fusermount3], { stdio: ["ignore", "pipe", "pipe"] });
+    let stderrBuf = "";
+    parent.stderr?.on("data", (d) => { stderrBuf += d.toString(); });
+    const ready = await new Promise<boolean>((resolve) => {
+      const to = setTimeout(() => resolve(false), 15000);
+      parent.stdout?.on("data", (d) => {
+        if (d.toString().includes("ready")) { clearTimeout(to); resolve(true); }
+      });
+      parent.on("exit", () => { clearTimeout(to); resolve(false); });
+    });
+    if (!ready) {
+      try { parent.kill("SIGKILL"); } catch {}
+      try { fuseSrv.close(); } catch {}
+      (this as unknown as { _fuseServers: Map<string, net.Server> })._fuseServers.delete(opts.mountPath);
+      return { ok: false, error: "fusermount3-failed:" + stderrBuf.slice(0, 400) };
+    }
+    return { ok: true, parent };
+  }
+  private async stopFuse3(entry: AttachedMount): Promise<void> {
+    const servers = (this as unknown as { _fuseServers?: Map<string, net.Server> })._fuseServers;
+    const srv = servers?.get(entry.mountPath);
+    if (srv) { try { srv.close(); } catch {} servers!.delete(entry.mountPath); }
+    if (entry.fuseProxyProc) { try { entry.fuseProxyProc.kill("SIGTERM"); } catch {} entry.fuseProxyProc = null; }
+    if (entry.fuseParentProc) { try { (entry.fuseParentProc as ReturnType<typeof spawn>).kill("SIGTERM"); } catch {} entry.fuseParentProc = null; }
+    // Reap any leftover mount through fusermount3 -u (rootless; never -f bursts).
+    try { spawnSync(this.opts.fusermount3Bin ?? "fusermount3", ["-u", entry.mountPath], { timeout: 8000 }); } catch {}
+  }
+  async handleFuse3Request(server: AwaiMountServer, req: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const op = String(req.op ?? "");
+    const ino: unknown = req.ino ?? 1;
+    switch (op) {
+      case "lookup": return server.fuseLookup(ino, String(req.name ?? ""));
+      case "getattr": return server.fuseGetattr(ino);
+      case "setattr": return server.fuseSetattr(ino, Number(req.valid ?? 0), Number(req.size ?? 0), Number(req.mtimeSec ?? 0), Number(req.mode ?? 0));
+      case "readlink": return server.fuseReadlink(ino);
+      case "mkdir": return server.fuseMkdir(ino, String(req.name ?? ""), Number(req.mode ?? 0o755));
+      case "unlink": return server.fuseUnlink(ino, String(req.name ?? ""));
+      case "rmdir": return server.fuseRmdir(ino, String(req.name ?? ""));
+      case "symlink": return server.fuseSymlink(ino, String(req.name ?? ""), String(req.target ?? ""));
+      case "rename": return server.fuseRename(ino, String(req.name ?? ""), (req.newDir ?? ino), String(req.newName ?? ""));
+      case "link": return server.fuseLink((req.oldIno ?? ino), ino, String(req.name ?? ""));
+      case "create": return server.fuseCreate(ino, String(req.name ?? ""), Number(req.flags ?? 0), Number(req.mode ?? 0o644));
+      case "open": return server.fuseOpen(ino, Number(req.flags ?? 0));
+      case "read": return server.fuseRead(ino, Number(req.offset ?? 0), Number(req.size ?? 0));
+      case "write": return server.fuseWrite(ino, Number(req.offset ?? 0), String(req.dataHex ?? ""));
+      case "fsync": return server.fuseFsync(ino);
+      case "flush": return server.fuseFlush(ino);
+      case "release": return server.fuseRelease(ino);
+      case "readdir": return server.fuseReaddir(ino, Number(req.offset ?? 0));
+      case "access": return server.fuseAccess(ino, Number(req.mask ?? 0));
+      case "statfs": return server.fuseStatfs();
+      case "lseek": return server.fuseLseek(ino, Number(req.offset ?? 0), Number(req.whence ?? 0));
+      case "error": return { op: "error", error: Number(req.error ?? -38) };
+      default: return { op, error: -38 };
+    }
+  }
+
   async handleRequest(req: Record<string, unknown>): Promise<Record<string, unknown>> {
     const action = String(req.action ?? "");
+    if (action === "fuse3-request") {
+      const mountPath = path.resolve(String(req.mountPath ?? ""));
+      const entry = this.mounts.get(mountPath);
+      if (!entry) return { ok: false, action, error: "not-attached" };
+      const reply = await this.handleFuse3Request(entry.server, (req.fuse ?? {}) as Record<string, unknown>);
+      return { ok: true, action, mountPath, fuse: reply };
+    }
     if (action === "attach-worktree") {
       const r = await this.attach({
         mountPath: String(req.mountPath ?? ""),
         deltaDrive: String(req.deltaDrive ?? ""),
+        transport: req.transport ? String(req.transport) : undefined,
+        fuseSocket: req.fuseSocket ? String(req.fuseSocket) : undefined,
         scratchDir: req.scratchDir ? String(req.scratchDir) : undefined,
         stagingDir: req.stagingDir ? String(req.stagingDir) : undefined,
         fsmonitorSocket: req.fsmonitorSocket ? String(req.fsmonitorSocket) : undefined,
         searchSocket: req.searchSocket ? String(req.searchSocket) : undefined,
         cacheMib: req.cacheMib ? Number(req.cacheMib) : undefined,
       });
-      return { ok: r.ok, action, mountPath: r.mountPath, port: r.port ?? null, error: r.error ?? null };
+      return { ok: r.ok, action, mountPath: r.mountPath, port: r.port ?? null, fuseSocket: (r as HubAttachResult & { fuseSocket?: string }).fuseSocket ?? null, transport: req.transport ? String(req.transport) : "nfsv3", error: r.error ?? null };
     }
     if (action === "detach-worktree") {
       const r = await this.detach(String(req.mountPath ?? ""));
@@ -352,6 +483,8 @@ export function parseHubArgs(argv: readonly string[]): HubOptions {
   let slabFile = "";
   let controlSocket = "";
   let hubRoot = "";
+  let fuseProxyBin: string | undefined;
+  let fusermount3Bin: string | undefined;
   let cacheMib = 128;
   const need = (i: number, flag: string): string => {
     const v = argv[i];
@@ -369,6 +502,8 @@ export function parseHubArgs(argv: readonly string[]): HubOptions {
     else if (a === "--hub-socket" || a === "--control-socket") controlSocket = path.resolve(need(++i, a));
     else if (a === "--hub-root") hubRoot = path.resolve(need(++i, a));
     else if (a === "--cache-mib") cacheMib = Number(need(++i, a));
+    else if (a === "--fuse-proxy-bin") fuseProxyBin = path.resolve(need(++i, a));
+    else if (a === "--fusermount3-bin") fusermount3Bin = need(++i, a);
     else if (a.startsWith("-")) throw new Error("unknown option: " + a);
     else pos.push(a);
   }
@@ -378,7 +513,7 @@ export function parseHubArgs(argv: readonly string[]): HubOptions {
   if (!slabFile) throw new Error("--slab-file is required");
   if (!controlSocket) throw new Error("--hub-socket is required");
   if (!hubRoot) throw new Error("--hub-root is required");
-  return { awaifsBin, keyPath, baseDrive, baseKey, depCasDir, gitObjectsDir, slabFile, controlSocket, hubRoot, cacheMib };
+  return { awaifsBin, keyPath, baseDrive, baseKey, depCasDir, gitObjectsDir, slabFile, controlSocket, hubRoot, cacheMib, fuseProxyBin, fusermount3Bin };
 }
 
 export function usage(): string {

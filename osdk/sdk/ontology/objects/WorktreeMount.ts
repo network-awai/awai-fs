@@ -5,6 +5,7 @@ import type { MountLayer } from './MountLayer.js';
 import type { MountTierPolicy } from './MountTierPolicy.js';
 import type { MountBenchRun } from './MountBenchRun.js';
 import type { MountDesignDecision } from './MountDesignDecision.js';
+import type { VirtioFsProjectionGrant } from './VirtioFsProjectionGrant.js';
 import type {
   PropertyKeys as $PropertyKeys,
   ObjectTypeDefinition as $ObjectTypeDefinition,
@@ -54,6 +55,7 @@ export namespace WorktreeMount {
     readonly designDecision: $SingleLinkAccessor<MountDesignDecision>;
     readonly mountLayers: MountLayer.ObjectSet;
     readonly tierPolicy: $SingleLinkAccessor<MountTierPolicy>;
+    readonly virtioFsGrants: VirtioFsProjectionGrant.ObjectSet;
   }
 
   export interface Props {
@@ -274,6 +276,7 @@ export interface WorktreeMount extends $ObjectTypeDefinition {
       designDecision: $ObjectMetadata.Link<MountDesignDecision, false>;
       mountLayers: $ObjectMetadata.Link<MountLayer, true>;
       tierPolicy: $ObjectMetadata.Link<MountTierPolicy, false>;
+      virtioFsGrants: $ObjectMetadata.Link<VirtioFsProjectionGrant, true>;
     };
     pluralDisplayName: '';
     primaryKeyApiName: 'mountRid';

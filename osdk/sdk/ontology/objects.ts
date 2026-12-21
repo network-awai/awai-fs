@@ -10,4 +10,6 @@ export { MountTierPolicy } from './objects/MountTierPolicy.js';
 export { SekaiShushuDomain } from './objects/SekaiShushuDomain.js';
 export { PrivateForestRoot } from './objects/PrivateForestRoot.js';
 export { SourceLock } from './objects/SourceLock.js';
+export { TransportCapabilityProbe } from './objects/TransportCapabilityProbe.js';
+export { VirtioFsProjectionGrant } from './objects/VirtioFsProjectionGrant.js';
 export { WorktreeMount } from './objects/WorktreeMount.js';

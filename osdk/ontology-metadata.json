@@ -311,6 +311,263 @@
       "rid": "ri.action.fork-worktree-mount",
       "status": "ACTIVE"
     },
+    "grant-virtiofs-projection": {
+      "apiName": "grant-virtiofs-projection",
+      "description": "Grant a fail-closed virtio-fs projection of one verified mounted worktree in ro or rw mode.",
+      "displayName": "Grant VirtioFs Projection",
+      "operations": [
+        {
+          "objectTypeApiName": "VirtioFsProjectionGrant",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "allowOutsideSymlink": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "AllowOutsideSymlink",
+          "required": false,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "expiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ExpiresAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "grantRid": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantRid",
+          "required": true,
+          "typeClasses": []
+        },
+        "hostPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HostPath",
+          "required": false,
+          "typeClasses": []
+        },
+        "mode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Mode",
+          "required": true,
+          "typeClasses": []
+        },
+        "mountPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountPath",
+          "required": true,
+          "typeClasses": []
+        },
+        "mountRid": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountRid",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "org": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Org",
+          "required": true,
+          "typeClasses": []
+        },
+        "repoId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepoId",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "socketPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SocketPath",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "tag": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Tag",
+          "required": false,
+          "typeClasses": []
+        },
+        "ttlSeconds": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "TtlSeconds",
+          "required": true,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.grant-virtiofs-projection",
+      "status": "ACTIVE"
+    },
     "mount-worktree": {
       "apiName": "mount-worktree",
       "description": "Validate and mount an AWAI-4595 worktree mount record. Evaluated by osdk/mount-policy.mts before execution.",
@@ -814,6 +1071,227 @@
         }
       },
       "rid": "ri.action.pin-source-lock",
+      "status": "ACTIVE"
+    },
+    "probe-transport-capabilities": {
+      "apiName": "probe-transport-capabilities",
+      "description": "Probe FUSE3 and virtio-fs transport capabilities on the host and record the honest passthrough verdict.",
+      "displayName": "Probe Transport Capabilities",
+      "operations": [
+        {
+          "objectTypeApiName": "TransportCapabilityProbe",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "crosvm": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "Crosvm",
+          "required": false,
+          "typeClasses": []
+        },
+        "devFuse": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "DevFuse",
+          "required": false,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "fusermount3": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "Fusermount3",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "kernelAtLeast69": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "KernelAtLeast69",
+          "required": false,
+          "typeClasses": []
+        },
+        "kernelRelease": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "KernelRelease",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "passthroughReason": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PassthroughReason",
+          "required": false,
+          "typeClasses": []
+        },
+        "passthroughVerdict": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "PassthroughVerdict",
+          "required": false,
+          "typeClasses": []
+        },
+        "probeRid": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ProbeRid",
+          "required": true,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        },
+        "virtiofsd": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "Virtiofsd",
+          "required": false,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.probe-transport-capabilities",
       "status": "ACTIVE"
     },
     "reap-worktree-mount": {
@@ -1328,6 +1806,263 @@
         }
       },
       "rid": "ri.action.record-benchmark-run",
+      "status": "ACTIVE"
+    },
+    "revoke-virtiofs-projection": {
+      "apiName": "revoke-virtiofs-projection",
+      "description": "Revoke an active virtio-fs projection grant and restore the default empty mount set.",
+      "displayName": "Revoke VirtioFs Projection",
+      "operations": [
+        {
+          "objectTypeApiName": "VirtioFsProjectionGrant",
+          "type": "createObject"
+        }
+      ],
+      "parameters": {
+        "allowOutsideSymlink": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "AllowOutsideSymlink",
+          "required": false,
+          "typeClasses": []
+        },
+        "canonicalTargetId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "CanonicalTargetId",
+          "required": false,
+          "typeClasses": []
+        },
+        "createdAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "CreatedAt",
+          "required": true,
+          "typeClasses": []
+        },
+        "egressPermitted": {
+          "dataType": {
+            "type": "boolean"
+          },
+          "description": "",
+          "displayName": "EgressPermitted",
+          "required": true,
+          "typeClasses": []
+        },
+        "executionMode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ExecutionMode",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "VALIDATE_ONLY",
+                    "value": "VALIDATE_ONLY"
+                  },
+                  {
+                    "displayName": "VALIDATE_AND_EXECUTE",
+                    "value": "VALIDATE_AND_EXECUTE"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "expiresAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "ExpiresAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "governanceStatus": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GovernanceStatus",
+          "required": true,
+          "typeClasses": [],
+          "validation": {
+            "defaultValidation": {
+              "allowedValues": {
+                "options": [
+                  {
+                    "displayName": "admitted",
+                    "value": "admitted"
+                  },
+                  {
+                    "displayName": "passed",
+                    "value": "passed"
+                  },
+                  {
+                    "displayName": "recorded",
+                    "value": "recorded"
+                  },
+                  {
+                    "displayName": "blocked",
+                    "value": "blocked"
+                  }
+                ],
+                "otherValuesAllowed": false,
+                "type": "oneOf"
+              }
+            }
+          }
+        },
+        "grantRid": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "GrantRid",
+          "required": true,
+          "typeClasses": []
+        },
+        "hostPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "HostPath",
+          "required": false,
+          "typeClasses": []
+        },
+        "mode": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Mode",
+          "required": false,
+          "typeClasses": []
+        },
+        "mountPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountPath",
+          "required": false,
+          "typeClasses": []
+        },
+        "mountRid": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "MountRid",
+          "required": true,
+          "typeClasses": []
+        },
+        "ontologyVerificationState": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "OntologyVerificationState",
+          "required": false,
+          "typeClasses": []
+        },
+        "org": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Org",
+          "required": false,
+          "typeClasses": []
+        },
+        "repoId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepoId",
+          "required": false,
+          "typeClasses": []
+        },
+        "repositoryAnchorId": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "RepositoryAnchorId",
+          "required": false,
+          "typeClasses": []
+        },
+        "socketPath": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "SocketPath",
+          "required": false,
+          "typeClasses": []
+        },
+        "state": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "State",
+          "required": false,
+          "typeClasses": []
+        },
+        "tag": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "Tag",
+          "required": false,
+          "typeClasses": []
+        },
+        "ttlSeconds": {
+          "dataType": {
+            "type": "integer"
+          },
+          "description": "",
+          "displayName": "TtlSeconds",
+          "required": false,
+          "typeClasses": []
+        },
+        "updatedAt": {
+          "dataType": {
+            "type": "timestamp"
+          },
+          "description": "",
+          "displayName": "UpdatedAt",
+          "required": false,
+          "typeClasses": []
+        },
+        "validationDigest": {
+          "dataType": {
+            "type": "string"
+          },
+          "description": "",
+          "displayName": "ValidationDigest",
+          "required": true,
+          "typeClasses": []
+        }
+      },
+      "rid": "ri.action.revoke-virtiofs-projection",
       "status": "ACTIVE"
     },
     "seal-forest-root": {
@@ -5196,6 +5931,560 @@
       },
       "sharedPropertyTypeMapping": {}
     },
+    "TransportCapabilityProbe": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [],
+      "objectType": {
+        "aliases": [],
+        "apiName": "TransportCapabilityProbe",
+        "datasources": [],
+        "description": "AWAI-4595 M4 recorded host capability probe for FUSE3 and virtio-fs transport availability.",
+        "displayName": "Transport Capability Probe",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "probeRid",
+        "properties": {
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.TransportCapabilityProbe.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.TransportCapabilityProbe.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "crosvm": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "Crosvm",
+            "rid": "ri.TransportCapabilityProbe.crosvm",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "devFuse": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "DevFuse",
+            "rid": "ri.TransportCapabilityProbe.devFuse",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.TransportCapabilityProbe.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.TransportCapabilityProbe.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "fusermount3": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "Fusermount3",
+            "rid": "ri.TransportCapabilityProbe.fusermount3",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.TransportCapabilityProbe.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "kernelAtLeast69": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "KernelAtLeast69",
+            "rid": "ri.TransportCapabilityProbe.kernelAtLeast69",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "kernelRelease": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "KernelRelease",
+            "rid": "ri.TransportCapabilityProbe.kernelRelease",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.TransportCapabilityProbe.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "passthroughReason": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PassthroughReason",
+            "rid": "ri.TransportCapabilityProbe.passthroughReason",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "passthroughVerdict": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "PassthroughVerdict",
+            "rid": "ri.TransportCapabilityProbe.passthroughVerdict",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "probeRid": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ProbeRid",
+            "rid": "ri.TransportCapabilityProbe.probeRid",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.TransportCapabilityProbe.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.TransportCapabilityProbe.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.TransportCapabilityProbe.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "virtiofsd": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "Virtiofsd",
+            "rid": "ri.TransportCapabilityProbe.virtiofsd",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.TransportCapabilityProbe",
+        "status": "ACTIVE",
+        "titleProperty": "probeRid"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
+    "VirtioFsProjectionGrant": {
+      "implementsInterfaces": [],
+      "implementsInterfaces2": {
+        "gov.DomainGovernedArtifact": {
+          "actionTypes": {},
+          "links": {},
+          "properties": {},
+          "propertiesV2": {}
+        }
+      },
+      "linkTypes": [
+        {
+          "apiName": "worktreeMount",
+          "cardinality": "ONE",
+          "displayName": "worktreeMount",
+          "foreignKeyPropertyApiName": "mountRid",
+          "linkTypeRid": "ri.WorktreeMount.worktree-mount-has-virtio-fs-grant.VirtioFsProjectionGrant",
+          "objectTypeApiName": "WorktreeMount",
+          "status": "ACTIVE"
+        }
+      ],
+      "objectType": {
+        "aliases": [],
+        "apiName": "VirtioFsProjectionGrant",
+        "datasources": [],
+        "description": "AWAI-4595 M4 fail-closed virtio-fs projection grant. Default Cuttlefish mounts remain empty unless a valid grant is active.",
+        "displayName": "VirtioFs Projection Grant",
+        "icon": {
+          "color": "#2D72D2",
+          "name": "cube",
+          "type": "blueprint"
+        },
+        "pluralDisplayName": "",
+        "primaryKey": "grantRid",
+        "properties": {
+          "allowOutsideSymlink": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "AllowOutsideSymlink",
+            "rid": "ri.VirtioFsProjectionGrant.allowOutsideSymlink",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "canonicalTargetId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "CanonicalTargetId",
+            "rid": "ri.VirtioFsProjectionGrant.canonicalTargetId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "createdAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "CreatedAt",
+            "rid": "ri.VirtioFsProjectionGrant.createdAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "egressPermitted": {
+            "dataType": {
+              "type": "boolean"
+            },
+            "displayName": "EgressPermitted",
+            "rid": "ri.VirtioFsProjectionGrant.egressPermitted",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "executionMode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ExecutionMode",
+            "rid": "ri.VirtioFsProjectionGrant.executionMode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "expiresAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "ExpiresAt",
+            "rid": "ri.VirtioFsProjectionGrant.expiresAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "governanceStatus": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GovernanceStatus",
+            "rid": "ri.VirtioFsProjectionGrant.governanceStatus",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "grantRid": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "GrantRid",
+            "rid": "ri.VirtioFsProjectionGrant.grantRid",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "hostPath": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "HostPath",
+            "rid": "ri.VirtioFsProjectionGrant.hostPath",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mode": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Mode",
+            "rid": "ri.VirtioFsProjectionGrant.mode",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mountPath": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "MountPath",
+            "rid": "ri.VirtioFsProjectionGrant.mountPath",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "mountRid": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "MountRid",
+            "rid": "ri.VirtioFsProjectionGrant.mountRid",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ontologyVerificationState": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "OntologyVerificationState",
+            "rid": "ri.VirtioFsProjectionGrant.ontologyVerificationState",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "org": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Org",
+            "rid": "ri.VirtioFsProjectionGrant.org",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repoId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepoId",
+            "rid": "ri.VirtioFsProjectionGrant.repoId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "repositoryAnchorId": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "RepositoryAnchorId",
+            "rid": "ri.VirtioFsProjectionGrant.repositoryAnchorId",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "socketPath": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "SocketPath",
+            "rid": "ri.VirtioFsProjectionGrant.socketPath",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "state": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "State",
+            "rid": "ri.VirtioFsProjectionGrant.state",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "tag": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "Tag",
+            "rid": "ri.VirtioFsProjectionGrant.tag",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "ttlSeconds": {
+            "dataType": {
+              "type": "integer"
+            },
+            "displayName": "TtlSeconds",
+            "rid": "ri.VirtioFsProjectionGrant.ttlSeconds",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "updatedAt": {
+            "dataType": {
+              "type": "timestamp"
+            },
+            "displayName": "UpdatedAt",
+            "rid": "ri.VirtioFsProjectionGrant.updatedAt",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          },
+          "validationDigest": {
+            "dataType": {
+              "type": "string"
+            },
+            "displayName": "ValidationDigest",
+            "rid": "ri.VirtioFsProjectionGrant.validationDigest",
+            "status": {
+              "type": "active"
+            },
+            "typeClasses": [],
+            "visibility": "NORMAL"
+          }
+        },
+        "rid": "ri.VirtioFsProjectionGrant",
+        "status": "ACTIVE",
+        "titleProperty": "grantRid"
+      },
+      "sharedPropertyTypeMapping": {}
+    },
     "WorktreeMount": {
       "implementsInterfaces": [],
       "implementsInterfaces2": {
@@ -5239,6 +6528,14 @@
           "foreignKeyPropertyApiName": "tierPolicyId",
           "linkTypeRid": "ri.MountDesignDecision.mount-design-decision-for-mount.WorktreeMount",
           "objectTypeApiName": "MountDesignDecision",
+          "status": "ACTIVE"
+        },
+        {
+          "apiName": "virtioFsGrants",
+          "cardinality": "MANY",
+          "displayName": "virtioFsGrants",
+          "linkTypeRid": "ri.WorktreeMount.worktree-mount-has-virtio-fs-grant.VirtioFsProjectionGrant",
+          "objectTypeApiName": "VirtioFsProjectionGrant",
           "status": "ACTIVE"
         }
       ],

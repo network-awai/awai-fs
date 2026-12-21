@@ -181,3 +181,101 @@ export const MOUNT_V2_M35_DESIGN_DECISION = {
     { id: "opt:folder-delta-only-no-shared-daemon", scoreTotal: 113 },
   ],
 } as const;
+
+// AWAI-4595 M4: cross-plane transport probe + fail-closed virtio-fs grant.
+export const MOUNT_V2_M4_DESIGN_DECISION = {
+  decisionId: "awai-fs.mount-v2.m4-fuse3-virtiofs", criteriaSetId: "design-default@2026-12-18.2",
+  chosenOptionId: "opt:thin-fuse3-adapter-hub-rpc-virtiofs-grant", scoreTotal: 149, scoreMax: 160,
+  requiresOwner: false, proposalOnly: true, grantsAuthority: false,
+  options: [
+    { id: "opt:thin-fuse3-adapter-hub-rpc-virtiofs-grant", scoreTotal: 149 },
+    { id: "opt:rust-fuser-full-engine-reimplementation", scoreTotal: 109 },
+    { id: "opt:linux-loopback-nfsv3-root-mount", scoreTotal: 91 },
+  ],
+} as const;
+
+export const OWNED_ORGS: readonly string[] = ["cloud-itonami", "network-awai", "kotoba-lang", "com-junkawasaki"];
+export const EXCLUDED_REPOS: readonly string[] = ["kotoba-lang/hikari-baito-ludo"];
+export const VIRTIOFS_MAX_TTL_SECONDS = 3600;
+export const SENSITIVE_PROJECTION_PATHS: readonly string[] = ["/", "/etc", "/root", "/home", "/var", "/usr", "/bin", "/sbin", "/boot", "/dev", "/proc", "/sys", "/run"];
+export type VirtioFsGrantMode = "ro" | "rw";
+export interface VirtioFsGrantInput {
+  rid?: unknown; mountRid?: unknown; org?: unknown; repoId?: unknown; transport?: unknown;
+  mountPath?: unknown; hostPath?: unknown; mode?: unknown; ttlSeconds?: unknown;
+  expiresAt?: unknown; allowOutsideSymlink?: unknown; verifiedWorktree?: unknown;
+  activeGrant?: unknown; egressPermitted?: unknown; keyRef?: unknown; rawKeyBytes?: unknown;
+  secretHex?: unknown; secretBase64?: unknown;
+}
+export interface VirtioFsGrantResult { ok: boolean; action: string; reasons: string[]; }
+function isSensitivePath(p: string): boolean {
+  const n = p.replace(/\/+$/, "") || "/";
+  if (SENSITIVE_PROJECTION_PATHS.includes(n)) return true;
+  const segs = n.split("/").filter((s) => s.length > 0);
+  if (segs.includes(".ssh") || segs.includes("keystore") || segs.includes("Keychains") || segs.includes(".gnupg")) return true;
+  if (n === "~" || n.startsWith("~/")) return true;
+  return false;
+}
+export function evaluateVirtioFsGrant(input: VirtioFsGrantInput): VirtioFsGrantResult {
+  const reasons: string[] = [];
+  if (!isRecord(input)) return { ok: false, action: "grant-virtiofs-projection", reasons: ["invalid-input"] };
+  if (input.egressPermitted === true) reasons.push("egress-permitted");
+  if (!validateMountRid(input.rid)) reasons.push("invalid-rid");
+  if (input.mountRid !== undefined && !validateMountRid(input.mountRid)) reasons.push("invalid-mount-rid");
+  if (hasRawSecret(input as MountPolicyInput)) reasons.push("raw-secret-forbidden");
+  const org = typeof input.org === "string" ? input.org : "";
+  const repoId = typeof input.repoId === "string" ? input.repoId : "";
+  if (!OWNED_ORGS.includes(org)) reasons.push("non-owned-org");
+  if (EXCLUDED_REPOS.includes(repoId)) reasons.push("excluded-repo");
+  if (repoId && org && !repoId.startsWith(org + "/")) reasons.push("repo-org-mismatch");
+  if (input.transport !== undefined && input.transport !== "virtio-fs") reasons.push("invalid-transport");
+  if (input.mode !== "ro" && input.mode !== "rw") reasons.push("invalid-mode");
+  const path = typeof input.mountPath === "string" ? input.mountPath : "";
+  if (!path || !path.startsWith("/")) reasons.push("invalid-mount-path");
+  if (isSensitivePath(path)) reasons.push("sensitive-path");
+  const host = typeof input.hostPath === "string" ? input.hostPath : "";
+  if (host && isSensitivePath(host)) reasons.push("sensitive-host-path");
+  if (input.allowOutsideSymlink === true) reasons.push("allow-outside-symlink-forbidden");
+  if (input.verifiedWorktree !== true) reasons.push("unverified-worktree");
+  const ttl = input.ttlSeconds;
+  if (typeof ttl !== "number" || !Number.isFinite(ttl) || ttl <= 0) reasons.push("missing-ttl");
+  else if (ttl > VIRTIOFS_MAX_TTL_SECONDS) reasons.push("ttl-exceeds-max");
+  if (input.expiresAt !== undefined && input.expiresAt !== null) {
+    const exp = typeof input.expiresAt === "string" ? Date.parse(input.expiresAt) : NaN;
+    if (!Number.isFinite(exp)) reasons.push("invalid-expiry");
+    else if (exp <= Date.now()) reasons.push("grant-expired");
+  }
+  return { ok: reasons.length === 0, action: "grant-virtiofs-projection", reasons };
+}
+export function evaluateVirtioFsRevoke(input: VirtioFsGrantInput): VirtioFsGrantResult {
+  const reasons: string[] = [];
+  if (!isRecord(input)) return { ok: false, action: "revoke-virtiofs-projection", reasons: ["invalid-input"] };
+  if (!validateMountRid(input.rid)) reasons.push("invalid-rid");
+  if (input.activeGrant !== undefined && input.activeGrant !== true && input.activeGrant !== false) reasons.push("invalid-grant-state");
+  return { ok: reasons.length === 0, action: "revoke-virtiofs-projection", reasons };
+}
+export interface TransportProbeInput {
+  kernelRelease?: unknown; devFuse?: unknown; fusermount3?: unknown; virtiofsd?: unknown;
+  crosvm?: unknown; cc?: unknown; nodeVersion?: unknown;
+}
+export interface TransportProbeResult {
+  kernelRelease: string; kernelAtLeast69: boolean; devFuse: boolean; fusermount3: boolean;
+  virtiofsd: boolean; crosvm: boolean; passthroughVerdict: string; passthroughReason: string;
+}
+export function evaluateTransportProbe(input: TransportProbeInput): TransportProbeResult {
+  const rel = typeof input.kernelRelease === "string" ? input.kernelRelease : "";
+  const m = /^(\d+)\.(\d+)/.exec(rel);
+  const major = m ? Number(m[1]) : 0;
+  const minor = m ? Number(m[2]) : 0;
+  const atLeast69 = major > 6 || (major === 6 && minor >= 9);
+  const devFuse = input.devFuse === true;
+  const fusermount3 = input.fusermount3 === true;
+  let verdict = "NOT SHOWN";
+  let reason = "";
+  if (!rel) { reason = "kernel release missing"; }
+  else if (!atLeast69) { reason = "kernel " + rel + " is below 6.9 (FUSE_PASSTHROUGH requires 6.9+)"; }
+  else if (!devFuse) { reason = "kernel " + rel + " has no /dev/fuse"; }
+  else if (!fusermount3) { reason = "kernel " + rel + " has /dev/fuse but no fusermount3"; }
+  else { verdict = "rootless-cap gated"; reason = "kernel " + rel + " meets 6.9+ and /dev/fuse+fusermount3 exist; FUSE_DEV_IOC_BACKING_OPEN passthrough still requires a backing fd and capability proof, disclosed as rootless-cap gated rather than shown"; }
+  return { kernelRelease: rel, kernelAtLeast69: atLeast69, devFuse, fusermount3, virtiofsd: input.virtiofsd === true, crosvm: input.crosvm === true, passthroughVerdict: verdict, passthroughReason: reason };
+}
+export type MountV2ActionApiName = MountActionApiName | "probe-transport-capabilities" | "grant-virtiofs-projection" | "revoke-virtiofs-projection";
