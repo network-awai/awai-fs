@@ -1,0 +1,65 @@
+{"section": "host", "what": "loadavg_start", "value": [21.39, 30.74, 40.2], "unit": "load", "right": true}
+{"section": "dataset", "what": "base_drive_bytes", "value": 407251, "unit": "bytes", "right": true}
+{"section": "dataset", "what": "dep_cas_bytes", "value": 2050, "unit": "bytes", "right": true}
+{"section": "dataset", "what": "git_objects_bytes", "value": 20, "unit": "bytes", "right": true}
+{"section": "fork", "what": "wt0_fork", "value": 85.72, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 11}
+{"section": "fork", "what": "wt1_fork", "value": 86.713, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 12}
+{"section": "fork", "what": "wt2_fork", "value": 94.665, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 15}
+{"section": "fork", "what": "wt3_fork", "value": 85.101, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 12}
+{"section": "fork", "what": "wt4_fork", "value": 84.148, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 10}
+{"section": "fork", "what": "wt5_fork", "value": 84.9, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 11}
+{"section": "fork", "what": "wt6_fork", "value": 87.749, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 11}
+{"section": "fork", "what": "wt7_fork", "value": 90.099, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 12}
+{"section": "fork", "what": "wt8_fork", "value": 84.12, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 10}
+{"section": "fork", "what": "wt9_fork", "value": 84.651, "unit": "ms", "right": true, "stdout": "{\"action\":\"fork-worktree-mount\",\"phase\":\"VALIDATE_AND_EXECUTE\",\"ok\":true,\"reasons\":[],\"executed\":true}", "stderr": "", "internal_ms": 11}
+{"section": "fork", "what": "fork_median_ms", "value": 85.41, "unit": "ms", "right": true}
+{"section": "fork", "what": "fork_p95_ms", "value": 90.099, "unit": "ms", "right": true}
+{"section": "fork", "what": "fork_target_100ms", "value": true, "unit": "bool", "right": true}
+{"section": "fork", "what": "fork_internal_median_ms", "value": 11.0, "unit": "ms", "right": true}
+{"section": "fork", "what": "fork_internal_p95_ms", "value": 12, "unit": "ms", "right": true}
+{"section": "fork", "what": "fork_internal_target_100ms", "value": true, "unit": "bool", "right": true}
+{"section": "disk", "what": "shared_bytes", "value": 409321, "unit": "bytes", "right": true}
+{"section": "disk", "what": "sum_delta_bytes", "value": 335544320, "unit": "bytes", "right": true}
+{"section": "disk", "what": "scratch_bytes", "value": 0, "unit": "bytes", "right": true}
+{"section": "disk", "what": "cow_total_bytes", "value": 335953641, "unit": "bytes", "right": true}
+{"section": "disk", "what": "full_copies_total_bytes", "value": 4093210, "unit": "bytes", "right": true}
+{"section": "disk", "what": "cow_vs_full_ratio", "value": 82.075838, "unit": "ratio", "right": true}
+{"section": "disk", "what": "wt0_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt1_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt2_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt3_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt4_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt5_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt6_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt7_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt8_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt9_delta_bytes", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "rss", "what": "mount_rss_each_kib", "value": [91584, 90528, 92416, 90800, 90768, 94416, 90224, 93248, 92960, 96944], "unit": "KiB", "right": true}
+{"section": "rss", "what": "mount_rss_total_kib", "value": 923888, "unit": "KiB", "right": true}
+{"section": "filterslab", "what": "wt0_stats", "value": {"sharedEntries": 72, "sharedUniqueFilters": 72, "sharedSlabBytes": 16832, "sharedDedupHits": 0, "deltaEntries": 2, "whiteouts": 0, "deltaUniqueFilters": 3, "deltaSlabBytes": 448, "effectiveEntries": 73, "dedupRatio": 0}, "unit": "json", "right": true}
+{"section": "search", "what": "wt0_wt0-copyup-marker-", "value": 0.409, "unit": "ms", "right": true, "needle": "wt0-copyup-marker-0", "hits": ["d0/f000.txt"], "rg": ["d0/f000.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt0_wt0-new-file-marke", "value": 0.333, "unit": "ms", "right": true, "needle": "wt0-new-file-marker", "hits": ["wt0-new.txt"], "rg": ["wt0-new.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt0_base-file-7-shared", "value": 0.448, "unit": "ms", "right": true, "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_wt5-copyup-marker-", "value": 0.927, "unit": "ms", "right": true, "needle": "wt5-copyup-marker-5", "hits": ["d0/f005.txt"], "rg": ["d0/f005.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_wt5-new-file-marke", "value": 0.314, "unit": "ms", "right": true, "needle": "wt5-new-file-marker", "hits": ["wt5-new.txt"], "rg": ["wt5-new.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_base-file-7-shared", "value": 0.519, "unit": "ms", "right": true, "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_wt9-copyup-marker-", "value": 0.937, "unit": "ms", "right": true, "needle": "wt9-copyup-marker-9", "hits": ["d4/f009.txt"], "rg": ["d4/f009.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_wt9-new-file-marke", "value": 0.341, "unit": "ms", "right": true, "needle": "wt9-new-file-marker", "hits": ["wt9-new.txt"], "rg": ["wt9-new.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_base-file-7-shared", "value": 0.487, "unit": "ms", "right": true, "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "isolation", "what": "wt0_edit_not_seen_by_wt1", "value": true, "unit": "bool", "right": true}
+{"section": "disk", "what": "sum_delta_bytes_after_stop", "value": 335544320, "unit": "bytes", "right": true}
+{"section": "disk", "what": "scratch_bytes_after_stop", "value": 0, "unit": "bytes", "right": true}
+{"section": "disk", "what": "cow_total_bytes_after_stop", "value": 335953641, "unit": "bytes", "right": true}
+{"section": "disk", "what": "cow_vs_full_ratio_after_stop", "value": 82.075838, "unit": "ratio", "right": true}
+{"section": "disk", "what": "wt0_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt1_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt2_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt3_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt4_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt5_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt6_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt7_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt8_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "disk", "what": "wt9_delta_bytes_after_stop", "value": 33554432, "unit": "bytes", "right": true}
+{"section": "cleanup", "what": "stale_mounts", "value": 0, "unit": "count", "right": true, "lines": []}
+{"section": "host", "what": "loadavg_end", "value": [19.48, 29.87, 39.72], "unit": "load", "right": true}
