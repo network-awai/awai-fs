@@ -273,7 +273,7 @@ interface CommittedEntry {
   target?: string;
 }
 
-interface MountOptions {
+export interface MountOptions {
   awaifsBin: string;
   drivePath: string;
   keyPath: string;
@@ -294,6 +294,7 @@ interface MountOptions {
   depCasDir?: string;
   gitObjectsDir?: string;
   searchSocket?: string;
+  transport?: string;
 }
 
 // ---- Persistent read-session client to `awaifs serve` --------------------------------------------------------
@@ -2697,6 +2698,476 @@ export class AwaiMountServer {
     }
   }
 
+
+  // ---- AWAI-4595 M4: FUSE3 facade (Linux gadgets) --------------------------
+  // The thin C proxy (native/fuse3/fuse3-proxy.c) forwards kernel FUSE
+  // requests over the hub Unix socket; the hub routes them to these public
+  // methods. Semantics are exactly the NFSv3 handler's: copy-up with pinned
+  // 64-bit inode, typed whiteout (kind = 2) + Tier A sidecar, L4 Tier B
+  // scratch, FilterSlab search. This facade never invents a second engine.
+  private fuseIno(v: unknown): bigint { try { return BigInt(v as string); } catch { return BigInt(Number(v) || 0); } }
+  // FUSE nodeid mapping: the kernel keys inodes by (nodeid, generation). The
+  // stable 64-bit inode (layer<<56|seq) exceeds what the kernel accepts as a
+  // nodeid for non-root inodes in practice on 7.x (ESTALE on lookup/getattr),
+  // so the FUSE facade maps each stable inode to a small dense nodeid and
+  // back. The mapping is per-mount-session and lossless within the session:
+  // copy-up pinning is by stable inode in inodeMap, unaffected by this layer.
+  private fuseNodeIds = new Map<string, bigint>();
+  private fuseStableByNodeId = new Map<string, string>();
+  private fuseNextNodeId = 2n;
+  private fuseNodeIdFor(stable: bigint): string {
+    const key = stable.toString();
+    let nid = this.fuseNodeIds.get(key);
+    if (nid === undefined) { nid = this.fuseNextNodeId++; this.fuseNodeIds.set(key, nid); this.fuseStableByNodeId.set(nid.toString(), key); }
+    return nid.toString();
+  }
+  private fuseStableIno(v: unknown): bigint {
+    const raw = String(v);
+    const mapped = this.fuseStableByNodeId.get(raw);
+    if (mapped !== undefined) return BigInt(mapped);
+    return this.fuseIno(v);
+  }
+  private fuseAttr(node: FsNode) {
+    const uid = UID; const gid = GID;
+    const sec = (ms: number) => Math.floor(ms / 1000);
+    const nsec = (ms: number) => Math.floor(ms % 1000) * 1_000_000;
+    const nlink = node.kind === "dir" ? 2 + [...node.children.values()].filter((c) => this.nodes.get(c)?.kind !== "whiteout").length : Math.max(1, node.paths.size);
+    const size = node.kind === "dir" ? 4096 : node.kind === "symlink" ? Buffer.byteLength(node.target, "utf8") : node.kind === "whiteout" ? 0 : node.size;
+    const mode = node.kind === "dir" ? (0o040000 | (node.mode & 0o7777))
+      : node.kind === "symlink" ? (0o120000 | (node.mode & 0o777))
+      : (0o100000 | (node.mode & 0o7777));
+    return { ino: this.fuseNodeIdFor(node.ino), size, uid, gid, mode, nlink,
+      mtimeSec: sec(node.mtimeMs), mtimeNsec: nsec(node.mtimeMs),
+      ctimeSec: sec(node.ctimeMs), ctimeNsec: nsec(node.ctimeMs) };
+  }
+  private fuseDirOf(parentIno: bigint): DirNode | null {
+    const n = this.nodes.get(parentIno);
+    return n && n.kind === "dir" ? n : null;
+  }
+  private fuseChildPath(parent: DirNode, name: string): string { return this.childPath(parent, name); }
+  private static fuseErr(status: number): number {
+    switch (status) {
+      case NFS3ERR_NOENT: return -2;
+      case NFS3ERR_PERM: return -1;
+      case NFS3ERR_IO: return -5;
+      case NFS3ERR_ACCES: return -13;
+      case NFS3ERR_EXIST: return -17;
+      case NFS3ERR_NOTDIR: return -20;
+      case NFS3ERR_ISDIR: return -21;
+      case NFS3ERR_INVAL: return -22;
+      case NFS3ERR_NOSPC: return -28;
+      case NFS3ERR_NAMETOOLONG: return -36;
+      case NFS3ERR_NOTEMPTY: return -39;
+      case NFS3ERR_STALE: return -116;
+      case NFS3ERR_NOTSUPP: return -95;
+      default: return status === NFS3_OK ? 0 : -5;
+    }
+  }
+  async fuseLookup(parentIno: unknown, name: string): Promise<Record<string, unknown>> {
+    this.checkDriveHealth(false);
+    if (this.driveCorrupted) return { op: "lookup", error: -5 };
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "lookup", error: -20 };
+    if (!this.validSegment(name)) return { op: "lookup", error: -22 };
+    const cino = parent.children.get(name);
+    const child = cino !== undefined ? this.nodes.get(cino) : undefined;
+    if (!child || child.kind === "whiteout") return { op: "lookup", error: -2 };
+    return { op: "lookup", error: 0, ...this.fuseAttr(child) };
+  }
+  async fuseGetattr(ino: unknown): Promise<Record<string, unknown>> {
+    this.checkDriveHealth(false);
+    if (this.driveCorrupted) return { op: "getattr", error: -5 };
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "getattr", error: -116 };
+    return { op: "getattr", error: 0, ...this.fuseAttr(node) };
+  }
+  async fuseSetattr(ino: unknown, valid: number, size: number, mtimeSec: number, mode: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "setattr", error: -116 };
+    let changed = false;
+    if ((valid & 1) && mode !== node.mode) { node.mode = mode & 0o7777; changed = true; }
+    if ((valid & 8) && node.kind === "file") {
+      if (node.layer !== undefined && node.layer < 3) this.copyUpLayerFile(node);
+      try {
+        const cur = await this.ensureFileData(node);
+        if (size < cur.length) { node.data = Buffer.from(cur.subarray(0, size)); node.size = size; changed = true; }
+        else if (size > cur.length) { const next = Buffer.alloc(size); cur.copy(next, 0); node.data = next; node.size = size; changed = true; }
+      } catch { return { op: "setattr", error: -5 }; }
+    }
+    if ((valid & (32 | 256)) ) { node.mtimeMs = Math.max(0, mtimeSec * 1000); changed = true; }
+    if (changed) {
+      node.ctimeMs = Date.now();
+      if (node.kind === "file") {
+        node.dirty = true;
+        for (const p of node.paths) this.recordFsmon(p);
+        if (node.committed) {
+          const status = await this.flushPaths([...node.paths]);
+          if (status !== NFS3_OK) return { op: "setattr", error: AwaiMountServer.fuseErr(status) };
+        }
+      }
+    }
+    return { op: "setattr", error: 0, ...this.fuseAttr(node) };
+  }
+  async fuseReadlink(ino: unknown): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node) return { op: "readlink", error: -116 };
+    if (node.kind !== "symlink") return { op: "readlink", error: -22 };
+    return { op: "readlink", error: 0, target: node.target };
+  }
+  async fuseMkdir(parentIno: unknown, name: string, mode: number): Promise<Record<string, unknown>> {
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "mkdir", error: -20 };
+    if (!this.validSegment(name)) return { op: "mkdir", error: name.length > 255 ? -36 : -22 };
+    const wi = parent.children.get(name);
+    if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { parent.children.delete(name); this.nodes.delete(wi); }
+    if (parent.children.has(name)) return { op: "mkdir", error: -17 };
+    const now = Date.now();
+    const ino = this.allocIno(1, this.fuseChildPath(parent, name));
+    const dir: DirNode = { kind: "dir", ino, parentIno: parent.ino, name, mode: (mode & 0o777) || 0o755, mtimeMs: now, ctimeMs: now, children: new Map() };
+    this.nodes.set(ino, dir); parent.children.set(name, ino);
+    parent.mtimeMs = now; parent.ctimeMs = now;
+    this.recordFsmon(this.fuseChildPath(parent, name));
+    return { op: "mkdir", error: 0, ...this.fuseAttr(dir) };
+  }
+  async fuseUnlink(parentIno: unknown, name: string): Promise<Record<string, unknown>> {
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "unlink", error: -20 };
+    const cino = parent.children.get(name);
+    if (cino === undefined) return { op: "unlink", error: -2 };
+    const child = this.nodes.get(cino);
+    if (!child || child.kind === "dir") return { op: "unlink", error: child ? -21 : -2 };
+    const relPath = this.fuseChildPath(parent, name);
+    const childLayer = (child as FileNode).layer;
+    const wasCommitted = (this.committedFiles.has(relPath) && this.committedFiles.get(relPath)?.kind !== "whiteout") || (childLayer !== undefined && childLayer < 3);
+    if (wasCommitted && child.paths.size > 1) {
+      parent.children.delete(name); child.paths.delete(relPath);
+    } else if ((wasCommitted || (childLayer !== undefined && childLayer < 3)) && this.classifyTier(relPath) === "tier-a") {
+      if (child.kind === "file" || child.kind === "symlink") this.noteWhiteout(relPath);
+      parent.children.delete(name); child.paths.delete(relPath);
+      if (child.paths.size === 0) this.nodes.delete(cino);
+      const wino = this.allocIno(3, relPath);
+      const wnode: WhiteoutNode = { kind: "whiteout", ino: wino, mode: 0, mtimeMs: Date.now(), ctimeMs: Date.now(), paths: new Set([relPath]) };
+      this.nodes.set(wino, wnode); parent.children.set(name, wino);
+    } else {
+      parent.children.delete(name);
+      child.paths.delete(relPath);
+      if (child.paths.size === 0) this.nodes.delete(cino);
+    }
+    const now = Date.now(); parent.mtimeMs = now; parent.ctimeMs = now; this.recordFsmon(relPath);
+    if (wasCommitted) {
+      const status = await this.flushPaths([relPath]);
+      if (status !== NFS3_OK) {
+        const wi = parent.children.get(name);
+        if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { parent.children.delete(name); this.nodes.delete(wi); }
+        parent.children.set(name, cino); child.paths.add(relPath); this.nodes.set(cino, child);
+        return { op: "unlink", error: AwaiMountServer.fuseErr(status) };
+      }
+    }
+    return { op: "unlink", error: 0 };
+  }
+  async fuseRmdir(parentIno: unknown, name: string): Promise<Record<string, unknown>> {
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "rmdir", error: -20 };
+    const cino = parent.children.get(name);
+    if (cino === undefined) return { op: "rmdir", error: -2 };
+    const child = this.nodes.get(cino);
+    if (!child) return { op: "rmdir", error: -2 };
+    if (child.kind !== "dir") return { op: "rmdir", error: -20 };
+    if ([...child.children.values()].some((v) => this.nodes.get(v)?.kind !== "whiteout")) return { op: "rmdir", error: -39 };
+    parent.children.delete(name); this.nodes.delete(cino);
+    const now = Date.now(); parent.mtimeMs = now; parent.ctimeMs = now; this.recordFsmon(this.fuseChildPath(parent, name));
+    return { op: "rmdir", error: 0 };
+  }
+  async fuseSymlink(parentIno: unknown, name: string, target: string): Promise<Record<string, unknown>> {
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "symlink", error: -20 };
+    if (!this.validSegment(name)) return { op: "symlink", error: name.length > 255 ? -36 : -22 };
+    if (!this.validSymlinkTarget(target)) return { op: "symlink", error: -36 };
+    const wi = parent.children.get(name);
+    if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { parent.children.delete(name); this.nodes.delete(wi); }
+    if (parent.children.has(name)) return { op: "symlink", error: -17 };
+    const parentPath = this.dirPath(parent);
+    if (!this.opts.allowOutsideSymlink && this.symlinkResolvesOutside(parentPath, target)) return { op: "symlink", error: -13 };
+    const relPath = this.fuseChildPath(parent, name);
+    if (relPath.length > 1024) return { op: "symlink", error: -36 };
+    const now = Date.now();
+    const sino = this.allocIno(3, relPath);
+    const link: SymlinkNode = { kind: "symlink", ino: sino, mode: 0o777, mtimeMs: now, ctimeMs: now, target, dirty: true, committed: false, paths: new Set([relPath]) };
+    this.nodes.set(sino, link); parent.children.set(name, sino);
+    parent.mtimeMs = now; parent.ctimeMs = now; this.recordFsmon(relPath);
+    const status = await this.flushPaths([relPath]);
+    if (status !== NFS3_OK) {
+      parent.children.delete(name); this.nodes.delete(sino);
+      return { op: "symlink", error: AwaiMountServer.fuseErr(status) };
+    }
+    return { op: "symlink", error: 0, ...this.fuseAttr(link) };
+  }
+  async fuseRename(parentIno: unknown, fromName: string, newDirIno: number, toName: string): Promise<Record<string, unknown>> {
+    const fromDir = this.fuseDirOf(this.fuseStableIno(parentIno));
+    const toDir = this.fuseDirOf(this.fuseStableIno(newDirIno)) ?? fromDir;
+    if (!fromDir || !toDir) return { op: "rename", error: -20 };
+    if (!this.validSegment(fromName) || !this.validSegment(toName)) return { op: "rename", error: -22 };
+    const srcIno = fromDir.children.get(fromName);
+    if (srcIno === undefined) return { op: "rename", error: -2 };
+    const src = this.nodes.get(srcIno)!;
+    if (fromDir.ino === toDir.ino && fromName === toName) return { op: "rename", error: 0 };
+    const dstIno = toDir.children.get(toName);
+    const dst = dstIno !== undefined ? this.nodes.get(dstIno) : undefined;
+    if (dst) {
+      if (src.kind === "dir" && dst.kind !== "dir") return { op: "rename", error: -20 };
+      if (src.kind !== "dir" && dst.kind === "dir") return { op: "rename", error: -21 };
+      if (dst.kind === "dir" && [...dst.children.values()].some((v) => this.nodes.get(v)?.kind !== "whiteout")) return { op: "rename", error: -39 };
+    }
+    if (src.kind === "dir") {
+      let cur: DirNode = toDir;
+      while (cur.ino !== ROOT_INO) {
+        if (cur.ino === src.ino) return { op: "rename", error: -22 };
+        cur = this.nodes.get(cur.parentIno) as DirNode;
+      }
+    }
+    const fromPath = this.fuseChildPath(fromDir, fromName);
+    const toPath = this.fuseChildPath(toDir, toName);
+    const movedFiles: Array<{ oldPath: string; newPath: string; node: FileNode | SymlinkNode }> = [];
+    if (src.kind === "symlink") movedFiles.push({ oldPath: fromPath, newPath: toPath, node: src });
+    else if (src.kind === "file") {
+      try { await this.ensureFileData(src); } catch { return { op: "rename", error: -5 }; }
+      movedFiles.push({ oldPath: fromPath, newPath: toPath, node: src });
+    } else {
+      const sub: Array<{ path: string; node: FileNode | SymlinkNode }> = [];
+      this.collectSubtreeFiles(src, fromPath, sub);
+      for (const item of sub) {
+        if (item.node.kind !== "symlink") { try { await this.ensureFileData(item.node); } catch { return { op: "rename", error: -5 }; } }
+        const suffix = item.path.slice(fromPath.length);
+        movedFiles.push({ oldPath: item.path, newPath: toPath + suffix, node: item.node });
+      }
+    }
+    fromDir.children.delete(fromName);
+    if (dst) {
+      if (dst.kind === "file" || dst.kind === "symlink") { dst.paths.delete(toPath); if (dst.paths.size === 0) this.nodes.delete(dst.ino); }
+      else this.nodes.delete(dst.ino);
+    }
+    toDir.children.set(toName, src.ino); this.pinIno(toPath, src.ino);
+    const now = Date.now();
+    if (src.kind === "dir") { src.parentIno = toDir.ino; src.name = toName; src.ctimeMs = now; }
+    for (const mf of movedFiles) {
+      mf.node.paths.delete(mf.oldPath); mf.node.paths.add(mf.newPath); mf.node.ctimeMs = now; mf.node.dirty = true;
+      this.recordFsmon(mf.oldPath); this.recordFsmon(mf.newPath);
+    }
+    this.recordFsmon(fromPath); this.recordFsmon(toPath);
+    fromDir.mtimeMs = now; fromDir.ctimeMs = now; toDir.mtimeMs = now; toDir.ctimeMs = now;
+    const pathsToFlush: string[] = [];
+    for (const mf of movedFiles) { if (this.committedFiles.has(mf.oldPath)) pathsToFlush.push(mf.oldPath); pathsToFlush.push(mf.newPath); }
+    if (pathsToFlush.length > 0) {
+      const status = await this.flushPaths(pathsToFlush, { renameFrom: new Set(movedFiles.map((m) => m.oldPath)) });
+      if (status !== NFS3_OK) {
+        toDir.children.delete(toName);
+        if (dst) { toDir.children.set(toName, dst.ino); this.nodes.set(dst.ino, dst); if (dst.kind === "file" || dst.kind === "symlink") dst.paths.add(toPath); }
+        fromDir.children.set(fromName, src.ino);
+        if (src.kind === "dir") { src.parentIno = fromDir.ino; src.name = fromName; }
+        for (const mf of movedFiles) { mf.node.paths.delete(mf.newPath); mf.node.paths.add(mf.oldPath); }
+        return { op: "rename", error: AwaiMountServer.fuseErr(status) };
+      }
+    }
+    return { op: "rename", error: 0 };
+  }
+  async fuseLink(oldIno: unknown, parentIno: number, name: string): Promise<Record<string, unknown>> {
+    const src = this.nodes.get(this.fuseStableIno(oldIno));
+    const dstDir = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!src || !dstDir) return { op: "link", error: -116 };
+    if (dstDir.kind !== "dir") return { op: "link", error: -20 };
+    if (src.kind !== "file") return { op: "link", error: -21 };
+    if (!this.validSegment(name)) return { op: "link", error: -22 };
+    if (dstDir.children.has(name)) return { op: "link", error: -17 };
+    try { await this.ensureFileData(src); } catch { return { op: "link", error: -5 }; }
+    const dstPath = this.fuseChildPath(dstDir, name);
+    dstDir.children.set(name, src.ino); src.paths.add(dstPath);
+    const now = Date.now(); src.ctimeMs = now; src.dirty = true; dstDir.mtimeMs = now; dstDir.ctimeMs = now; this.recordFsmon(dstPath);
+    if (src.committed) {
+      const status = await this.flushPaths([dstPath]);
+      if (status !== NFS3_OK) {
+        dstDir.children.delete(name); src.paths.delete(dstPath);
+        return { op: "link", error: AwaiMountServer.fuseErr(status) };
+      }
+    }
+    return { op: "link", error: 0, ...this.fuseAttr(src) };
+  }
+  async fuseCreate(parentIno: unknown, name: string, flags: number, mode: number): Promise<Record<string, unknown>> {
+    const parent = this.fuseDirOf(this.fuseStableIno(parentIno));
+    if (!parent) return { op: "create", error: -20 };
+    if (!this.validSegment(name)) return { op: "create", error: name.length > 255 ? -36 : -22 };
+    if (this.isAppleDoubleSidecar(parent, name)) return { op: "create", error: -13 };
+    const relPath = this.fuseChildPath(parent, name);
+    if (relPath.length > 1024) return { op: "create", error: -36 };
+    const existingIno = parent.children.get(name);
+    if (existingIno !== undefined && this.nodes.get(existingIno)?.kind === "whiteout") { parent.children.delete(name); this.nodes.delete(existingIno); }
+    const existingIno2 = parent.children.get(name);
+    const exclusive = (flags & 0o200) !== 0;
+    const trunc = (flags & 0o1000) !== 0;
+    if (existingIno2 !== undefined) {
+      const existing = this.nodes.get(existingIno2);
+      if (exclusive) return { op: "create", error: -17 };
+      if (!existing || existing.kind !== "file") return { op: "create", error: -21 };
+      if (trunc && existing.size !== 0) {
+        const prevData = existing.data; const prevSize = existing.size; const prevMode = existing.mode; const prevMtime = existing.mtimeMs; const prevCtime = existing.ctimeMs;
+        existing.data = Buffer.alloc(0); existing.size = 0; existing.dirty = true;
+        const now = Date.now(); existing.mtimeMs = now; existing.ctimeMs = now; this.recordFsmon(relPath);
+        if (existing.committed) {
+          const status = await this.flushPaths([...existing.paths]);
+          if (status !== NFS3_OK) { existing.data = prevData; existing.size = prevSize; existing.mode = prevMode; existing.mtimeMs = prevMtime; existing.ctimeMs = prevCtime; return { op: "create", error: AwaiMountServer.fuseErr(status) }; }
+        }
+      }
+      return { op: "create", error: 0, ...this.fuseAttr(existing), fh: this.fuseNodeIdFor(existing.ino) };
+    }
+    const now = Date.now();
+    const cino = this.allocIno(this.classifyTier(relPath) === "tier-b" ? 4 : 3, relPath);
+    const file: FileNode = { kind: "file", ino: cino, mode: (mode & 0o777) || 0o644, mtimeMs: now, ctimeMs: now, size: 0, data: Buffer.alloc(0), dirty: true, committed: false, paths: new Set([relPath]) };
+    this.nodes.set(cino, file); parent.children.set(name, cino);
+    if (this.layered) this.noteRecreate(relPath, file.data);
+    const prevDirMtime = parent.mtimeMs; const prevDirCtime = parent.ctimeMs;
+    parent.mtimeMs = now; parent.ctimeMs = now; this.recordFsmon(relPath);
+    if (!exclusive || this.classifyTier(relPath) === "tier-a") {
+      const createStatus = await this.flushPaths([relPath]);
+      if (createStatus !== NFS3_OK) {
+        parent.children.delete(name); this.nodes.delete(cino); parent.mtimeMs = prevDirMtime; parent.ctimeMs = prevDirCtime;
+        return { op: "create", error: AwaiMountServer.fuseErr(createStatus) };
+      }
+    }
+    return { op: "create", error: 0, ...this.fuseAttr(file), fh: this.fuseNodeIdFor(cino) };
+  }
+  async fuseOpen(ino: unknown, flags: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "open", error: -116 };
+    if (node.kind === "dir") return { op: "open", error: 0, fh: this.fuseNodeIdFor(node.ino) };
+    if (node.kind !== "file") return { op: "open", error: -22 };
+    void flags;
+    try { await this.ensureFileData(node); } catch { return { op: "open", error: -5 }; }
+    return { op: "open", error: 0, fh: this.fuseNodeIdFor(node.ino) };
+  }
+  async fuseRead(ino: unknown, offset: number, size: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "read", error: -116 };
+    if (node.kind !== "file") return { op: "read", error: node.kind === "dir" ? -21 : -22 };
+    let data: Buffer;
+    try { data = await this.ensureFileData(node); } catch { return { op: "read", error: -5 }; }
+    const start = Math.min(offset, data.length);
+    const end = Math.min(offset + size, data.length);
+    const slice = data.subarray(start, end);
+    return { op: "read", error: 0, dataHex: slice.toString("hex"), size: slice.length };
+  }
+  async fuseWrite(ino: unknown, offset: number, dataHex: string): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "write", error: -116 };
+    if (node.kind !== "file") return { op: "write", error: node.kind === "dir" ? -21 : -22 };
+    if (node.writeError !== undefined && offset > 0) return { op: "write", error: AwaiMountServer.fuseErr(node.writeError) };
+    if (node.layer !== undefined && node.layer < 3) this.copyUpLayerFile(node);
+    let cur: Buffer;
+    try { cur = await this.ensureFileData(node); } catch { return { op: "write", error: -5 }; }
+    const payload = Buffer.from(dataHex, "hex");
+    const writeLen = payload.length;
+    const prevData = node.data; const prevSize = node.size; const prevMtime = node.mtimeMs; const prevCtime = node.ctimeMs; const prevDirty = node.dirty;
+    const newLen = Math.max(cur.length, offset + writeLen);
+    if (this.isDisk && this.diskSizeBytes > 0 && newLen > this.diskSizeBytes) { node.writeError = NFS3ERR_NOSPC; return { op: "write", error: -28 }; }
+    let next: Buffer;
+    if (newLen > cur.length) { next = Buffer.alloc(newLen); cur.copy(next, 0); }
+    else if (cur.length === 0 && writeLen > 0) next = Buffer.alloc(writeLen);
+    else next = Buffer.from(cur);
+    payload.copy(next, offset, 0, writeLen);
+    const now = Date.now();
+    node.data = next; node.size = next.length; node.mtimeMs = now; node.ctimeMs = now; node.dirty = true;
+    if (this.layered) for (const p of node.paths) this.noteDeltaContent(p, node.data);
+    for (const p of node.paths) this.recordFsmon(p);
+    const deferUnstable = writeLen >= 65536 || (!node.committed && node.createVerf !== undefined);
+    if (!deferUnstable) {
+      const status = await this.flushPaths([...node.paths]);
+      if (status !== NFS3_OK) {
+        node.data = prevData; node.size = prevSize; node.mtimeMs = prevMtime; node.ctimeMs = prevCtime; node.dirty = prevDirty;
+        node.writeError = status;
+        return { op: "write", error: AwaiMountServer.fuseErr(status) };
+      }
+      node.writeError = undefined;
+    }
+    return { op: "write", error: 0, written: writeLen };
+  }
+  async fuseFsync(ino: unknown): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node || node.kind === "whiteout") return { op: "fsync", error: -116 };
+    if (node.kind !== "file") return { op: "fsync", error: node.kind === "dir" ? -21 : -22 };
+    if (node.writeError !== undefined) return { op: "fsync", error: AwaiMountServer.fuseErr(node.writeError) };
+    if (node.dirty || !node.committed) {
+      const status = await this.flushPaths([...node.paths]);
+      if (status !== NFS3_OK) return { op: "fsync", error: AwaiMountServer.fuseErr(status) };
+    }
+    return { op: "fsync", error: 0 };
+  }
+  async fuseFlush(ino: unknown): Promise<Record<string, unknown>> { return this.fuseFsync(ino); }
+  async fuseRelease(ino: unknown): Promise<Record<string, unknown>> { return { op: "release", error: 0 }; }
+  async fuseReaddir(ino: unknown, offset: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node) return { op: "readdir", error: -116 };
+    if (node.kind !== "dir") return { op: "readdir", error: -20 };
+    const typeOf = (n: FsNode) => n.kind === "dir" ? 4 : n.kind === "symlink" ? 10 : 8;
+    const entries: Array<{ name: string; ino: number; off: number; type: number }> = [
+      { name: ".", ino: this.fuseNodeIdFor(node.ino), off: 1, type: 4 },
+      { name: "..", ino: this.fuseNodeIdFor(node.parentIno), off: 2, type: 4 },
+    ];
+    const sortedNames = [...node.children.keys()].sort().filter((n) => this.nodes.get(node.children.get(n)!)?.kind !== "whiteout");
+    let idx = 2;
+    for (const n of sortedNames) {
+      const child = this.nodes.get(node.children.get(n)!)!;
+      entries.push({ name: n, ino: this.fuseNodeIdFor(child.ino), off: idx + 1, type: typeOf(child) });
+      idx++;
+    }
+    void offset;
+    return { op: "readdir", error: 0, entries };
+  }
+  async fuseAccess(ino: unknown, mask: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node) return { op: "access", error: -116 };
+    if (node.kind === "whiteout") return { op: "access", error: -2 };
+    let granted = 0;
+    if (mask & 4) granted |= 4;
+    if (mask & 2) granted |= 2;
+    if (mask & 1) granted |= 1;
+    if ((mask & 8) && (node.mode & 0o111) !== 0) granted |= 8;
+    return { op: "access", error: 0, mask: granted };
+  }
+  async fuseStatfs(): Promise<Record<string, unknown>> {
+    let tbytes = 100n * 1024n * 1024n * 1024n;
+    let fbytes = 50n * 1024n * 1024n * 1024n;
+    if (this.isDisk && this.diskSizeBytes > 0) { tbytes = BigInt(this.diskSizeBytes); fbytes = BigInt(this.diskSizeBytes); }
+    else { try { const s = fs.statfsSync(path.dirname(this.opts.drivePath)); tbytes = BigInt(s.blocks) * BigInt(s.bsize); fbytes = BigInt(s.bavail) * BigInt(s.bsize); } catch {} }
+    return { op: "statfs", error: 0, blocks: Number(tbytes / 4096n), bfree: Number(fbytes / 4096n), bavail: Number(fbytes / 4096n) };
+  }
+  async fuseLseek(ino: unknown, offset: number, whence: number): Promise<Record<string, unknown>> {
+    const node = this.nodes.get(this.fuseStableIno(ino));
+    if (!node) return { op: "lseek", error: -116 };
+    if (node.kind === "symlink") return { op: "lseek", error: -22 };
+    let size = 0;
+    if (node.kind === "file") { try { size = (await this.ensureFileData(node)).length; } catch { return { op: "lseek", error: -5 }; } }
+    let result = offset;
+    if (whence === 1) result = offset; // SEEK_CUR is relative to the kernel cursor; report the absolute floor 0-based offset
+    else if (whence === 2) result = size + offset;
+    return { op: "lseek", error: 0, offset: Math.max(0, result) };
+  }
+  /** Search through the shared FilterSlab + per-worktree delta (0 false negatives). */
+  fuseSearch(kind: "find" | "grep", needle: string): string[] {
+    if (!needle) return [];
+    if (kind === "find") {
+      const hits: string[] = [];
+      for (const p of this.filterIndex.paths()) {
+        if (!p.includes(needle)) continue;
+        const eff = this.filterIndex.effectiveEntry(p);
+        if (eff === undefined || eff === null) continue;
+        hits.push(p);
+      }
+      hits.sort();
+      return hits;
+    }
+    return this.filterIndex.search(Buffer.from(needle, "utf8"), (p) => this.readEffectiveContent(p));
+  }
+  fuseLayered(): boolean { return this.layered; }
+  fuseFilterStats(): unknown { return this.layered ? this.filterIndex.stats() : null; }
+
   // ---- Lifecycle: start, mount, unmount, stop ----
 
   async start(): Promise<void> {
@@ -2732,6 +3203,8 @@ export class AwaiMountServer {
       await this.startServe();
     }
 
+    const isFuse3 = this.opts.transport === "fuse3";
+    if (!isFuse3) {
     // Start loopback NFSv3 TCP server on ephemeral 127.0.0.1 port
     await new Promise<void>((resolve, reject) => {
       const srv = net.createServer((sock) => {
@@ -2808,6 +3281,7 @@ export class AwaiMountServer {
       });
     });
 
+    } // !isFuse3 NFSv3 listen block
     // Start fsmonitor v2 Unix domain socket server if requested
     if (this.opts.fsmonitorSocket) {
       const fsock = this.opts.fsmonitorSocket;
@@ -2879,8 +3353,8 @@ export class AwaiMountServer {
       });
     }
 
-    // Mount via unprivileged /sbin/mount_nfs on loopback 127.0.0.1
-    if (this.opts.doMount) {
+    // Mount via unprivileged /sbin/mount_nfs on loopback 127.0.0.1 (nfsv3 transport only)
+    if (this.opts.doMount && !isFuse3) {
       fs.mkdirSync(this.opts.mountpoint, { recursive: true });
       const mountOpts = [
         "locallocks",
@@ -2925,6 +3399,7 @@ export class AwaiMountServer {
       sharedSlabInstances: this.opts.sharedSlab ? 1 : 0,
       sharedSlabDigest: this.opts.sharedSlab ? this.opts.sharedSlab.stats().uniqueFilters : 0,
       searchSocket: this.opts.searchSocket ?? null,
+      transport: this.opts.transport ?? "nfsv3",
     };
     const readyJson = JSON.stringify(readyInfo);
     if (this.opts.readyFile) {
@@ -3014,6 +3489,7 @@ function parseArgs(argv: string[]): MountOptions {
   let depCasDir: string | undefined;
   let gitObjectsDir: string | undefined;
   let searchSocket: string | undefined;
+  let transport = "nfsv3";
   let slabFile: string | undefined;
   let doMount = true;
 
@@ -3039,6 +3515,8 @@ function parseArgs(argv: string[]): MountOptions {
       depCasDir = argv[++i];
     } else if (a === "--git-objects-dir") {
       gitObjectsDir = argv[++i];
+    } else if (a === "--transport") {
+      transport = argv[++i];
     } else if (a === "--search-socket") {
       searchSocket = argv[++i];
     } else if (a === "--slab-file") {
@@ -3078,6 +3556,7 @@ function parseArgs(argv: string[]): MountOptions {
     depCasDir: depCasDir ? path.resolve(depCasDir) : undefined,
     gitObjectsDir: gitObjectsDir ? path.resolve(gitObjectsDir) : undefined,
     searchSocket: searchSocket ? path.resolve(searchSocket) : undefined,
+    transport,
     sharedSlabFile: slabFile ? path.resolve(slabFile) : undefined,
     sharedSlab: slabFile ? loadSharedSlabFromFile(path.resolve(slabFile)) : undefined,
   };

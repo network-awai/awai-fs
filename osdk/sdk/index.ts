@@ -1,9 +1,12 @@
 export {
   forkWorktreeMount,
+  grantVirtiofsProjection,
   mountWorktree,
   pinSourceLock,
+  probeTransportCapabilities,
   reapWorktreeMount,
   recordBenchmarkRun,
+  revokeVirtiofsProjection,
   sealForestRoot,
   snapshotWorktreeMount,
   unmountWorktree,
@@ -29,6 +32,8 @@ export {
   SekaiShushuDomain,
   PrivateForestRoot,
   SourceLock,
+  TransportCapabilityProbe,
+  VirtioFsProjectionGrant,
   WorktreeMount,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';

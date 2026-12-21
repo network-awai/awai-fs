@@ -793,3 +793,93 @@ export const actionValidateHashOracle = defineCreateObjectAction({
     createdAt: reqTs(),
   },
 });
+
+export const objTransportCapabilityProbe = defineObject({
+  apiName: "TransportCapabilityProbe",
+  displayName: "Transport Capability Probe",
+  pluralDisplayName: "Transport Capability Probes",
+  description: "AWAI-4595 M4 recorded host capability probe for FUSE3 and virtio-fs transport availability.",
+  primaryKeyPropertyApiName: "probeRid",
+  titlePropertyApiName: "probeRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    probeRid: str(), kernelRelease: str(), kernelAtLeast69: bool(), devFuse: bool(), fusermount3: bool(),
+    virtiofsd: bool(), crosvm: bool(), passthroughVerdict: str(), passthroughReason: str(),
+    repositoryAnchorId: str(), canonicalTargetId: str(), ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const objVirtioFsProjectionGrant = defineObject({
+  apiName: "VirtioFsProjectionGrant",
+  displayName: "VirtioFs Projection Grant",
+  pluralDisplayName: "VirtioFs Projection Grants",
+  description: "AWAI-4595 M4 fail-closed virtio-fs projection grant. Default Cuttlefish mounts remain empty unless a valid grant is active.",
+  primaryKeyPropertyApiName: "grantRid",
+  titlePropertyApiName: "grantRid",
+  implementsInterfaces: interfaceMapping,
+  properties: {
+    grantRid: str(), mountRid: str(), org: str(), repoId: str(), mountPath: str(), hostPath: str(),
+    mode: str(), ttlSeconds: int(), expiresAt: ts(), allowOutsideSymlink: bool(), socketPath: str(),
+    tag: str(), state: str(), repositoryAnchorId: str(), canonicalTargetId: str(), ontologyVerificationState: str(),
+    validationDigest: { type: "string" as const, sharedPropertyType: sptValidationDigest },
+    executionMode: { type: "string" as const, sharedPropertyType: sptExecutionMode },
+    egressPermitted: { type: "boolean" as const, sharedPropertyType: sptEgressPermitted },
+    governanceStatus: { type: "string" as const, sharedPropertyType: sptGovernanceStatus },
+    createdAt: ts(), updatedAt: ts(),
+  },
+});
+
+export const linkWorktreeMountHasVirtioFsGrant = defineLink({
+  apiName: "worktreeMountHasVirtioFsGrant",
+  one: { object: objWorktreeMount, metadata: { apiName: "virtioFsGrants", displayName: "virtioFsGrants", pluralDisplayName: "virtioFsGrants", visibility: "NORMAL" } },
+  toMany: { object: objVirtioFsProjectionGrant, metadata: { apiName: "worktreeMount", displayName: "worktreeMount", pluralDisplayName: "worktreeMount", visibility: "NORMAL" } },
+  manyForeignKeyProperty: "mountRid",
+});
+
+export const actionProbeTransportCapabilities = defineCreateObjectAction({
+  objectType: objTransportCapabilityProbe,
+  apiName: "probe-transport-capabilities",
+  displayName: "Probe Transport Capabilities",
+  description: "Probe FUSE3 and virtio-fs transport capabilities on the host and record the honest passthrough verdict.",
+  status: "active",
+  parameterConfiguration: {
+    probeRid: reqStr(), kernelRelease: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionGrantVirtioFsProjection = defineCreateObjectAction({
+  objectType: objVirtioFsProjectionGrant,
+  apiName: "grant-virtiofs-projection",
+  displayName: "Grant VirtioFs Projection",
+  description: "Grant a fail-closed virtio-fs projection of one verified mounted worktree in ro or rw mode.",
+  status: "active",
+  parameterConfiguration: {
+    grantRid: reqStr(), mountRid: reqStr(), org: reqStr(), repoId: reqStr(), mountPath: reqStr(), mode: reqStr(),
+    ttlSeconds: reqInt(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});
+
+export const actionRevokeVirtioFsProjection = defineCreateObjectAction({
+  objectType: objVirtioFsProjectionGrant,
+  apiName: "revoke-virtiofs-projection",
+  displayName: "Revoke VirtioFs Projection",
+  description: "Revoke an active virtio-fs projection grant and restore the default empty mount set.",
+  status: "active",
+  parameterConfiguration: {
+    grantRid: reqStr(), mountRid: reqStr(), egressPermitted: reqBool(),
+    executionMode: reqChoice(["VALIDATE_ONLY", "VALIDATE_AND_EXECUTE"]),
+    validationDigest: reqStr(), governanceStatus: reqChoice(["admitted", "passed", "recorded", "blocked"]),
+    createdAt: reqTs(),
+  },
+});

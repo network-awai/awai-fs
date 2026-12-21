@@ -41,6 +41,8 @@ export interface WorktreeCtlOptions {
   deltaFormat?: "folder" | "disk";
   deltaSizeMb?: number;
   hubSocket?: string;
+  fuseSocket?: string;
+  fuseProxyBin?: string;
   stagingDir?: string;
   fsmonitorSocket?: string;
   searchSocket?: string;
@@ -101,6 +103,8 @@ export function parseWorktreeCtlArgs(argv: readonly string[]): WorktreeCtlOption
     if (a === "--delta-format") { const v = need(++i, a); if (v !== "folder" && v !== "disk") throw new Error("invalid --delta-format: " + v); o.deltaFormat = v; continue; }
     if (a === "--delta-size-mb") { o.deltaSizeMb = Number(need(++i, a)); continue; }
     if (a === "--hub-socket") { o.hubSocket = need(++i, a); continue; }
+    if (a === "--fuse-socket") { o.fuseSocket = need(++i, a); continue; }
+    if (a === "--fuse-proxy-bin") { o.fuseProxyBin = need(++i, a); continue; }
     if (a === "--staging-dir") { o.stagingDir = need(++i, a); continue; }
     if (a === "--fsmonitor-socket") { o.fsmonitorSocket = need(++i, a); continue; }
     if (a === "--search-socket") { o.searchSocket = need(++i, a); continue; }
@@ -258,6 +262,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       fsmonitorSocket: o.fsmonitorSocket,
       searchSocket: o.searchSocket,
       cacheMib: o.cacheMib,
+      transport: o.transport,
+      fuseSocket: o.fuseSocket,
+      fuseProxyBin: o.fuseProxyBin,
     };
     const reply = hubRequestSync(o.hubSocket, request);
     console.log(JSON.stringify({ action: o.action, phase: "VALIDATE_AND_EXECUTE", ok: reply.ok === true, executed: o.execute, hubReply: reply }));
