@@ -1,0 +1,153 @@
+{"section": "host", "what": "loadavg_start", "value": [11.8, 9.79, 17.16], "unit": "load", "right": true, "dataset": "A"}
+{"section": "dataset", "what": "base_drive_bytes", "value": 11865, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "dataset", "what": "shared_bytes", "value": 13719, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "dataset", "what": "shared_files", "value": 72, "unit": "count", "right": true, "dataset": "A"}
+{"section": "hub", "what": "ready", "value": "{\"pid\":8934,\"hubSocket\":\"/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/hub-A.sock\",\"slabFile\":\"/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/shared-A.slab\",\"slabLoadStatus\":\"missing\",\"slabLoadError\":null,\"baseServeSocket\":\"/Volumes/Extreme SSD/261201-development/t", "unit": "json", "right": true, "dataset": "A"}
+{"section": "fork", "what": "wt0_fork", "value": 85.041, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt1_fork", "value": 84.384, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt2_fork", "value": 82.177, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt3_fork", "value": 83.065, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt4_fork", "value": 86.413, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt5_fork", "value": 84.602, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt6_fork", "value": 82.157, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt7_fork", "value": 82.366, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt8_fork", "value": 83.194, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt9_fork", "value": 80.154, "unit": "ms", "right": true, "dataset": "A", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "fork_median_ms", "value": 83.13, "unit": "ms", "right": true, "dataset": "A"}
+{"section": "fork", "what": "fork_p95_ms", "value": 85.041, "unit": "ms", "right": true, "dataset": "A"}
+{"section": "fork", "what": "fork_target_100ms", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "attach", "what": "wt0_attach", "value": 317.503, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt1_attach", "value": 291.71, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt2_attach", "value": 295.288, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt3_attach", "value": 333.511, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt4_attach", "value": 313.509, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt5_attach", "value": 373.054, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt6_attach", "value": 365.595, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt7_attach", "value": 335.028, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt8_attach", "value": 349.262, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "wt9_attach", "value": 276.768, "unit": "ms", "right": true, "dataset": "A", "error": null}
+{"section": "attach", "what": "attach_median_ms", "value": 325.507, "unit": "ms", "right": true, "dataset": "A"}
+{"section": "attach", "what": "attach_p95_ms", "value": 365.595, "unit": "ms", "right": true, "dataset": "A"}
+{"section": "rss", "what": "hub_subtree_rss_clean_kib", "value": 110928, "unit": "KiB", "right": true, "dataset": "A", "hub_pid": 8934}
+{"section": "rss", "what": "hub_process_rss_clean_kib", "value": 106080, "unit": "KiB", "right": true, "dataset": "A"}
+{"section": "filterslab", "what": "hub_stats_clean", "value": {"sharedSlabInstances": 1, "mountedWorktrees": 10, "sharedEntries": 72, "sharedUniqueFilters": 72, "sharedDedupHits": 648, "intraSlabDedupRatio": 0.9, "sharedSlabBytes": 16768, "deltaEntries": 0, "whiteouts": 0, "effectiveEntries": 720, "slabFileLoaded": "missing", "slabFileDigest": "040cc54dadf1f73ea51b6a6a692f9a32b701f44022530de42438a10d3da186f7", "mounts": [{"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt0", "port": 56986}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt1", "port": 56988}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt2", "port": 56990}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt3", "port": 56997}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt4", "port": 57000}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt5", "port": 57002}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt6", "port": 57004}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt7", "port": 57006}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt8", "port": 57008}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt9", "port": 57010}]}, "unit": "json", "right": true, "dataset": "A"}
+{"section": "rss", "what": "hub_subtree_rss_after_edits_kib", "value": 109648, "unit": "KiB", "right": true, "dataset": "A", "hub_pid": 8934}
+{"section": "rss", "what": "hub_process_rss_after_edits_kib", "value": 78432, "unit": "KiB", "right": true, "dataset": "A"}
+{"section": "disk", "what": "sum_delta_bytes", "value": 27320, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "scratch_bytes", "value": 0, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "cow_total_bytes", "value": 41039, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "full_copies_total_bytes", "value": 137190, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "cow_vs_full_ratio", "value": 0.29914, "unit": "ratio", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt0_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt1_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt2_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt3_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt4_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt5_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt6_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt7_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt8_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "wt9_delta_bytes", "value": 2732, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "filterslab", "what": "hub_stats_after_edits", "value": {"sharedSlabInstances": 1, "mountedWorktrees": 10, "sharedEntries": 72, "sharedUniqueFilters": 72, "sharedDedupHits": 648, "intraSlabDedupRatio": 0.9, "sharedSlabBytes": 16768, "deltaEntries": 20, "whiteouts": 10, "effectiveEntries": 720, "slabFileLoaded": "missing", "slabFileDigest": "040cc54dadf1f73ea51b6a6a692f9a32b701f44022530de42438a10d3da186f7", "mounts": [{"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt0", "port": 56986}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt1", "port": 56988}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt2", "port": 56990}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt3", "port": 56997}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt4", "port": 57000}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt5", "port": 57002}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt6", "port": 57004}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt7", "port": 57006}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt8", "port": 57008}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-A-wt9", "port": 57010}]}, "unit": "json", "right": true, "dataset": "A"}
+{"section": "filterslab", "what": "wt0_stats", "value": {"sharedEntries": 72, "sharedUniqueFilters": 72, "sharedSlabBytes": 16768, "sharedDedupHits": 648, "deltaEntries": 2, "whiteouts": 1, "deltaUniqueFilters": 3, "deltaSlabBytes": 448, "effectiveEntries": 72, "dedupRatio": 0.9}, "unit": "json", "right": true, "dataset": "A"}
+{"section": "search", "what": "wt0_wt0-copyup-A-marker-", "value": 0.4, "unit": "ms", "right": true, "dataset": "A", "needle": "wt0-copyup-A-marker-0", "hits": ["d0/f000.txt"], "rg": ["d0/f000.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt0_wt0-new-file-A-marke", "value": 0.323, "unit": "ms", "right": true, "dataset": "A", "needle": "wt0-new-file-A-marker", "hits": ["wt0-new-A.txt"], "rg": ["wt0-new-A.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt0_base-file-7-shared-m", "value": 0.4, "unit": "ms", "right": true, "dataset": "A", "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "filterslab", "what": "wt5_stats", "value": {"sharedEntries": 72, "sharedUniqueFilters": 72, "sharedSlabBytes": 16768, "sharedDedupHits": 648, "deltaEntries": 2, "whiteouts": 1, "deltaUniqueFilters": 3, "deltaSlabBytes": 448, "effectiveEntries": 72, "dedupRatio": 0.9}, "unit": "json", "right": true, "dataset": "A"}
+{"section": "search", "what": "wt5_wt5-copyup-A-marker-", "value": 0.234, "unit": "ms", "right": true, "dataset": "A", "needle": "wt5-copyup-A-marker-0", "hits": ["d0/f005.txt"], "rg": ["d0/f005.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_wt5-new-file-A-marke", "value": 0.318, "unit": "ms", "right": true, "dataset": "A", "needle": "wt5-new-file-A-marker", "hits": ["wt5-new-A.txt"], "rg": ["wt5-new-A.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_base-file-7-shared-m", "value": 0.237, "unit": "ms", "right": true, "dataset": "A", "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "filterslab", "what": "wt9_stats", "value": {"sharedEntries": 72, "sharedUniqueFilters": 72, "sharedSlabBytes": 16768, "sharedDedupHits": 648, "deltaEntries": 2, "whiteouts": 1, "deltaUniqueFilters": 3, "deltaSlabBytes": 448, "effectiveEntries": 72, "dedupRatio": 0.9}, "unit": "json", "right": true, "dataset": "A"}
+{"section": "search", "what": "wt9_wt9-copyup-A-marker-", "value": 0.248, "unit": "ms", "right": true, "dataset": "A", "needle": "wt9-copyup-A-marker-0", "hits": ["d4/f009.txt"], "rg": ["d4/f009.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_wt9-new-file-A-marke", "value": 0.332, "unit": "ms", "right": true, "dataset": "A", "needle": "wt9-new-file-A-marker", "hits": ["wt9-new-A.txt"], "rg": ["wt9-new-A.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_base-file-7-shared-m", "value": 0.875, "unit": "ms", "right": true, "dataset": "A", "needle": "base-file-7-shared-marker", "hits": ["d2/f007.txt"], "rg": ["d2/f007.txt"], "false_negatives": 0}
+{"section": "isolation", "what": "wt0_copyup_present", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt0", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt1", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt2", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt3", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt4", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt5", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt6", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt7", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt8", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "detach", "what": "detach_mnt-A-wt9", "value": true, "unit": "bool", "right": true, "dataset": "A"}
+{"section": "disk", "what": "sum_delta_bytes_after_stop", "value": 171393, "unit": "bytes", "right": true, "dataset": "A"}
+{"section": "disk", "what": "cow_vs_full_ratio_after_stop", "value": 1.349311, "unit": "ratio", "right": true, "dataset": "A"}
+{"section": "dataset", "what": "base_drive_bytes", "value": 76720, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "dataset", "what": "shared_bytes", "value": 378200, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "dataset", "what": "shared_files", "value": 600, "unit": "count", "right": true, "dataset": "B"}
+{"section": "hub", "what": "ready", "value": "{\"pid\":9866,\"hubSocket\":\"/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/hub-B.sock\",\"slabFile\":\"/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/shared-B.slab\",\"slabLoadStatus\":\"missing\",\"slabLoadError\":null,\"baseServeSocket\":\"/Volumes/Extreme SSD/261201-development/t", "unit": "json", "right": true, "dataset": "B"}
+{"section": "fork", "what": "wt0_fork", "value": 82.511, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt1_fork", "value": 84.835, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt2_fork", "value": 87.399, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt3_fork", "value": 85.553, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt4_fork", "value": 81.555, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 0}
+{"section": "fork", "what": "wt5_fork", "value": 96.193, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt6_fork", "value": 87.638, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt7_fork", "value": 80.897, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt8_fork", "value": 85.497, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "wt9_fork", "value": 92.657, "unit": "ms", "right": true, "dataset": "B", "deltaFormat": "folder", "internal_ms": 1}
+{"section": "fork", "what": "fork_median_ms", "value": 85.525, "unit": "ms", "right": true, "dataset": "B"}
+{"section": "fork", "what": "fork_p95_ms", "value": 92.657, "unit": "ms", "right": true, "dataset": "B"}
+{"section": "fork", "what": "fork_target_100ms", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "attach", "what": "wt0_attach", "value": 1570.863, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt1_attach", "value": 1409.975, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt2_attach", "value": 1217.078, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt3_attach", "value": 1267.239, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt4_attach", "value": 1209.433, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt5_attach", "value": 1296.051, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt6_attach", "value": 1202.304, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt7_attach", "value": 1371.826, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt8_attach", "value": 1335.142, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "wt9_attach", "value": 1215.937, "unit": "ms", "right": true, "dataset": "B", "error": null}
+{"section": "attach", "what": "attach_median_ms", "value": 1281.645, "unit": "ms", "right": true, "dataset": "B"}
+{"section": "attach", "what": "attach_p95_ms", "value": 1409.975, "unit": "ms", "right": true, "dataset": "B"}
+{"section": "rss", "what": "hub_subtree_rss_clean_kib", "value": 176176, "unit": "KiB", "right": true, "dataset": "B", "hub_pid": 9866}
+{"section": "rss", "what": "hub_process_rss_clean_kib", "value": 174672, "unit": "KiB", "right": true, "dataset": "B"}
+{"section": "filterslab", "what": "hub_stats_clean", "value": {"sharedSlabInstances": 1, "mountedWorktrees": 10, "sharedEntries": 600, "sharedUniqueFilters": 396, "sharedDedupHits": 5604, "intraSlabDedupRatio": 0.93617, "sharedSlabBytes": 667136, "deltaEntries": 0, "whiteouts": 0, "effectiveEntries": 6000, "slabFileLoaded": "missing", "slabFileDigest": "cace93930f5c4ebf34ba58abdfc9142bfc8e6b55d5acbd77d210f3bedb30f65e", "mounts": [{"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt0", "port": 57063}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt1", "port": 57070}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt2", "port": 57080}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt3", "port": 57095}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt4", "port": 57097}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt5", "port": 57105}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt6", "port": 57111}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt7", "port": 57116}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt8", "port": 57121}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt9", "port": 57127}]}, "unit": "json", "right": true, "dataset": "B"}
+{"section": "rss", "what": "hub_subtree_rss_after_edits_kib", "value": 228608, "unit": "KiB", "right": true, "dataset": "B", "hub_pid": 9866}
+{"section": "rss", "what": "hub_process_rss_after_edits_kib", "value": 144064, "unit": "KiB", "right": true, "dataset": "B"}
+{"section": "disk", "what": "sum_delta_bytes", "value": 92664, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "scratch_bytes", "value": 0, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "cow_total_bytes", "value": 470864, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "full_copies_total_bytes", "value": 3782000, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "cow_vs_full_ratio", "value": 0.124501, "unit": "ratio", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt0_delta_bytes", "value": 9024, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt1_delta_bytes", "value": 9024, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt2_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt3_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt4_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt5_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt6_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt7_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt8_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "wt9_delta_bytes", "value": 9327, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "filterslab", "what": "hub_stats_after_edits", "value": {"sharedSlabInstances": 1, "mountedWorktrees": 10, "sharedEntries": 600, "sharedUniqueFilters": 396, "sharedDedupHits": 5604, "intraSlabDedupRatio": 0.93617, "sharedSlabBytes": 667136, "deltaEntries": 48, "whiteouts": 10, "effectiveEntries": 6000, "slabFileLoaded": "missing", "slabFileDigest": "cace93930f5c4ebf34ba58abdfc9142bfc8e6b55d5acbd77d210f3bedb30f65e", "mounts": [{"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt0", "port": 57063}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt1", "port": 57070}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt2", "port": 57080}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt3", "port": 57095}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt4", "port": 57097}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt5", "port": 57105}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt6", "port": 57111}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt7", "port": 57116}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt8", "port": 57121}, {"mountPath": "/Volumes/Extreme SSD/261201-development/tmp/awai-4595-m35-bench/mnt-B-wt9", "port": 57127}]}, "unit": "json", "right": true, "dataset": "B"}
+{"section": "filterslab", "what": "wt0_stats", "value": {"sharedEntries": 600, "sharedUniqueFilters": 396, "sharedSlabBytes": 667136, "sharedDedupHits": 5604, "deltaEntries": 4, "whiteouts": 1, "deltaUniqueFilters": 9, "deltaSlabBytes": 8768, "effectiveEntries": 600, "dedupRatio": 0.934}, "unit": "json", "right": true, "dataset": "B"}
+{"section": "search", "what": "wt0_wt0-copyup-B-marker-", "value": 0.943, "unit": "ms", "right": true, "dataset": "B", "needle": "wt0-copyup-B-marker-0", "hits": ["src/mod0/file000.ts"], "rg": ["src/mod0/file000.ts"], "false_negatives": 0}
+{"section": "search", "what": "wt0_wt0-new-file-B-marke", "value": 0.683, "unit": "ms", "right": true, "dataset": "B", "needle": "wt0-new-file-B-marker", "hits": ["wt0-new-B.txt"], "rg": ["wt0-new-B.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt0_repo-file-7-shared-d", "value": 0.601, "unit": "ms", "right": true, "dataset": "B", "needle": "repo-file-7-shared-dep-marke", "hits": ["src/mod0/file007.ts"], "rg": ["src/mod0/file007.ts"], "false_negatives": 0}
+{"section": "filterslab", "what": "wt5_stats", "value": {"sharedEntries": 600, "sharedUniqueFilters": 396, "sharedSlabBytes": 667136, "sharedDedupHits": 5604, "deltaEntries": 5, "whiteouts": 1, "deltaUniqueFilters": 9, "deltaSlabBytes": 8768, "effectiveEntries": 600, "dedupRatio": 0.934}, "unit": "json", "right": true, "dataset": "B"}
+{"section": "search", "what": "wt5_wt5-copyup-B-marker-", "value": 0.431, "unit": "ms", "right": true, "dataset": "B", "needle": "wt5-copyup-B-marker-0", "hits": ["src/mod0/file020.ts"], "rg": ["src/mod0/file020.ts"], "false_negatives": 0}
+{"section": "search", "what": "wt5_wt5-new-file-B-marke", "value": 0.549, "unit": "ms", "right": true, "dataset": "B", "needle": "wt5-new-file-B-marker", "hits": ["wt5-new-B.txt"], "rg": ["wt5-new-B.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt5_repo-file-7-shared-d", "value": 1.332, "unit": "ms", "right": true, "dataset": "B", "needle": "repo-file-7-shared-dep-marke", "hits": ["src/mod0/file007.ts"], "rg": ["src/mod0/file007.ts"], "false_negatives": 0}
+{"section": "filterslab", "what": "wt9_stats", "value": {"sharedEntries": 600, "sharedUniqueFilters": 396, "sharedSlabBytes": 667136, "sharedDedupHits": 5604, "deltaEntries": 5, "whiteouts": 1, "deltaUniqueFilters": 9, "deltaSlabBytes": 8768, "effectiveEntries": 600, "dedupRatio": 0.934}, "unit": "json", "right": true, "dataset": "B"}
+{"section": "search", "what": "wt9_wt9-copyup-B-marker-", "value": 0.494, "unit": "ms", "right": true, "dataset": "B", "needle": "wt9-copyup-B-marker-0", "hits": ["src/mod0/file036.ts"], "rg": ["src/mod0/file036.ts"], "false_negatives": 0}
+{"section": "search", "what": "wt9_wt9-new-file-B-marke", "value": 0.821, "unit": "ms", "right": true, "dataset": "B", "needle": "wt9-new-file-B-marker", "hits": ["wt9-new-B.txt"], "rg": ["wt9-new-B.txt"], "false_negatives": 0}
+{"section": "search", "what": "wt9_repo-file-7-shared-d", "value": 0.667, "unit": "ms", "right": true, "dataset": "B", "needle": "repo-file-7-shared-dep-marke", "hits": ["src/mod0/file007.ts"], "rg": ["src/mod0/file007.ts"], "false_negatives": 0}
+{"section": "isolation", "what": "wt0_copyup_present", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt0", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt1", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt2", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt3", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt4", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt5", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt6", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt7", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt8", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "detach", "what": "detach_mnt-B-wt9", "value": true, "unit": "bool", "right": true, "dataset": "B"}
+{"section": "disk", "what": "sum_delta_bytes_after_stop", "value": 1433029, "unit": "bytes", "right": true, "dataset": "B"}
+{"section": "disk", "what": "cow_vs_full_ratio_after_stop", "value": 0.478908, "unit": "ratio", "right": true, "dataset": "B"}
+{"section": "cleanup", "what": "stale_mounts", "value": 0, "unit": "count", "right": true, "dataset": "A", "lines": []}
+{"section": "host", "what": "loadavg_end", "value": [12.66, 10.14, 17.03], "unit": "load", "right": true, "dataset": "A"}

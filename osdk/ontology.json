@@ -4016,6 +4016,96 @@
                 "active": {}
               }
             },
+            "deltaFormat": {
+              "apiName": "deltaFormat",
+              "displayMetadata": {
+                "displayName": "DeltaFormat",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "hubSocket": {
+              "apiName": "hubSocket",
+              "displayMetadata": {
+                "displayName": "HubSocket",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
+            "sharedSlabDigest": {
+              "apiName": "sharedSlabDigest",
+              "displayMetadata": {
+                "displayName": "SharedSlabDigest",
+                "visibility": "NORMAL"
+              },
+              "indexedForSearch": true,
+              "type": {
+                "type": "string",
+                "string": {
+                  "isLongText": false,
+                  "supportsEfficientLeadingWildcard": false,
+                  "supportsExactMatching": true
+                }
+              },
+              "typeClasses": [
+                {
+                  "kind": "render_hint",
+                  "name": "SELECTABLE"
+                },
+                {
+                  "kind": "render_hint",
+                  "name": "SORTABLE"
+                }
+              ],
+              "status": {
+                "type": "active",
+                "active": {}
+              }
+            },
             "tierPolicyId": {
               "apiName": "tierPolicyId",
               "displayMetadata": {
@@ -4529,6 +4619,18 @@
                   "l4ScratchPath": {
                     "type": "column",
                     "column": "l4ScratchPath"
+                  },
+                  "deltaFormat": {
+                    "type": "column",
+                    "column": "deltaFormat"
+                  },
+                  "hubSocket": {
+                    "type": "column",
+                    "column": "hubSocket"
+                  },
+                  "sharedSlabDigest": {
+                    "type": "column",
+                    "column": "sharedSlabDigest"
                   },
                   "tierPolicyId": {
                     "type": "column",
@@ -7748,6 +7850,18 @@
                         "type": "parameterId",
                         "parameterId": "l4ScratchPath"
                       },
+                      "deltaFormat": {
+                        "type": "parameterId",
+                        "parameterId": "deltaFormat"
+                      },
+                      "hubSocket": {
+                        "type": "parameterId",
+                        "parameterId": "hubSocket"
+                      },
+                      "sharedSlabDigest": {
+                        "type": "parameterId",
+                        "parameterId": "sharedSlabDigest"
+                      },
                       "tierPolicyId": {
                         "type": "parameterId",
                         "parameterId": "tierPolicyId"
@@ -8083,6 +8197,90 @@
                   "conditionalOverrides": []
                 },
                 "l4ScratchPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "deltaFormat": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hubSocket": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sharedSlabDigest": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -8634,6 +8832,9 @@
               "l2DepCasCid",
               "l3DriveId",
               "l4ScratchPath",
+              "deltaFormat",
+              "hubSocket",
+              "sharedSlabDigest",
               "state",
               "unpushedCommits",
               "dirtyCount",
@@ -8762,6 +8963,42 @@
                 },
                 "displayMetadata": {
                   "displayName": "L4ScratchPath",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "deltaFormat": {
+                "id": "deltaFormat",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeltaFormat",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hubSocket": {
+                "id": "hubSocket",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "HubSocket",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sharedSlabDigest": {
+                "id": "sharedSlabDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "SharedSlabDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -9012,6 +9249,18 @@
                       "l4ScratchPath": {
                         "type": "parameterId",
                         "parameterId": "l4ScratchPath"
+                      },
+                      "deltaFormat": {
+                        "type": "parameterId",
+                        "parameterId": "deltaFormat"
+                      },
+                      "hubSocket": {
+                        "type": "parameterId",
+                        "parameterId": "hubSocket"
+                      },
+                      "sharedSlabDigest": {
+                        "type": "parameterId",
+                        "parameterId": "sharedSlabDigest"
                       },
                       "tierPolicyId": {
                         "type": "parameterId",
@@ -9348,6 +9597,90 @@
                   "conditionalOverrides": []
                 },
                 "l4ScratchPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "deltaFormat": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hubSocket": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sharedSlabDigest": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -9899,6 +10232,9 @@
               "l2DepCasCid",
               "l3DriveId",
               "l4ScratchPath",
+              "deltaFormat",
+              "hubSocket",
+              "sharedSlabDigest",
               "state",
               "unpushedCommits",
               "dirtyCount",
@@ -10027,6 +10363,42 @@
                 },
                 "displayMetadata": {
                   "displayName": "L4ScratchPath",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "deltaFormat": {
+                "id": "deltaFormat",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeltaFormat",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hubSocket": {
+                "id": "hubSocket",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "HubSocket",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sharedSlabDigest": {
+                "id": "sharedSlabDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "SharedSlabDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -11183,6 +11555,18 @@
                         "type": "parameterId",
                         "parameterId": "l4ScratchPath"
                       },
+                      "deltaFormat": {
+                        "type": "parameterId",
+                        "parameterId": "deltaFormat"
+                      },
+                      "hubSocket": {
+                        "type": "parameterId",
+                        "parameterId": "hubSocket"
+                      },
+                      "sharedSlabDigest": {
+                        "type": "parameterId",
+                        "parameterId": "sharedSlabDigest"
+                      },
                       "tierPolicyId": {
                         "type": "parameterId",
                         "parameterId": "tierPolicyId"
@@ -11518,6 +11902,90 @@
                   "conditionalOverrides": []
                 },
                 "l4ScratchPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "deltaFormat": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hubSocket": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sharedSlabDigest": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -12068,6 +12536,9 @@
               "l2DepCasCid",
               "l3DriveId",
               "l4ScratchPath",
+              "deltaFormat",
+              "hubSocket",
+              "sharedSlabDigest",
               "tierPolicyId",
               "state",
               "unpushedCommits",
@@ -12197,6 +12668,42 @@
                 },
                 "displayMetadata": {
                   "displayName": "L4ScratchPath",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "deltaFormat": {
+                "id": "deltaFormat",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeltaFormat",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hubSocket": {
+                "id": "hubSocket",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "HubSocket",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sharedSlabDigest": {
+                "id": "sharedSlabDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "SharedSlabDigest",
                   "description": "",
                   "typeClasses": []
                 }
@@ -12447,6 +12954,18 @@
                       "l4ScratchPath": {
                         "type": "parameterId",
                         "parameterId": "l4ScratchPath"
+                      },
+                      "deltaFormat": {
+                        "type": "parameterId",
+                        "parameterId": "deltaFormat"
+                      },
+                      "hubSocket": {
+                        "type": "parameterId",
+                        "parameterId": "hubSocket"
+                      },
+                      "sharedSlabDigest": {
+                        "type": "parameterId",
+                        "parameterId": "sharedSlabDigest"
                       },
                       "tierPolicyId": {
                         "type": "parameterId",
@@ -12783,6 +13302,90 @@
                   "conditionalOverrides": []
                 },
                 "l4ScratchPath": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "deltaFormat": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "hubSocket": {
+                  "defaultValidation": {
+                    "display": {
+                      "renderHint": {
+                        "type": "textInput",
+                        "textInput": {}
+                      },
+                      "visibility": {
+                        "type": "editable",
+                        "editable": {}
+                      }
+                    },
+                    "validation": {
+                      "allowedValues": {
+                        "type": "text",
+                        "text": {
+                          "type": "text",
+                          "text": {}
+                        }
+                      },
+                      "required": {
+                        "type": "notRequired",
+                        "notRequired": {}
+                      }
+                    }
+                  },
+                  "conditionalOverrides": []
+                },
+                "sharedSlabDigest": {
                   "defaultValidation": {
                     "display": {
                       "renderHint": {
@@ -13333,6 +13936,9 @@
               "l2DepCasCid",
               "l3DriveId",
               "l4ScratchPath",
+              "deltaFormat",
+              "hubSocket",
+              "sharedSlabDigest",
               "tierPolicyId",
               "state",
               "unpushedCommits",
@@ -13462,6 +14068,42 @@
                 },
                 "displayMetadata": {
                   "displayName": "L4ScratchPath",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "deltaFormat": {
+                "id": "deltaFormat",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "DeltaFormat",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "hubSocket": {
+                "id": "hubSocket",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "HubSocket",
+                  "description": "",
+                  "typeClasses": []
+                }
+              },
+              "sharedSlabDigest": {
+                "id": "sharedSlabDigest",
+                "type": {
+                  "type": "string",
+                  "string": {}
+                },
+                "displayMetadata": {
+                  "displayName": "SharedSlabDigest",
                   "description": "",
                   "typeClasses": []
                 }

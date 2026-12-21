@@ -5,6 +5,7 @@
 // L3 copy-ups and whiteouts. Hits are always verified against exact content,
 // so literal-substring search has 0 false negatives by construction.
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 
 export const MAX_FILTER_FILE_BYTES = 1024 * 1024;
 
@@ -98,6 +99,23 @@ export class FilterSlab {
     return this.byKey.get(key) ?? null;
   }
 
+  entries(): Array<{ key: string; filter: Buffer }> {
+    return [...this.byKey.entries()].map(([key, filter]) => ({ key, filter }));
+  }
+
+  restoreEntry(key: string, filter: Buffer): void {
+    if (filterKeyForBytes(filter) !== key) throw new Error("slab-entry-digest-mismatch");
+    if (!this.byKey.has(key)) {
+      this.byKey.set(key, Buffer.from(filter));
+      this.slabBytes += filter.length;
+    }
+  }
+
+  restoreCounters(internCalls: number, dedupHits: number): void {
+    if (Number.isInteger(internCalls) && internCalls >= 0) this.internCalls = internCalls;
+    if (Number.isInteger(dedupHits) && dedupHits >= 0) this.dedupHits = dedupHits;
+  }
+
   stats(): { uniqueFilters: number; slabBytes: number; internCalls: number; dedupHits: number } {
     return { uniqueFilters: this.byKey.size, slabBytes: this.slabBytes, internCalls: this.internCalls, dedupHits: this.dedupHits };
   }
@@ -122,10 +140,18 @@ export interface HierarchicalFilterStats {
 }
 
 export class HierarchicalFilter {
-  readonly sharedSlab = new FilterSlab();
+  readonly sharedSlab: FilterSlab;
   readonly deltaSlab = new FilterSlab();
   private readonly sharedMap = new Map<string, FilterIndexEntry>();
   private readonly deltaMap = new Map<string, FilterIndexEntry | null>();
+
+  constructor(sharedSlab?: FilterSlab) {
+    this.sharedSlab = sharedSlab ?? new FilterSlab();
+  }
+
+  sharedPaths(): string[] {
+    return [...this.sharedMap.keys()];
+  }
 
   setShared(path: string, content: Buffer): void {
     const r = this.sharedSlab.intern(content);
@@ -207,4 +233,103 @@ export class HierarchicalFilter {
       dedupRatio: Math.round(dedupRatio * 1000000) / 1000000,
     };
   }
+}
+
+// ---- AWAI-4595 M3.5: deterministic binary .slab cache with SHA-256 header ----
+// Layout: magic line, hex sha256(payload), hex internCalls, hex dedupHits,
+// then payload entries "<key> <byteLen>" line followed by raw filter bytes.
+// Loading verifies the header digest and every entry key fail-closed.
+
+export const SLAB_MAGIC = "AWAI-SLAB-1";
+export class SlabDigestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SlabDigestError";
+  }
+}
+function sha256Hex(buf: Buffer): string {
+  return createHash("sha256").update(buf).digest("hex");
+}
+export function serializeSlab(slab: FilterSlab): Buffer {
+  const entries = slab.entries().sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const parts: Buffer[] = [];
+  for (const e of entries) {
+    parts.push(Buffer.from(e.key + " " + e.filter.length + "\n", "utf8"));
+    parts.push(e.filter);
+  }
+  const payload = Buffer.concat(parts);
+  const st = slab.stats();
+  const header = Buffer.from(SLAB_MAGIC + "\n" + sha256Hex(payload) + "\n" + st.internCalls.toString(16) + "\n" + st.dedupHits.toString(16) + "\n", "utf8");
+  return Buffer.concat([header, payload]);
+}
+export function deserializeSlab(buf: Buffer): FilterSlab {
+  const nl1 = buf.indexOf(10);
+  if (nl1 < 0 || buf.subarray(0, nl1).toString("utf8") !== SLAB_MAGIC) throw new SlabDigestError("slab-bad-magic");
+  let off = nl1 + 1;
+  const takeLine = (): string => {
+    const nl = buf.indexOf(10, off);
+    if (nl < 0) throw new SlabDigestError("slab-truncated-header");
+    const line = buf.subarray(off, nl).toString("utf8");
+    off = nl + 1;
+    return line;
+  };
+  const digest = takeLine();
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw new SlabDigestError("slab-bad-digest-format");
+  const internCalls = Number.parseInt(takeLine(), 16);
+  const dedupHits = Number.parseInt(takeLine(), 16);
+  if (!Number.isInteger(internCalls) || !Number.isInteger(dedupHits)) throw new SlabDigestError("slab-bad-counters");
+  const payload = buf.subarray(off);
+  if (sha256Hex(payload) !== digest) throw new SlabDigestError("slab-digest-mismatch");
+  const slab = new FilterSlab();
+  let pos = 0;
+  while (pos < payload.length) {
+    const nl = payload.indexOf(10, pos);
+    if (nl < 0) throw new SlabDigestError("slab-truncated-entry");
+    const meta = payload.subarray(pos, nl).toString("utf8");
+    const sp = meta.indexOf(" ");
+    if (sp < 0) throw new SlabDigestError("slab-bad-entry");
+    const key = meta.slice(0, sp);
+    const len = Number(meta.slice(sp + 1));
+    if (!Number.isInteger(len) || len <= 0) throw new SlabDigestError("slab-bad-entry-length");
+    const start = nl + 1;
+    if (start + len > payload.length) throw new SlabDigestError("slab-truncated-entry");
+    const bytes = payload.subarray(start, start + len);
+    if (filterKeyForBytes(bytes) !== key) throw new SlabDigestError("slab-entry-digest-mismatch");
+    slab.restoreEntry(key, bytes);
+    pos = start + len;
+  }
+  slab.restoreCounters(internCalls, dedupHits);
+  return slab;
+}
+export interface SlabLoadResult {
+  slab: FilterSlab;
+  status: "loaded" | "missing" | "rebuilt";
+  error?: string;
+  digest: string;
+}
+export function loadSlabFileOrRebuild(filePath: string): SlabLoadResult {
+  let raw: Buffer;
+  try {
+    raw = fs.readFileSync(filePath);
+  } catch {
+    return { slab: new FilterSlab(), status: "missing", digest: sha256Hex(Buffer.alloc(0)) };
+  }
+  try {
+    const slab = deserializeSlab(raw);
+    return { slab, status: "loaded", digest: sha256Hex(raw) };
+  } catch (err) {
+    return { slab: new FilterSlab(), status: "rebuilt", error: (err as Error).message, digest: sha256Hex(raw) };
+  }
+}
+export function saveSlabFileAtomic(filePath: string, slab: FilterSlab): string {
+  const bytes = serializeSlab(slab);
+  const tmp = filePath + ".tmp-" + process.pid;
+  fs.writeFileSync(tmp, bytes, { mode: 0o600 });
+  const fd = fs.openSync(tmp, "r");
+  try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, filePath);
+  return sha256Hex(bytes);
+}
+export function slabFileDigest(slab: FilterSlab): string {
+  return sha256Hex(serializeSlab(slab));
 }

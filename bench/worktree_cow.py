@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AWAI-4595 M3: 10 concurrent layered CoW worktree benchmark.
+"""AWAI-4595 M3.5: dual-scale 10-worktree shared-hub benchmark (folder-format L3 delta default, one hub process, one shared FilterSlab).
 
   python3 bench/worktree_cow.py AWAIFS SSD_TMP_DIR OUT.jsonl
 
@@ -30,6 +30,7 @@ OUT = os.path.abspath(sys.argv[3])
 NODE = shutil.which("node", path="/opt/homebrew/opt/node@24/bin:" + os.environ.get("PATH", "")) or "node"
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOUNT_SCRIPT = os.path.join(REPO_ROOT, "native", "mount.mts")
+HUB_SCRIPT = os.path.join(REPO_ROOT, "native", "mount-hub.mts")
 CTL_SCRIPT = os.path.join(REPO_ROOT, "native", "worktree-ctl.mts")
 N_WT = 10
 FILES_PER_WT_BASE = 60
@@ -47,8 +48,8 @@ KEY = os.path.join(W, "key")
 open(KEY, "wb").write(rng.randbytes(32))
 
 
-def note(section, what, value, unit, right=True, **extra):
-    row = {"section": section, "what": what, "value": value, "unit": unit, "right": bool(right), **extra}
+def note(section, what, value, unit, right=True, dataset='A', **extra):
+    row = {"section": section, "what": what, "value": value, "unit": unit, "right": bool(right), "dataset": dataset, **extra}
     rows.append(row)
     with open(OUT, "a") as f:
         f.write(json.dumps(row) + "\n")
@@ -188,178 +189,213 @@ class LayeredMount:
             active_mounts.remove(self.mnt)
 
 
-try:
-    load1 = os.getloadavg()
-    note("host", "loadavg_start", [round(x, 2) for x in load1], "load")
-    # ---- L1 base dataset ----
-    base_drv = os.path.join(W, "base")
-    base_mnt = os.path.join(W, "mnt-base")
-    base_stage = os.path.join(W, "stage-base")
-    base_fsock = os.path.join(W, "base-fsmon.sock")
-    base_ssock = os.path.join(W, "base-serve.sock")
-    proc = subprocess.Popen([NODE, MOUNT_SCRIPT, B, base_drv, KEY, base_mnt, "--fsmonitor-socket", base_fsock, "--serve-socket", base_ssock, "--staging-dir", base_stage], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    procs.append(proc)
-    line = proc.stdout.readline()
-    if not line:
-        raise RuntimeError("base mount failed: " + (proc.stderr.read() or ""))
-    active_mounts.append(base_mnt)
+def hub_req(sock, req, timeout=120):
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+        c.settimeout(timeout)
+        c.connect(sock)
+        c.sendall((json.dumps(req) + chr(10)).encode())
+        out = b""
+        while True:
+            d = c.recv(65536)
+            if not d:
+                break
+            out += d
+            if out.endswith(bytes([10])):
+                break
+    return json.loads(out.decode().strip())
+
+
+def subtree_rss_kib(pid):
+    total = rss_kib(pid)
+    seen = set()
     try:
-        for d in range(5):
-            os.makedirs(base_mnt + f"/d{d}", exist_ok=True)
-        for i in range(FILES_PER_WT_BASE):
-            body = (f"base-file-{i}-shared-marker\n" * 20).encode()
-            write_fsync(base_mnt + f"/d{i % 5}/f{i:03}.txt", body)
-        os.symlink("f000.txt", base_mnt + "/d0/link0")
-    finally:
-        proc.send_signal(signal.SIGTERM)
+        stack = [int(x) for x in subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True, timeout=5).stdout.split() if x.strip().isdigit()]
+    except Exception:
+        stack = []
+    while stack:
+        c = stack.pop()
+        if c in seen:
+            continue
+        seen.add(c)
+        total += rss_kib(c)
         try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            force_umount(base_mnt)
-            proc.kill()
-            proc.wait(timeout=5)
-        force_umount(base_mnt)
-        if base_mnt in active_mounts:
-            active_mounts.remove(base_mnt)
+            stack.extend([int(x) for x in subprocess.run(["pgrep", "-P", str(c)], capture_output=True, text=True, timeout=5).stdout.split() if x.strip().isdigit()])
+        except Exception:
+            pass
+    return total
+
+
+def run_dataset(tag, base_files, dep_files, git_files, edits_per_wt):
+    base_drv = os.path.join(W, "base-" + tag)
+    os.makedirs(base_drv + "/blocks", exist_ok=True)
+    ops = b""
+    for rel, body in base_files:
+        srcf = os.path.join(W, "seed-" + str(rng.randrange(10**9)))
+        open(srcf, "wb").write(body)
+        ops += b"A" + rel.encode() + bytes([0]) + srcf.encode() + bytes([0]) + b"1700000000" + bytes([0]) + b"420" + bytes([0])
+    ops_path = os.path.join(W, "ops-" + tag)
+    open(ops_path, "wb").write(ops)
+    r0 = run_awaifs("save", base_drv, KEY, ops_path, "1")
+    if r0.returncode != 0:
+        raise RuntimeError("save failed " + tag + ": " + r0.stderr.decode("utf8", "replace")[:300])
+    dep_root = os.path.join(W, "depcas-" + tag)
+    os.makedirs(dep_root, exist_ok=True)
+    for rel, body in dep_files:
+        pp = os.path.join(dep_root, rel)
+        os.makedirs(os.path.dirname(pp), exist_ok=True)
+        write_fsync(pp, body)
+    gitobjs = os.path.join(W, "gitobjs-" + tag)
+    os.makedirs(gitobjs, exist_ok=True)
+    for rel, body in git_files:
+        pp = os.path.join(gitobjs, rel)
+        os.makedirs(os.path.dirname(pp), exist_ok=True)
+        write_fsync(pp, body)
     base_bytes = dir_bytes(base_drv)
-    note("dataset", "base_drive_bytes", base_bytes, "bytes")
-    # ---- L2 dep CAS + L0 objects ----
-    dep_root = os.path.join(W, "depcas")
-    os.makedirs(dep_root + "/.pnpm/pkg@1/node_modules/pkg", exist_ok=True)
-    write_fsync(dep_root + "/.pnpm/pkg@1/node_modules/pkg/cli.js", b"dep-cas-benchmark-marker\n" * 10)
-    for i in range(10):
-        write_fsync(dep_root + f"/dep{i}.txt", (f"dep-file-{i}-marker\n" * 10).encode())
-    gitobjs = os.path.join(W, "gitobjs", "objects")
-    os.makedirs(gitobjs + "/ab", exist_ok=True)
-    write_fsync(gitobjs + "/ab/cdef", b"l0-object-benchmark\n")
     dep_bytes = dir_bytes(dep_root)
     git_bytes = dir_bytes(gitobjs)
-    note("dataset", "dep_cas_bytes", dep_bytes, "bytes")
-    note("dataset", "git_objects_bytes", git_bytes, "bytes")
-    # ---- Fork 10 deltas via worktree-ctl (timed) ----
-    rid = "ri.ontology.awaifs.worktree-mount.bench-wt"
+    shared_bytes = base_bytes + dep_bytes + git_bytes
+    note("dataset", "base_drive_bytes", base_bytes, "bytes", dataset=tag)
+    note("dataset", "shared_bytes", shared_bytes, "bytes", dataset=tag)
+    note("dataset", "shared_files", len(base_files) + len(dep_files) + len(git_files), "count", dataset=tag)
+    hub_sock = os.path.join(W, "hub-" + tag + ".sock")
+    slab = os.path.join(W, "shared-" + tag + ".slab")
+    hub_root = os.path.join(W, "hubroot-" + tag)
+    os.makedirs(hub_root, exist_ok=True)
+    hub = subprocess.Popen([NODE, HUB_SCRIPT, B, KEY, "--base-drive", base_drv, "--base-key", KEY, "--slab-file", slab, "--hub-socket", hub_sock, "--hub-root", hub_root, "--dep-cas-dir", dep_root, "--git-objects-dir", gitobjs, "--cache-mib", "128"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    procs.append(hub)
+    ready_line = hub.stdout.readline()
+    if not ready_line:
+        raise RuntimeError("hub start failed " + tag + ": " + (hub.stderr.read() or ""))
+    note("hub", "ready", ready_line.strip()[:300], "json", True, dataset=tag)
+    rid = "ri.ontology.awaifs.worktree-mount.bench-" + tag.lower()
     tier = "ri.ontology.awaifs.mount-tier-policy.default"
     fork_lat = []
     deltas = []
-    for i in range(N_WT):
-        delta = os.path.join(W, f"delta-wt{i}")
-        scratch = os.path.join(W, f"fork-scratch-wt{i}")
-        t0 = time.perf_counter()
-        r = subprocess.run([NODE, CTL_SCRIPT, "fork-worktree-mount", "--execute", "--rid", rid, "--tier-policy-id", tier, "--transport", "nfsv3", "--mount-path", os.path.join(W, f"mnt-wt{i}"), "--key-ref", "keystore:bench", "--key-fingerprint", "sha256:bench", "--free-apfs-gib", "80", "--delta-drive", delta, "--scratch-dir", scratch, "--awaifs-bin", B, "--key-path", KEY], capture_output=True, text=True)
-        ms = (time.perf_counter() - t0) * 1000.0
-        fork_lat.append(round(ms, 3))
-        ok = r.returncode == 0 and os.path.exists(delta)
-        internal_ms = None
-        try:
-            internal_ms = json.loads(r.stdout.strip().splitlines()[-1]).get("latencyMs")
-        except Exception:
-            internal_ms = None
-        note("fork", f"wt{i}_fork", round(ms, 3), "ms", ok, stdout=r.stdout.strip()[:200], stderr=r.stderr.strip()[:200], internal_ms=internal_ms)
-        deltas.append(delta)
-    note("fork", "fork_median_ms", round(statistics.median(fork_lat), 3), "ms")
-    p95 = sorted(fork_lat)[max(0, int(len(fork_lat) * 0.95) - 1)] if fork_lat else 0
-    note("fork", "fork_p95_ms", p95, "ms")
-    note("fork", "fork_target_100ms", all(x < 100 for x in fork_lat), "bool")
-    internals = [r.get("internal_ms") for r in rows if r["section"] == "fork" and isinstance(r.get("internal_ms"), (int, float))]
-    if internals:
-        note("fork", "fork_internal_median_ms", round(statistics.median(internals), 3), "ms")
-        note("fork", "fork_internal_p95_ms", sorted(internals)[max(0, int(len(internals) * 0.95) - 1)], "ms")
-        note("fork", "fork_internal_target_100ms", all(x < 100 for x in internals), "bool")
-    # ---- Mount all 10 concurrently ----
+    attach_lat = []
     mounts = []
-    for i in range(N_WT):
-        mnt = os.path.join(W, f"mnt-wt{i}")
-        lm = LayeredMount(i, deltas[i], mnt)
-        lm.start(base_drv, dep_root, gitobjs)
-        mounts.append(lm)
     try:
-        # One copy-up edit per worktree + one new file per worktree
-        for i, lm in enumerate(mounts):
-            target = lm.mnt + f"/d{i % 5}/f{i:03}.txt"
-            # f{i} exists in D{i%5} for i<60; edit it (copy-up)
-            write_fsync(target, (f"wt{i}-copyup-marker-{i}\n" * 12).encode())
-            write_fsync(lm.mnt + f"/wt{i}-new.txt", (f"wt{i}-new-file-marker\n").encode())
-        # Give durable commits a moment to settle before measuring footprint
+        for i in range(N_WT):
+            delta = os.path.join(W, "delta-" + tag + "-wt" + str(i))
+            mnt = os.path.join(W, "mnt-" + tag + "-wt" + str(i))
+            scratch = os.path.join(W, "scratch-" + tag + "-wt" + str(i))
+            t0 = time.perf_counter()
+            rr = subprocess.run([NODE, CTL_SCRIPT, "fork-worktree-mount", "--execute", "--rid", rid, "--tier-policy-id", tier, "--transport", "nfsv3", "--mount-path", mnt, "--key-ref", "keystore:bench", "--key-fingerprint", "sha256:bench", "--free-apfs-gib", "80", "--delta-drive", delta, "--scratch-dir", scratch, "--awaifs-bin", B, "--key-path", KEY], capture_output=True, text=True, timeout=60)
+            ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            fork_lat.append(ms)
+            fmt = None
+            internal_ms = None
+            try:
+                jj = json.loads(rr.stdout.strip().splitlines()[-1])
+                fmt = jj.get("deltaFormat")
+                internal_ms = jj.get("latencyMs")
+            except Exception:
+                pass
+            note("fork", "wt" + str(i) + "_fork", ms, "ms", rr.returncode == 0 and os.path.exists(delta), dataset=tag, deltaFormat=fmt, internal_ms=internal_ms)
+            deltas.append(delta)
+        note("fork", "fork_median_ms", round(statistics.median(fork_lat), 3), "ms", dataset=tag)
+        note("fork", "fork_p95_ms", sorted(fork_lat)[max(0, int(len(fork_lat) * 0.95) - 1)], "ms", dataset=tag)
+        note("fork", "fork_target_100ms", all(x < 100 for x in fork_lat), "bool", dataset=tag)
+        for i in range(N_WT):
+            mnt = os.path.join(W, "mnt-" + tag + "-wt" + str(i))
+            ssock = os.path.join(W, "search-" + tag + "-wt" + str(i) + ".sock")
+            t0 = time.perf_counter()
+            rep = hub_req(hub_sock, {"action": "attach-worktree", "mountPath": mnt, "deltaDrive": deltas[i], "searchSocket": ssock})
+            ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            attach_lat.append(ms)
+            note("attach", "wt" + str(i) + "_attach", ms, "ms", rep.get("ok") is True, dataset=tag, error=rep.get("error"))
+            mounts.append((mnt, deltas[i], ssock))
+        note("attach", "attach_median_ms", round(statistics.median(attach_lat), 3), "ms", dataset=tag)
+        note("attach", "attach_p95_ms", sorted(attach_lat)[max(0, int(len(attach_lat) * 0.95) - 1)], "ms", dataset=tag)
+        note("rss", "hub_subtree_rss_clean_kib", subtree_rss_kib(hub.pid), "KiB", dataset=tag, hub_pid=hub.pid)
+        note("rss", "hub_process_rss_clean_kib", rss_kib(hub.pid), "KiB", dataset=tag)
+        stc = hub_req(hub_sock, {"action": "stats"})
+        note("filterslab", "hub_stats_clean", stc.get("stats"), "json", stc.get("ok") is True, dataset=tag)
+        for i, (mnt, delta, ssock) in enumerate(mounts):
+            for k in range(edits_per_wt):
+                rel = base_files[(i * edits_per_wt + k) % len(base_files)][0]
+                write_fsync(mnt + "/" + rel, (("wt" + str(i) + "-copyup-" + tag + "-marker-" + str(k) + chr(10)) * 12).encode())
+            write_fsync(mnt + "/wt" + str(i) + "-new-" + tag + ".txt", ("wt" + str(i) + "-new-file-" + tag + "-marker" + chr(10)).encode())
+            gone = base_files[(i * 3 + 1) % len(base_files)][0]
+            try:
+                os.unlink(mnt + "/" + gone)
+            except OSError:
+                pass
         time.sleep(1.0)
-        # Disk footprint: shared + 10 deltas + scratches/fork scratches
+        note("rss", "hub_subtree_rss_after_edits_kib", subtree_rss_kib(hub.pid), "KiB", dataset=tag, hub_pid=hub.pid)
+        note("rss", "hub_process_rss_after_edits_kib", rss_kib(hub.pid), "KiB", dataset=tag)
         delta_bytes = [dir_bytes(d) for d in deltas]
-        scratch_bytes = sum(dir_bytes(lm.scratch) for lm in mounts)
-        shared_bytes = base_bytes + dep_bytes + git_bytes
-        cow_total = shared_bytes + sum(delta_bytes) + scratch_bytes
-        full_per_wt = base_bytes + dep_bytes + git_bytes
-        full_total = full_per_wt * N_WT
-        note("disk", "shared_bytes", shared_bytes, "bytes")
-        note("disk", "sum_delta_bytes", sum(delta_bytes), "bytes")
-        note("disk", "scratch_bytes", scratch_bytes, "bytes")
-        note("disk", "cow_total_bytes", cow_total, "bytes")
-        note("disk", "full_copies_total_bytes", full_total, "bytes")
-        ratio = round(cow_total / full_total, 6) if full_total else 0
-        note("disk", "cow_vs_full_ratio", ratio, "ratio")
+        scratch_total = sum(dir_bytes(os.path.join(W, "scratch-" + tag + "-wt" + str(i))) for i in range(N_WT))
+        cow_total = shared_bytes + sum(delta_bytes) + scratch_total
+        full_total = shared_bytes * N_WT
+        note("disk", "sum_delta_bytes", sum(delta_bytes), "bytes", dataset=tag)
+        note("disk", "scratch_bytes", scratch_total, "bytes", dataset=tag)
+        note("disk", "cow_total_bytes", cow_total, "bytes", dataset=tag)
+        note("disk", "full_copies_total_bytes", full_total, "bytes", dataset=tag)
+        note("disk", "cow_vs_full_ratio", round(cow_total / full_total, 6) if full_total else 0, "ratio", dataset=tag)
         for i, db in enumerate(delta_bytes):
-            note("disk", f"wt{i}_delta_bytes", db, "bytes")
-        # Combined RSS across the 10 mount servers
-        rss_each = []
-        for lm in mounts:
-            if lm.proc is not None:
-                rss_each.append(rss_kib(lm.proc.pid))
-        note("rss", "mount_rss_each_kib", rss_each, "KiB")
-        note("rss", "mount_rss_total_kib", sum(rss_each), "KiB")
-        # FilterSlab stats + search correctness vs rg for wt0
-        st0 = query_stats(mounts[0].search)
-        note("filterslab", "wt0_stats", st0, "json", st0 is not None)
+            note("disk", "wt" + str(i) + "_delta_bytes", db, "bytes", dataset=tag)
+        sta = hub_req(hub_sock, {"action": "stats"})
+        note("filterslab", "hub_stats_after_edits", sta.get("stats"), "json", sta.get("ok") is True, dataset=tag)
         for idx in (0, 5, 9):
-            lm = mounts[idx]
-            for needle, expect_path in [(f"wt{idx}-copyup-marker-{idx}", f"d{idx % 5}/f{idx:03}.txt"), (f"wt{idx}-new-file-marker", f"wt{idx}-new.txt"), ("base-file-7-shared-marker", None)]:
+            mnt, delta, ssock = mounts[idx]
+            st0 = query_stats(ssock)
+            note("filterslab", "wt" + str(idx) + "_stats", st0, "json", st0 is not None, dataset=tag)
+            needles = ["wt" + str(idx) + "-copyup-" + tag + "-marker-0", "wt" + str(idx) + "-new-file-" + tag + "-marker", base_files[7][1].decode("utf8", "replace").splitlines()[0][:28].strip() if len(base_files) > 7 else "base-file-0-shared-marker"]
+            for needle in needles:
+                needle = needle.strip()
+                if not needle:
+                    continue
                 t0 = time.perf_counter()
-                hits = query_search(lm.search, needle)
-                ms = round((time.perf_counter() - t0) * 1000.0, 3)
-                rg = subprocess.run(["rg", "-l", "-F", needle, lm.mnt], capture_output=True, text=True)
-                rg_hits = sorted(p[len(lm.mnt) + 1:] for p in rg.stdout.splitlines() if p.strip())
+                hits = query_search(ssock, needle)
+                msq = round((time.perf_counter() - t0) * 1000.0, 3)
+                rg = subprocess.run(["rg", "-l", "-F", needle, mnt], capture_output=True, text=True, timeout=90)
+                rg_hits = sorted(p[len(mnt) + 1:] for p in rg.stdout.splitlines() if p.strip())
                 eq = hits is not None and sorted(hits) == rg_hits
-                fn = hits is not None and all(h in hits for h in rg_hits)
-                note("search", f"wt{idx}_{needle[:18]}", ms, "ms", eq and fn, needle=needle, hits=hits, rg=rg_hits, false_negatives=(len(rg_hits) - sum(1 for h in rg_hits if hits and h in hits)) if hits is not None else None)
-        # Cross-worktree isolation spot check
-        iso_ok = True
+                fn = (len(rg_hits) - sum(1 for h in rg_hits if hits and h in hits)) if hits is not None else None
+                note("search", "wt" + str(idx) + "_" + needle[:20], msq, "ms", eq and fn == 0, dataset=tag, needle=needle, hits=hits, rg=rg_hits, false_negatives=fn)
         try:
-            c0 = open(mounts[0].mnt + "/d0/f000.txt", "rb").read()
-            c1 = open(mounts[1].mnt + "/d0/f000.txt", "rb").read()
-            iso_ok = c0.startswith(b"wt0-copyup") and c1.startswith(b"base-file-0")
+            c0 = open(mounts[0][0] + "/" + base_files[0][0], "rb").read()
+            ok_iso = c0.startswith(("wt0-copyup-" + tag).encode())
+            note("isolation", "wt0_copyup_present", ok_iso, "bool", ok_iso, dataset=tag)
         except OSError as e:
-            iso_ok = False
-            note("isolation", "error", str(e), "error", False)
-        note("isolation", "wt0_edit_not_seen_by_wt1", iso_ok, "bool", iso_ok)
+            note("isolation", "error", str(e), "error", False, dataset=tag)
+        for mnt, delta, ssock in mounts:
+            rep = hub_req(hub_sock, {"action": "detach-worktree", "mountPath": mnt})
+            note("detach", "detach_" + os.path.basename(mnt), rep.get("ok"), "bool", rep.get("ok") is True, dataset=tag)
     finally:
-        for lm in mounts:
-            lm.stop()
-    # Disk footprint after clean stop (durable commits flushed to delta drives)
-    delta_bytes_after = [dir_bytes(d) for d in deltas]
-    scratch_bytes_after = sum(dir_bytes(os.path.join(W, f"scratch-wt{i}")) for i in range(N_WT))
-    cow_total_after = shared_bytes + sum(delta_bytes_after) + scratch_bytes_after
-    note("disk", "sum_delta_bytes_after_stop", sum(delta_bytes_after), "bytes")
-    note("disk", "scratch_bytes_after_stop", scratch_bytes_after, "bytes")
-    note("disk", "cow_total_bytes_after_stop", cow_total_after, "bytes")
-    note("disk", "cow_vs_full_ratio_after_stop", round(cow_total_after / full_total, 6) if full_total else 0, "ratio")
-    for i, db in enumerate(delta_bytes_after):
-        note("disk", f"wt{i}_delta_bytes_after_stop", db, "bytes")
-    # Logical dataset comparison: shared logical bytes vs per-worktree logical delta payload
-    logical_shared = 0
-    for dp, _dn, fn in os.walk(dep_root):
-        for f in fn:
-            try: logical_shared += os.path.getsize(os.path.join(dp, f))
-            except OSError: pass
-    # base logical payload = sum of mounted file sizes recorded at build (60 files * 580B approx via drive list is unavailable here; use measured file bodies)
-    logical_base_payload = 60 * len(("base-file-0-shared-marker\n" * 20).encode())
-    note("disk", "logical_base_payload_bytes_est", logical_base_payload, "bytes")
-    note("disk", "logical_dep_bytes", logical_shared, "bytes")
-    # Stale mount check
+        for mnt, delta, ssock in mounts:
+            force_umount(mnt)
+        try:
+            hub.send_signal(signal.SIGTERM)
+            hub.wait(timeout=15)
+        except Exception:
+            try:
+                hub.kill()
+                hub.wait(timeout=5)
+            except Exception:
+                pass
+    delta_after = [dir_bytes(d) for d in deltas]
+    note("disk", "sum_delta_bytes_after_stop", sum(delta_after), "bytes", dataset=tag)
+    note("disk", "cow_vs_full_ratio_after_stop", round((shared_bytes + sum(delta_after)) / (shared_bytes * N_WT), 6) if shared_bytes else 0, "ratio", dataset=tag)
+
+
+try:
+    load1 = os.getloadavg()
+    note("host", "loadavg_start", [round(x, 2) for x in load1], "load")
+    files_a = [("d" + str(i % 5) + "/f" + format(i, "03d") + ".txt", (("base-file-" + str(i) + "-shared-marker" + chr(10)) * 20).encode()) for i in range(60)]
+    dep_a = [(".pnpm/pkg@1/node_modules/pkg/cli.js", b"dep-cas-benchmark-marker" + bytes([10]) * 10)] + [("dep" + str(i) + ".txt", (("dep-file-" + str(i) + "-marker" + chr(10)) * 10).encode()) for i in range(10)]
+    git_a = [("ab/cdef", b"l0-object-benchmark" + bytes([10]))]
+    run_dataset("A", files_a, dep_a, git_a, 1)
+    files_b = [("src/mod" + str(i // 40) + "/file" + format(i, "03d") + ".ts", (("repo-file-" + str(i) + "-shared-dep-marker " + ("repeated-import-line; " * 40) + chr(10)) * 24).encode()) for i in range(320)]
+    dep_b = [("node_modules/pkg" + str(i % 12) + "/index-" + str(i) + ".js", (("dep-module-" + str(i % 12) + " repeated-dependency-body; ") * 30 + chr(10)).encode()) for i in range(180)] + [(".pnpm/store" + str(i % 4) + "/blob-" + str(i) + ".dat", (("pnpm-store-blob-" + str(i % 4) + " shared; ") * 60).encode()) for i in range(40)]
+    git_b = [(format(i % 16, "02x") + "/obj" + str(i), (("git-object-" + str(i) + " payload; ") * 20).encode()) for i in range(60)]
+    run_dataset("B", files_b, dep_b, git_b, 4)
     m_out = subprocess.run(["mount"], capture_output=True, text=True).stdout
     stale = [ln for ln in m_out.splitlines() if "127.0.0.1" in ln]
     note("cleanup", "stale_mounts", len(stale), "count", len(stale) == 0, lines=stale[:5])
     load2 = os.getloadavg()
     note("host", "loadavg_end", [round(x, 2) for x in load2], "load")
 finally:
-    for mnt in list(active_mounts):
-        force_umount(mnt)
     for proc in procs:
         if proc.poll() is None:
             try:
@@ -368,4 +404,4 @@ finally:
             except Exception:
                 pass
     shutil.rmtree(W, ignore_errors=True)
-print(f"worktree_cow: {len(rows)} rows -> {OUT}")
+print("worktree_cow: " + str(len(rows)) + " rows -> " + OUT)

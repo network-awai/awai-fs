@@ -24,10 +24,12 @@ export namespace WorktreeMount {
     | 'branch'
     | 'canonicalTargetId'
     | 'createdAt'
+    | 'deltaFormat'
     | 'dirtyCount'
     | 'egressPermitted'
     | 'executionMode'
     | 'governanceStatus'
+    | 'hubSocket'
     | 'l0Ref'
     | 'l1BaseCid'
     | 'l2DepCasCid'
@@ -39,6 +41,7 @@ export namespace WorktreeMount {
     | 'ontologyVerificationState'
     | 'repoId'
     | 'repositoryAnchorId'
+    | 'sharedSlabDigest'
     | 'state'
     | 'tierPolicyId'
     | 'transport'
@@ -81,6 +84,12 @@ export namespace WorktreeMount {
     /**
      *   property status: active
      *
+     *   display name: 'DeltaFormat'
+     */
+    readonly deltaFormat: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
      *   display name: 'DirtyCount'
      */
     readonly dirtyCount: $PropType['integer'] | undefined;
@@ -102,6 +111,12 @@ export namespace WorktreeMount {
      *   display name: 'GovernanceStatus'
      */
     readonly governanceStatus: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'HubSocket'
+     */
+    readonly hubSocket: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -168,6 +183,12 @@ export namespace WorktreeMount {
      *   display name: 'RepositoryAnchorId'
      */
     readonly repositoryAnchorId: $PropType['string'] | undefined;
+    /**
+     *   property status: active
+     *
+     *   display name: 'SharedSlabDigest'
+     */
+    readonly sharedSlabDigest: $PropType['string'] | undefined;
     /**
      *   property status: active
      *
@@ -285,6 +306,12 @@ export interface WorktreeMount extends $ObjectTypeDefinition {
       /**
        *   property status: active
        *
+       *   display name: 'DeltaFormat'
+       */
+      deltaFormat: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
        *   display name: 'DirtyCount'
        */
       dirtyCount: $PropertyDef<'integer', 'nullable', 'single'>;
@@ -306,6 +333,12 @@ export interface WorktreeMount extends $ObjectTypeDefinition {
        *   display name: 'GovernanceStatus'
        */
       governanceStatus: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'HubSocket'
+       */
+      hubSocket: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *
@@ -372,6 +405,12 @@ export interface WorktreeMount extends $ObjectTypeDefinition {
        *   display name: 'RepositoryAnchorId'
        */
       repositoryAnchorId: $PropertyDef<'string', 'nullable', 'single'>;
+      /**
+       *   property status: active
+       *
+       *   display name: 'SharedSlabDigest'
+       */
+      sharedSlabDigest: $PropertyDef<'string', 'nullable', 'single'>;
       /**
        *   property status: active
        *

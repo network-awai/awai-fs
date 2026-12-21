@@ -35,6 +35,12 @@ export namespace mountWorktree {
       nullable: false;
       type: 'timestamp';
     };
+    deltaFormat: {
+      displayName: 'DeltaFormat';
+      multiplicity: false;
+      nullable: true;
+      type: 'string';
+    };
     dirtyCount: {
       displayName: 'DirtyCount';
       multiplicity: false;
@@ -57,6 +63,12 @@ export namespace mountWorktree {
       displayName: 'GovernanceStatus';
       multiplicity: false;
       nullable: false;
+      type: 'string';
+    };
+    hubSocket: {
+      displayName: 'HubSocket';
+      multiplicity: false;
+      nullable: true;
       type: 'string';
     };
     l0Ref: {
@@ -125,6 +137,12 @@ export namespace mountWorktree {
       nullable: true;
       type: 'string';
     };
+    sharedSlabDigest: {
+      displayName: 'SharedSlabDigest';
+      multiplicity: false;
+      nullable: true;
+      type: 'string';
+    };
     state: {
       displayName: 'State';
       multiplicity: false;
@@ -175,6 +193,8 @@ export namespace mountWorktree {
 
     readonly createdAt: ActionParam.PrimitiveType<'timestamp'>;
 
+    readonly deltaFormat?: ActionParam.PrimitiveType<'string'> | null;
+
     readonly dirtyCount?: ActionParam.PrimitiveType<'integer'> | null;
 
     readonly egressPermitted: ActionParam.PrimitiveType<'boolean'>;
@@ -182,6 +202,8 @@ export namespace mountWorktree {
     readonly executionMode: ActionParam.PrimitiveType<'string'>;
 
     readonly governanceStatus: ActionParam.PrimitiveType<'string'>;
+
+    readonly hubSocket?: ActionParam.PrimitiveType<'string'> | null;
 
     readonly l0Ref?: ActionParam.PrimitiveType<'string'> | null;
 
@@ -204,6 +226,8 @@ export namespace mountWorktree {
     readonly repoId: ActionParam.PrimitiveType<'string'>;
 
     readonly repositoryAnchorId?: ActionParam.PrimitiveType<'string'> | null;
+
+    readonly sharedSlabDigest?: ActionParam.PrimitiveType<'string'> | null;
 
     readonly state?: ActionParam.PrimitiveType<'string'> | null;
 
@@ -246,10 +270,12 @@ export namespace mountWorktree {
  * @param {ActionParam.PrimitiveType<"string">} branch
  * @param {ActionParam.PrimitiveType<"string">} [canonicalTargetId]
  * @param {ActionParam.PrimitiveType<"timestamp">} createdAt
+ * @param {ActionParam.PrimitiveType<"string">} [deltaFormat]
  * @param {ActionParam.PrimitiveType<"integer">} [dirtyCount]
  * @param {ActionParam.PrimitiveType<"boolean">} egressPermitted
  * @param {ActionParam.PrimitiveType<"string">} executionMode
  * @param {ActionParam.PrimitiveType<"string">} governanceStatus
+ * @param {ActionParam.PrimitiveType<"string">} [hubSocket]
  * @param {ActionParam.PrimitiveType<"string">} [l0Ref]
  * @param {ActionParam.PrimitiveType<"string">} [l1BaseCid]
  * @param {ActionParam.PrimitiveType<"string">} [l2DepCasCid]
@@ -261,6 +287,7 @@ export namespace mountWorktree {
  * @param {ActionParam.PrimitiveType<"string">} [ontologyVerificationState]
  * @param {ActionParam.PrimitiveType<"string">} repoId
  * @param {ActionParam.PrimitiveType<"string">} [repositoryAnchorId]
+ * @param {ActionParam.PrimitiveType<"string">} [sharedSlabDigest]
  * @param {ActionParam.PrimitiveType<"string">} [state]
  * @param {ActionParam.PrimitiveType<"string">} tierPolicyId
  * @param {ActionParam.PrimitiveType<"string">} transport
