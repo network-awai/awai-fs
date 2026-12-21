@@ -1,6 +1,6 @@
 # AwaiFS S4: Layered CoW Multi-Worktree Mount v2 設計仕様書
 
-> **Implementation status (AWAI-4595, M0-M1)**. M0 adds this design document, `osdk/ontology.mts` mount object and action types, and the deterministic `osdk/mount-policy.mts` evaluators. M1 adds `awai-graph-v2` symlink storage, NFSv3 `NF3LNK` (`READLINK` and `SYMLINK`) in the loopback mount, and offline `pnpm` symlink-chain verification. M2-M5 remain future work described below.
+> **Implementation status (AWAI-4595, M0-M3)**. M0 adds this design document, `osdk/ontology.mts` mount object and action types, and the deterministic `osdk/mount-policy.mts` evaluators. M1 adds `awai-graph-v2` symlink storage, NFSv3 `NF3LNK` (`READLINK` and `SYMLINK`) in the loopback mount, and offline `pnpm` symlink-chain verification. M2 adds split durability tier, stable 64-bit `inodeMap`, and typed whiteouts. M3 adds the 5-layer CoW router (L0/L1/L2 shared read-only, L3 per-worktree delta, L4 scratch), O(1) fork and fail-closed reap via `native/worktree-ctl.mts`, and hierarchical `awaifs-wal` v2 `FilterSlab` search (`native/filter-slab.mts`) measured over 10 concurrent worktrees in `bench/RESULTS-20261221-m3.md`. M4-M5 remain future work described below.
 
 > [!NOTE]
 > **既存実装の訂正・確認（`network-awai/awai-fs` `main` @ `3e207b9`）**
@@ -201,3 +201,13 @@ RID 主キー形式は `ri.ontology.awaifs.<type>.<locator>`（最大 128 文字
 - **L4 喪失時**: scratch を消して再マウントすると Tier A のファイルは全て残り（0 bytes lost）、`.git/index` は `git reset --mixed` と `git status` で再導出できる。
 
 M2 の dirty `git status` A/B 実測は `bench/RESULTS-20261221-m2.md` に記録した。M2 folder は 1-file 編集後中央値 124.7 ms、disk は 67.6 ms で、同一窓の APFS+fsmonitor 27.6 ms を上回ったため、AWAI-18 反証条件は未達である。Tier-A baseline との比較と生 JSONL の SHA-256 は同ファイルに記載した。
+
+## M3 実装追記（AWAI-4595）
+
+- **5層 CoW ルータ**: `native/mount.mts --base-drive <path> --base-key <path>`（L1 不変ベース、読取専用）、`--git-objects-dir <path>`（L0 共有 git objects）、`--dep-cas-dir <path>`（L2 共有依存 CAS、読取専用）、既存の drive/key（L3 per-worktree 暗号化デルタ）、既存の `--scratch-dir`（L4 Tier B）。解決順序は L4 -> L3 -> L3 typed whiteout -> L2 -> L1 -> L0。`--base-drive` 等を省略すると M2 の単一ドライブ動作をそのまま保つ。
+- **Copy-up と inode 安定性**: L1 ファイルへの初回書込みで内容を L3 へコピーアップし、元の 64-bit inode を `inodeMap` に固定したまま layer を L3 へ移す。編集前後の inode は同一である。
+- **Whiteout の永続化**: L1/L2 ファイルの削除は L3 に typed whiteout（`kind = 2`）を記録し、再マウント後も隠れるよう L3 drive の隣に `drive.whiteouts.json` サイドカーへ Tier A で永続化する（`F_FULLFSYNC` 後に atomic rename）。再作成で whiteout は消える。L1/L2 本体は変更されない。
+- **階層 `FilterSlab`**: `native/filter-slab.mts` が 3-byte + 4-byte gram フィルタを SHA-256 キーで重複排除する不変 slab を L1+L2 共有分として 1 つ保持し、L3 のコピーアップと whiteout を `O(差分)` のインメモリ索引で overlay する。`--search-socket` 経由で `find` / `grep` を提供し、候補は実内容で検証するため取りこぼし（偽陰性）は 0 である（`bench/worktree_cow.py` で `rg` と完全一致を確認）。
+- **worktree 制御**: `native/worktree-ctl.mts` が `VALIDATE_ONLY -> VALIDATE_AND_EXECUTE` の二相で `mount-worktree`、`fork-worktree-mount`、`snapshot-worktree-mount`、`unmount-worktree`、`reap-worktree-mount` を実行する。fork は新規 L3 drive の format と L4 作成のみで `O(1)` であり、reap は `unpushedCommits === 0 && dirtyCount === 0 && activeLeaseCount === 0` のときだけ実行する（fail-closed）。生の鍵バイトはログにも receipt にも出さない（ADR-0093）。
+
+M3 の 10 worktree 同時実測は `bench/RESULTS-20261221-m3.md` に記録した。

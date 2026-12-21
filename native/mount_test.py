@@ -150,6 +150,23 @@ def query_fsmonitor(fsock, token=""):
     return new_tok, paths
 
 
+def query_search(ssock, kind, needle):
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.connect(ssock)
+            c.sendall((kind + "\0" + needle + "\0").encode("utf8"))
+            c.shutdown(socket.SHUT_WR)
+            out = b""
+            while True:
+                chunk = c.recv(65536)
+                if not chunk:
+                    break
+                out += chunk
+            return out.decode("utf8").splitlines()
+    except OSError:
+        return None
+
+
 def write_fsync(path, data):
     fd = os.open(path, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o644)
     try:
@@ -996,6 +1013,169 @@ try:
     finally:
         ra.stop()
     check("m2-alltier: verify", run_awaifs("verify", ra_drv, KEY).returncode == 0)
+    # =========================================================================
+    # 8. AWAI-4595 M3: 5-layer CoW, copy-up inode, whiteout, isolation, FilterSlab
+    # =========================================================================
+    def dir_bytes(root):
+        total = 0
+        for dp, _dn, fn in os.walk(root):
+            for f in fn:
+                try:
+                    total += os.path.getsize(os.path.join(dp, f))
+                except OSError:
+                    pass
+        return total
+    # Build L1 base drive (folder) with known content via a plain mount
+    base_drv = os.path.join(W, "m3-base")
+    base_mnt = os.path.join(W, "mnt-m3-base")
+    bm = MountedDrive(base_drv, KEY, base_mnt, "m3-base")
+    bm.start()
+    try:
+        os.makedirs(base_mnt + "/src", exist_ok=True)
+        os.makedirs(base_mnt + "/lib", exist_ok=True)
+        write_fsync(base_mnt + "/src/keep.txt", b"l1-keep-content-marker\n")
+        write_fsync(base_mnt + "/src/editme.txt", b"l1-original-editme\n")
+        write_fsync(base_mnt + "/src/gone.txt", b"l1-gone-content\n")
+        write_fsync(base_mnt + "/lib/blob.txt", b"l1-blob-data\n")
+        os.symlink("keep.txt", base_mnt + "/src/link-keep")
+        write_fsync(base_mnt + "/run.sh.plain", b"#!/bin/sh\necho dep-ok\n")
+    finally:
+        bm.stop()
+    check("m3: base drive verify", run_awaifs("verify", base_drv, KEY).returncode == 0)
+    # L2 dep CAS plain directory + L0 git objects plain directory
+    dep_root = os.path.join(W, "m3-depcas")
+    os.makedirs(dep_root + "/.pnpm/pkg@1/node_modules/pkg", exist_ok=True)
+    write_fsync(dep_root + "/.pnpm/pkg@1/node_modules/pkg/cli.js", b"dep-cas-cli-marker\n")
+    write_fsync(dep_root + "/shared.txt", b"l2-shared-marker\n")
+    gitobjs = os.path.join(W, "m3-gitobjs", "objects")
+    os.makedirs(gitobjs + "/ab", exist_ok=True)
+    write_fsync(gitobjs + "/ab/cdef", b"l0-object-marker\n")
+    l1_before_files = {}
+    for dp, _dn, fn in os.walk(base_drv):
+        for f in fn:
+            fp = os.path.join(dp, f)
+            try:
+                l1_before_files[os.path.relpath(fp, base_drv)] = open(fp, "rb").read()
+            except OSError:
+                pass
+    # WT1 layered mount: L3 delta + L1 base + L2 dep + L0 objects
+    wt1_drv = os.path.join(W, "m3-wt1")
+    wt1_mnt = os.path.join(W, "mnt-m3-wt1")
+    wt1_scratch = os.path.join(W, "scratch-m3-wt1")
+    wt1_search = os.path.join(SD, "m3-wt1-search.sock")
+    if os.path.exists(wt1_search):
+        os.unlink(wt1_search)
+    wt1 = MountedDrive(wt1_drv, KEY, wt1_mnt, "m3-wt1", extra_args=["--scratch-dir", wt1_scratch, "--base-drive", base_drv, "--base-key", KEY, "--dep-cas-dir", dep_root, "--git-objects-dir", gitobjs, "--search-socket", wt1_search])
+    wt1.start()
+    try:
+        check("m3-wt1: ready layered", wt1.info.get("layered") is True, wt1.info)
+        check("m3-wt1: L1 keep read", open(wt1_mnt + "/src/keep.txt", "rb").read() == b"l1-keep-content-marker\n")
+        check("m3-wt1: L1 dir", os.path.isdir(wt1_mnt + "/src"))
+        check("m3-wt1: L1 symlink", os.readlink(wt1_mnt + "/src/link-keep") == "keep.txt")
+        check("m3-wt1: L2 shared read", open(wt1_mnt + "/shared.txt", "rb").read() == b"l2-shared-marker\n")
+        check("m3-wt1: L2 nested read", open(wt1_mnt + "/.pnpm/pkg@1/node_modules/pkg/cli.js", "rb").read().startswith(b"dep-cas-cli-marker"))
+        check("m3-wt1: L0 object read", open(wt1_mnt + "/ab/cdef", "rb").read() == b"l0-object-marker\n")
+        ino_keep = os.stat(wt1_mnt + "/src/editme.txt").st_ino
+        check("m3-wt1: editme inode nonzero", ino_keep != 0, hex(ino_keep))
+        write_fsync(wt1_mnt + "/src/editme.txt", b"l3-copyup-new-content\n")
+        ino_after = os.stat(wt1_mnt + "/src/editme.txt").st_ino
+        check("m3-wt1: copy-up inode stable", ino_after == ino_keep, hex(ino_keep), hex(ino_after))
+        check("m3-wt1: copy-up content", open(wt1_mnt + "/src/editme.txt", "rb").read() == b"l3-copyup-new-content\n")
+        # Whiteout an L1 file
+        os.unlink(wt1_mnt + "/src/gone.txt")
+        check("m3-wt1: whiteout hides", not os.path.lexists(wt1_mnt + "/src/gone.txt"))
+        check("m3-wt1: whiteout not in readdir", "gone.txt" not in os.listdir(wt1_mnt + "/src"))
+        tok_m3, paths_m3 = query_fsmonitor(wt1.fsock, "")
+        check("m3-wt1: fsmonitor alive", tok_m3 is not None)
+        # New L3 file
+        write_fsync(wt1_mnt + "/src/newfile.txt", b"l3-new-file-marker\n")
+        check("m3-wt1: new L3 file", open(wt1_mnt + "/src/newfile.txt", "rb").read().startswith(b"l3-new-file-marker"))
+        # Hierarchical search via daemon socket vs expectations
+        time.sleep(0.2)
+        hits_keep = query_search(wt1_search, "grep", "l1-keep-content-marker")
+        check("m3-wt1: search L1 keep", hits_keep is not None and "src/keep.txt" in hits_keep, hits_keep)
+        hits_old = query_search(wt1_search, "grep", "l1-original-editme")
+        check("m3-wt1: search old L1 editme gone", hits_old is not None and "src/editme.txt" not in (hits_old or []), hits_old)
+        hits_new = query_search(wt1_search, "grep", "l3-copyup-new-content")
+        check("m3-wt1: search copy-up new", hits_new is not None and "src/editme.txt" in hits_new, hits_new)
+        hits_newfile = query_search(wt1_search, "grep", "l3-new-file-marker")
+        check("m3-wt1: search new L3", hits_newfile is not None and "src/newfile.txt" in hits_newfile, hits_newfile)
+        hits_gone = query_search(wt1_search, "grep", "l1-gone-content")
+        check("m3-wt1: search whiteout gone", hits_gone is not None and "src/gone.txt" not in (hits_gone or []), hits_gone)
+        stats_raw = None
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+                c.connect(wt1_search)
+                c.sendall("stats\0\0".encode())
+                c.shutdown(socket.SHUT_WR)
+                stats_raw = c.recv(65536).decode("utf8", "replace")
+        except OSError:
+            stats_raw = None
+        check("m3-wt1: search stats", stats_raw is not None and "sharedEntries" in stats_raw, stats_raw)
+        # Compare search hits vs raw rg over the mount for one needle
+        rg_out = subprocess.run(["rg", "-l", "-F", "l1-keep-content-marker", wt1_mnt], capture_output=True, text=True)
+        rg_paths = sorted(ln.strip()[len(wt1_mnt) + 1:] for ln in rg_out.stdout.splitlines() if ln.strip())
+        check("m3-wt1: search equals rg", hits_keep is not None and sorted(hits_keep) == rg_paths, hits_keep, rg_paths, rg_out.stderr[:200])
+    finally:
+        wt1.stop()
+    # L1 untouched by WT1 edits/whiteouts (compare drive bytes)
+    l1_after_files = {}
+    for dp, _dn, fn in os.walk(base_drv):
+        for f in fn:
+            fp = os.path.join(dp, f)
+            try:
+                l1_after_files[os.path.relpath(fp, base_drv)] = open(fp, "rb").read()
+            except OSError:
+                pass
+    check("m3: L1 untouched", l1_before_files == l1_after_files)
+    # WT2 isolation sharing same L1/L2
+    wt2_drv = os.path.join(W, "m3-wt2")
+    wt2_mnt = os.path.join(W, "mnt-m3-wt2")
+    wt2 = MountedDrive(wt2_drv, KEY, wt2_mnt, "m3-wt2", extra_args=["--scratch-dir", os.path.join(W, "scratch-m3-wt2"), "--base-drive", base_drv, "--base-key", KEY, "--dep-cas-dir", dep_root, "--git-objects-dir", gitobjs])
+    wt2.start()
+    try:
+        check("m3-wt2: sees original editme", open(wt2_mnt + "/src/editme.txt", "rb").read() == b"l1-original-editme\n")
+        check("m3-wt2: sees gone (no WT1 whiteout)", open(wt2_mnt + "/src/gone.txt", "rb").read() == b"l1-gone-content\n")
+        check("m3-wt2: no WT1 newfile", not os.path.lexists(wt2_mnt + "/src/newfile.txt"))
+    finally:
+        wt2.stop()
+    # Recreate after whiteout + remount persistence on WT1
+    wt1b = MountedDrive(wt1_drv, KEY, wt1_mnt, "m3-wt1-remount", extra_args=["--scratch-dir", wt1_scratch, "--base-drive", base_drv, "--base-key", KEY, "--dep-cas-dir", dep_root, "--git-objects-dir", gitobjs])
+    wt1b.start()
+    try:
+        check("m3-wt1: remount copy-up persists", open(wt1_mnt + "/src/editme.txt", "rb").read() == b"l3-copyup-new-content\n")
+        check("m3-wt1: remount whiteout persists", not os.path.lexists(wt1_mnt + "/src/gone.txt"), os.listdir(wt1_mnt + "/src"))
+        write_fsync(wt1_mnt + "/src/gone.txt", b"l3-recreated-gone\n")
+        check("m3-wt1: recreate after whiteout", open(wt1_mnt + "/src/gone.txt", "rb").read() == b"l3-recreated-gone\n")
+    finally:
+        wt1b.stop()
+    wt1c = MountedDrive(wt1_drv, KEY, wt1_mnt, "m3-wt1-remount2", extra_args=["--scratch-dir", wt1_scratch, "--base-drive", base_drv, "--base-key", KEY, "--dep-cas-dir", dep_root, "--git-objects-dir", gitobjs])
+    wt1c.start()
+    try:
+        check("m3-wt1: recreate persists", open(wt1_mnt + "/src/gone.txt", "rb").read() == b"l3-recreated-gone\n")
+    finally:
+        wt1c.stop()
+    # worktree-ctl fork + reap gates (real binary)
+    fork_drv = os.path.join(W, "m3-fork-wt")
+    fork_scratch = os.path.join(W, "m3-fork-scratch")
+    ctl_rid = "ri.ontology.awaifs.worktree-mount.m3-fork-test"
+    ctl_tier = "ri.ontology.awaifs.mount-tier-policy.default"
+    t0 = time.perf_counter()
+    fork_r = subprocess.run([NODE, os.path.join(REPO_ROOT, "native", "worktree-ctl.mts"), "fork-worktree-mount", "--execute", "--rid", ctl_rid, "--tier-policy-id", ctl_tier, "--transport", "nfsv3", "--mount-path", os.path.join(W, "mnt-m3-fork"), "--key-ref", "keystore:m3-test", "--key-fingerprint", "sha256:m3test", "--free-apfs-gib", "80", "--delta-drive", fork_drv, "--scratch-dir", fork_scratch, "--awaifs-bin", B, "--key-path", KEY], capture_output=True, text=True)
+    fork_ms = (time.perf_counter() - t0) * 1000.0
+    check("m3-ctl: fork execute", fork_r.returncode == 0 and os.path.exists(fork_drv), fork_r.stdout, fork_r.stderr, fork_ms)
+    try:
+        fork_receipt = json.loads(fork_r.stdout.strip().splitlines()[-1]) if fork_r.stdout.strip() else {}
+    except Exception:
+        fork_receipt = {}
+    check("m3-ctl: fork latency receipt", fork_receipt.get("executed") is True, fork_receipt)
+    check("m3-ctl: fork scratch created", os.path.isdir(fork_scratch))
+    for label, extra in [("unpushed", ["--unpushed-commits", "1"]), ("dirty", ["--dirty-count", "1"]), ("lease", ["--active-lease-count", "1"])]:
+        reap_r = subprocess.run([NODE, os.path.join(REPO_ROOT, "native", "worktree-ctl.mts"), "reap-worktree-mount", "--validate-only", "--rid", ctl_rid, "--mount-path", wt1_mnt, "--unpushed-commits", "0", "--dirty-count", "0", "--active-lease-count", "0", *extra], capture_output=True, text=True)
+        check(f"m3-ctl: reap refused {label}", reap_r.returncode != 0, reap_r.stdout, reap_r.stderr)
+    reap_ok = subprocess.run([NODE, os.path.join(REPO_ROOT, "native", "worktree-ctl.mts"), "reap-worktree-mount", "--validate-only", "--rid", ctl_rid, "--mount-path", wt1_mnt, "--unpushed-commits", "0", "--dirty-count", "0", "--active-lease-count", "0"], capture_output=True, text=True)
+    check("m3-ctl: reap accepted all-zero", reap_ok.returncode == 0, reap_ok.stdout, reap_ok.stderr)
+
 
 finally:
     for mnt in list(active_mounts):

@@ -9,6 +9,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { HierarchicalFilter } from "./filter-slab.mts";
 
 // ---- NFSv3 / SunRPC constants (RFC 1813, RFC 5531) -----------------------------------------------------------
 
@@ -257,6 +258,8 @@ interface FileNode {
   createVerf?: Buffer;
   writeError?: number;
   tierB?: boolean;
+  layer?: number;
+  hostPath?: string;
 }
 
 interface WhiteoutNode { kind: "whiteout"; ino: bigint; mode: number; mtimeMs: number; ctimeMs: number; paths: Set<string>; }
@@ -284,6 +287,11 @@ interface MountOptions {
   readyFile?: string;
   doMount: boolean;
   allowOutsideSymlink?: boolean;
+  baseDrive?: string;
+  baseKey?: string;
+  depCasDir?: string;
+  gitObjectsDir?: string;
+  searchSocket?: string;
 }
 
 // ---- Persistent read-session client to `awaifs serve` --------------------------------------------------------
@@ -387,6 +395,15 @@ export class AwaiMountServer {
   private committedSeq = 0;
   private hasCommit = false;
   private driveCorrupted = false;
+  // AWAI-4595 M3: layered CoW state. layerFiles maps a path to its
+  // read-only L0/L1/L2 entry; layered marks paths whose visible node came
+  // from a lower layer and therefore copy up into L3 on first write.
+  private readonly filterIndex = new HierarchicalFilter();
+  private layered = false;
+  private readonly layerFiles = new Map<string, { layer: number; hostPath: string }>();
+  private readonly baseEntries = new Map<string, CommittedEntry>();
+  private activeLeaseCount = 0;
+  private persistedWhiteouts = new Set<string>();
 
   // Drive change/corruption monitoring
   private driveFp = new Map<string, string>();
@@ -415,6 +432,7 @@ export class AwaiMountServer {
   // Servers
   private nfsServer: net.Server | null = null;
   private fsmonServer: net.Server | null = null;
+  private searchServer: net.Server | null = null;
   private mounted = false;
   private shuttingDown = false;
   public port = 0;
@@ -751,6 +769,210 @@ export class AwaiMountServer {
     return true;
   }
 
+
+  // ---- AWAI-4595 M3 layered loading: L2 dep CAS, L1 base drive, L0 git objects ----
+  private listDriveEntries(drivePath: string, keyPath: string) {
+    const r = this.runAwaifsSync(["list", drivePath, keyPath]);
+    if (r.status !== 0) {
+      if (r.stderr.includes("nothing is saved here")) return new Map<string, CommittedEntry>();
+      return null;
+    }
+    return this.parseListOutput(r.stdout);
+  }
+  private readBaseContent(relPath: string): Buffer | null {
+    if (!this.opts.baseDrive || !this.opts.baseKey) return null;
+    const r = this.runAwaifsSync(["cat", this.opts.baseDrive, this.opts.baseKey, relPath]);
+    if (r.status !== 0) return null;
+    return r.stdout;
+  }
+  private collectLayerHostFiles(rootDir: string, layer: number, prefix: string): void {
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(rootDir, { withFileTypes: true }); } catch { return; }
+    for (const ent of entries) {
+      const rel = prefix ? prefix + "/" + ent.name : ent.name;
+      const hostPath = path.join(rootDir, ent.name);
+      if (ent.isDirectory()) {
+        this.collectLayerHostFiles(hostPath, layer, rel);
+      } else if (ent.isSymbolicLink()) {
+        let target = "";
+        try { target = fs.readlinkSync(hostPath); } catch { continue; }
+        let mt = 0;
+        try { mt = Math.floor(fs.lstatSync(hostPath).mtimeMs); } catch {}
+        this.baseEntries.set(rel, { size: Buffer.byteLength(target, "utf8"), mtimeMs: mt, mode: 0o777, kind: "symlink", target });
+        this.layerFiles.set(rel, { layer, hostPath });
+      } else if (ent.isFile()) {
+        try {
+          const st = fs.lstatSync(hostPath);
+          this.baseEntries.set(rel, { size: st.size, mtimeMs: Math.floor(st.mtimeMs), mode: st.mode & 0o777 });
+          this.layerFiles.set(rel, { layer, hostPath });
+        } catch {}
+      }
+    }
+  }
+  private readLayerContent(relPath: string): Buffer | null {
+    const lf = this.layerFiles.get(relPath);
+    if (!lf) return null;
+    try {
+      const st = fs.lstatSync(lf.hostPath);
+      if (!st.isFile()) return null;
+      const buf = fs.readFileSync(lf.hostPath);
+      return buf.length > 1024 * 1024 ? buf.subarray(0, 1024 * 1024) : buf;
+    } catch { return null; }
+  }
+  private insertLayerEntry(relPath: string, entry: CommittedEntry, layer: number, hostPath?: string): void {
+    const node = this.insertCommittedEntry(relPath, entry);
+    if (node.kind === "file") {
+      node.layer = layer;
+      node.hostPath = hostPath;
+      node.committed = false;
+      if (hostPath) {
+        try {
+          const st = fs.lstatSync(hostPath);
+          if (st.isFile() && st.size <= 4 * 1024 * 1024) { node.data = fs.readFileSync(hostPath); node.size = node.data.length; }
+        } catch {}
+      }
+    }
+    if (entry.kind !== "symlink") {
+      if (hostPath) {
+        const content = this.readLayerContent(relPath);
+        if (content !== null) this.filterIndex.setShared(relPath, content);
+      } else if (layer === 1) {
+        const content = this.readBaseContent(relPath);
+        if (content !== null) {
+          const n2 = this.resolvePath(relPath);
+          if (n2 && n2.kind === "file") { n2.data = content; n2.size = content.length; }
+          this.filterIndex.setShared(relPath, content);
+        }
+      }
+    }
+  }
+  private loadLayeredBases(): void {
+    const hasLayer = Boolean(this.opts.baseDrive || this.opts.depCasDir || this.opts.gitObjectsDir);
+    if (!hasLayer) return;
+    this.layered = true;
+    if (this.opts.gitObjectsDir) this.collectLayerHostFiles(this.opts.gitObjectsDir, 0, "");
+    if (this.opts.baseDrive) {
+      if (!this.opts.baseKey) throw new Error("--base-key is required with --base-drive");
+      const entries = this.listDriveEntries(this.opts.baseDrive, this.opts.baseKey);
+      if (entries === null) throw new Error("base drive failed validation");
+      const vr = this.runAwaifsSync(["verify", this.opts.baseDrive, this.opts.baseKey]);
+      if (vr.status !== 0 && entries.size > 0) throw new Error("base drive verification failed");
+      for (const [rel, entry] of entries) {
+        if (entry.kind === "whiteout") continue;
+        this.baseEntries.set(rel, entry);
+      }
+    }
+    if (this.opts.depCasDir) this.collectLayerHostFiles(this.opts.depCasDir, 2, "");
+    const ordered = [...this.baseEntries.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    for (const [rel, entry] of ordered) {
+      const lf = this.layerFiles.get(rel);
+      const layer = lf ? lf.layer : 1;
+      this.insertLayerEntry(rel, entry, layer, lf ? lf.hostPath : undefined);
+    }
+    this.loadPersistedWhiteouts();
+    // Overlay the per-worktree L3 delta (committed during a prior mount session):
+    // committed files replace/insert, typed whiteouts hide lower-layer entries.
+    for (const [rel, entry] of this.committedFiles) {
+      const existing = this.resolvePath(rel);
+      if (existing && entry.kind !== "whiteout") {
+        this.unlinkPathFromTree(rel);
+      }
+      this.insertCommittedEntry(rel, entry);
+      if (entry.kind !== "whiteout") {
+        const n2 = this.resolvePath(rel);
+        if (n2 && (n2.kind === "file" || n2.kind === "symlink")) {
+          (n2 as FileNode).layer = 3;
+        }
+      }
+    }
+    // Apply persisted typed whiteouts (Tier A sidecar in L3): hide lower-layer paths
+    // that are not recreated in L3. A recreated path clears its whiteout above.
+    for (const rel of this.persistedWhiteouts) {
+      const inL3 = this.committedFiles.get(rel);
+      if (inL3 && inL3.kind !== "whiteout") continue;
+      const existing = this.resolvePath(rel);
+      if (existing && existing.kind !== "whiteout") this.unlinkPathFromTree(rel);
+      this.insertCommittedEntry(rel, { size: 0, mtimeMs: Date.now(), mode: 0, kind: "whiteout" });
+      this.filterIndex.setDelta(rel, null);
+    }
+  }
+  private copyUpLayerFile(node: FileNode): FileNode {
+    const relPath = node.paths.values().next().value ?? "";
+    if (!relPath) return node;
+    this.pinIno(relPath, node.ino);
+    if (node.data === null && node.hostPath) {
+      try { node.data = fs.readFileSync(node.hostPath); } catch { node.data = Buffer.alloc(0); }
+    }
+    if (node.data === null && node.layer === 1) {
+      const b = this.readBaseContent(relPath);
+      if (b !== null) node.data = b;
+    }
+    if (node.data === null) node.data = Buffer.alloc(0);
+    node.size = node.data.length;
+    node.layer = 3;
+    node.hostPath = undefined;
+    node.committed = false;
+    node.dirty = true;
+    this.filterIndex.setDelta(relPath, node.data);
+    return node;
+  }
+  private noteWhiteout(relPath: string): void {
+    this.inodeMap.delete(relPath);
+    this.filterIndex.setDelta(relPath, null);
+    this.persistedWhiteouts.add(relPath);
+    this.persistWhiteouts();
+  }
+  private whiteoutSidecarPath(): string { return this.opts.drivePath + ".whiteouts.json"; }
+  private persistWhiteouts(): void {
+    try {
+      const tmp = this.whiteoutSidecarPath() + ".tmp-" + process.pid;
+      fs.writeFileSync(tmp, JSON.stringify([...this.persistedWhiteouts]) + "\n", { mode: 0o600 });
+      const fd = fs.openSync(tmp, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      fs.renameSync(tmp, this.whiteoutSidecarPath());
+    } catch {}
+  }
+  private loadPersistedWhiteouts(): void {
+    try {
+      const raw = fs.readFileSync(this.whiteoutSidecarPath(), "utf8");
+      const arr = JSON.parse(raw) as unknown;
+      if (Array.isArray(arr)) for (const x of arr) if (typeof x === "string") this.persistedWhiteouts.add(x);
+    } catch {}
+  }
+  private noteRecreate(relPath: string, content: Buffer | null): void {
+    this.filterIndex.clearDelta(relPath);
+    if (this.persistedWhiteouts.has(relPath)) { this.persistedWhiteouts.delete(relPath); this.persistWhiteouts(); }
+    if (content !== null) this.filterIndex.setDelta(relPath, content);
+  }
+  private noteDeltaContent(relPath: string, content: Buffer | null): void {
+    if (content === null) this.filterIndex.setDelta(relPath, null);
+    else this.filterIndex.setDelta(relPath, content);
+  }
+  private readEffectiveContent(relPath: string): Buffer | null {
+    const node = this.resolvePath(relPath);
+    if (!node || node.kind === "whiteout") return null;
+    if (node.kind === "symlink") return Buffer.from(node.target, "utf8");
+    if (node.data !== null) return node.data;
+    if (node.hostPath) { try { return fs.readFileSync(node.hostPath); } catch { return null; } }
+    const lc = this.readLayerContent(relPath);
+    if (lc !== null) return lc;
+    if (node.layer === 1) return this.readBaseContent(relPath);
+    return null;
+  }
+  private handleLayeredSearch(kind: "find" | "grep", needle: string): string[] {
+    if (kind === "find") {
+      const hits: string[] = [];
+      for (const p of this.filterIndex.paths()) {
+        if (!p.includes(needle)) continue;
+        const eff = this.filterIndex.effectiveEntry(p);
+        if (eff === undefined || eff === null) continue;
+        hits.push(p);
+      }
+      hits.sort();
+      return hits;
+    }
+    return this.filterIndex.search(Buffer.from(needle, "utf8"), (p) => this.readEffectiveContent(p));
+  }
+
   private classifyTier(relPath: string): "tier-a" | "tier-b" {
     if (this.allTierA) return "tier-a";
     const n = normalizeRel(relPath); if (!n) return "tier-a";
@@ -1018,6 +1240,8 @@ export class AwaiMountServer {
     const relPath = node.paths.values().next().value;
     if (!relPath) throw new Error("missing-path");
     if (!this.allTierA && this.classifyTier(relPath) === "tier-b") { const b = this.tierBRead(relPath); if (b !== null) { node.data = b; node.size = b.length; return b; } if (!this.committedFiles.has(relPath)) { node.data = Buffer.alloc(0); node.size = 0; return node.data; } }
+    if (node.hostPath && node.layer !== undefined && node.layer < 3) { try { const b = fs.readFileSync(node.hostPath); node.data = b; node.size = b.length; return b; } catch {} }
+    if (node.layer === 1 && this.opts.baseDrive && this.opts.baseKey) { const b = this.readBaseContent(relPath); if (b !== null) { node.data = b; node.size = b.length; return b; } }
 
     if (!this.forceDirectCat && this.readSession) {
       try {
@@ -1457,7 +1681,7 @@ export class AwaiMountServer {
           node.mtimeMs = sattr.mtimeMs;
           changed = true;
         }
-        if (sattr.size !== undefined && node.kind === "file") {
+        if (sattr.size !== undefined && node.kind === "file") { if (node.layer !== undefined && node.layer < 3) this.copyUpLayerFile(node);
           if (sattr.size === 0) node.writeError = undefined;
           try {
             const cur = await this.ensureFileData(node);
@@ -1617,6 +1841,7 @@ export class AwaiMountServer {
           return rpcReply(xid, w.finish());
         }
 
+        if (node.layer !== undefined && node.layer < 3) this.copyUpLayerFile(node);
         let cur: Buffer;
         try {
           cur = await this.ensureFileData(node);
@@ -1656,6 +1881,7 @@ export class AwaiMountServer {
         node.mtimeMs = now;
         node.ctimeMs = now;
         node.dirty = true;
+        if (this.layered) for (const p of node.paths) this.noteDeltaContent(p, node.data);
         for (const p of node.paths) this.recordFsmon(p);
 
         // Commit durably on WRITE for sync writes (DATA_SYNC/FILE_SYNC) and small/tail writes (< 64 KiB)
@@ -1809,6 +2035,7 @@ export class AwaiMountServer {
         };
         this.nodes.set(cino, file);
         node.children.set(name, cino);
+        if (this.layered) this.noteRecreate(relPath, file.data);
         const prevDirMtime = node.mtimeMs;
         const prevDirCtime = node.ctimeMs;
         node.mtimeMs = now;
@@ -1968,11 +2195,12 @@ export class AwaiMountServer {
           return rpcReply(xid, w.finish());
         }
         const relPath = this.childPath(node, name);
-        const wasCommitted = this.committedFiles.has(relPath) && this.committedFiles.get(relPath)?.kind !== "whiteout";
+        const childLayer = (child as FileNode).layer;
+        const wasCommitted = (this.committedFiles.has(relPath) && this.committedFiles.get(relPath)?.kind !== "whiteout") || (childLayer !== undefined && childLayer < 3);
         if (wasCommitted && child.paths.size > 1) {
           // Hardlink unlink: other names remain visible; drop only this name durably (R for this path, no whiteout leaf over the shared inode paths handled by flush add for remaining path).
           node.children.delete(name); child.paths.delete(relPath);
-        } else if (wasCommitted && this.classifyTier(relPath) === "tier-a") {
+        } else if ((wasCommitted || child.layer !== undefined && child.layer < 3) && this.classifyTier(relPath) === "tier-a") { if (child.kind === "file" || child.kind === "symlink") this.noteWhiteout(relPath);
           // Typed whiteout: replace visible node with hidden whiteout (kind whiteout), durable W on flush.
           node.children.delete(name); child.paths.delete(relPath); if (child.paths.size === 0) this.nodes.delete(cino);
           const wino = this.allocIno(3, relPath); const wnode: WhiteoutNode = { kind: "whiteout", ino: wino, mode: 0, mtimeMs: Date.now(), ctimeMs: Date.now(), paths: new Set([relPath]) };
@@ -2487,6 +2715,7 @@ export class AwaiMountServer {
       }
     }
 
+    this.loadLayeredBases();
     this.tierBInit();
     this.driveFp = this.snapshotDriveFp();
     this.refreshWatchers();
@@ -2605,6 +2834,42 @@ export class AwaiMountServer {
       });
     }
 
+
+    // AWAI-4595 M3: layered search socket (find/grep over daemon socket)
+    if (this.opts.searchSocket) {
+      const ssock = this.opts.searchSocket;
+      try { if (fs.existsSync(ssock)) fs.unlinkSync(ssock); } catch {}
+      await new Promise<void>((resolve, reject) => {
+        const prevMask = process.umask(0o077);
+        const srv = net.createServer((conn) => {
+          const chunks: Buffer[] = [];
+          conn.on("data", (c: Buffer) => chunks.push(c));
+          conn.on("end", () => {
+            try {
+              const raw = Buffer.concat(chunks).toString("utf8");
+              const parts = raw.split("\0").filter((x) => x.length > 0);
+              const kind = parts[0] === "find" ? "find" : "grep";
+              const needle = parts[1] ?? "";
+              let out = "";
+              if (needle.length > 0) {
+                if (this.layered) {
+                  const hits = this.handleLayeredSearch(kind, needle); out = hits.join("\n") + (hits.length ? "\n" : "");
+                } else {
+                  out = "";
+                }
+              }
+              // stats request
+              if (parts[0] === "stats") out = JSON.stringify(this.filterIndex.stats()) + "\n";
+              if (!conn.destroyed) conn.end(out);
+            } catch { try { conn.destroy(); } catch {} }
+          });
+          conn.on("error", () => {});
+        });
+        srv.on("error", (err) => { process.umask(prevMask); reject(err); });
+        srv.listen(ssock, () => { process.umask(prevMask); this.searchServer = srv; resolve(); });
+      });
+    }
+
     // Mount via unprivileged /sbin/mount_nfs on loopback 127.0.0.1
     if (this.opts.doMount) {
       fs.mkdirSync(this.opts.mountpoint, { recursive: true });
@@ -2646,6 +2911,9 @@ export class AwaiMountServer {
       allTierA: this.allTierA,
       scratchDir: this.scratchDir,
       committedSeq: this.committedSeq,
+      layered: this.layered,
+      filterStats: this.layered ? this.filterIndex.stats() : null,
+      searchSocket: this.opts.searchSocket ?? null,
     };
     const readyJson = JSON.stringify(readyInfo);
     if (this.opts.readyFile) {
@@ -2690,6 +2958,8 @@ export class AwaiMountServer {
     }
     this.watchers.clear();
 
+    if (this.searchServer) { await new Promise<void>((res) => this.searchServer!.close(() => res())); this.searchServer = null; }
+    if (this.opts.searchSocket) { try { if (fs.existsSync(this.opts.searchSocket)) fs.unlinkSync(this.opts.searchSocket); } catch {} }
     if (this.fsmonServer) {
       await new Promise<void>((res) => this.fsmonServer!.close(() => res()));
       this.fsmonServer = null;
@@ -2723,6 +2993,11 @@ function parseArgs(argv: string[]): MountOptions {
   let scratchDir: string | undefined;
   let allTierA = false;
   let readyFile: string | undefined;
+  let baseDrive: string | undefined;
+  let baseKey: string | undefined;
+  let depCasDir: string | undefined;
+  let gitObjectsDir: string | undefined;
+  let searchSocket: string | undefined;
   let doMount = true;
 
   for (let i = 0; i < argv.length; i++) {
@@ -2739,6 +3014,16 @@ function parseArgs(argv: string[]): MountOptions {
       scratchDir = argv[++i];
     } else if (a === "--all-tier-a") {
       allTierA = true;
+    } else if (a === "--base-drive") {
+      baseDrive = argv[++i];
+    } else if (a === "--base-key") {
+      baseKey = argv[++i];
+    } else if (a === "--dep-cas-dir") {
+      depCasDir = argv[++i];
+    } else if (a === "--git-objects-dir") {
+      gitObjectsDir = argv[++i];
+    } else if (a === "--search-socket") {
+      searchSocket = argv[++i];
     } else if (a === "--ready-file") {
       readyFile = argv[++i];
     } else if (a === "--no-mount") {
@@ -2769,6 +3054,11 @@ function parseArgs(argv: string[]): MountOptions {
     allTierA: allTierA || process.env.AWAI_MOUNT_ALL_TIER_A === "1",
     readyFile: readyFile ? path.resolve(readyFile) : undefined,
     doMount,
+    baseDrive: baseDrive ? path.resolve(baseDrive) : undefined,
+    baseKey: baseKey ? path.resolve(baseKey) : undefined,
+    depCasDir: depCasDir ? path.resolve(depCasDir) : undefined,
+    gitObjectsDir: gitObjectsDir ? path.resolve(gitObjectsDir) : undefined,
+    searchSocket: searchSocket ? path.resolve(searchSocket) : undefined,
   };
 }
 
