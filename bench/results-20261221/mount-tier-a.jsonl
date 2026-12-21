@@ -1,0 +1,230 @@
+{"section": "git_status", "tool": "APFS (plain)", "what": "clean", "ms": 30.78, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "clean", "ms": 30.664, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "clean", "ms": 31.701, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "clean", "ms": 28.985, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "clean", "ms": 31.218, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 1-file edit", "ms": 66.423, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 1-file edit", "ms": 66.763, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 1-file edit", "ms": 48.437, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 1-file edit", "ms": 36.222, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 1-file edit", "ms": 45.325, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 10-file edit", "ms": 62.71, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 10-file edit", "ms": 54.12, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 10-file edit", "ms": 68.246, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 10-file edit", "ms": 51.184, "right": true}
+{"section": "git_status", "tool": "APFS (plain)", "what": "after 10-file edit", "ms": 87.213, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "clean", "ms": 26.844, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "clean", "ms": 23.463, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "clean", "ms": 27.738, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "clean", "ms": 24.938, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "clean", "ms": 25.893, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 1-file edit", "ms": 26.068, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 1-file edit", "ms": 26.421, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 1-file edit", "ms": 26.101, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 1-file edit", "ms": 27.145, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 1-file edit", "ms": 29.953, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 10-file edit", "ms": 26.462, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 10-file edit", "ms": 28.259, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 10-file edit", "ms": 34.274, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 10-file edit", "ms": 33.698, "right": true}
+{"section": "git_status", "tool": "APFS + built-in fsmonitor", "what": "after 10-file edit", "ms": 26.662, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "clean", "ms": 126.649, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "clean", "ms": 124.027, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "clean", "ms": 126.294, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "clean", "ms": 134.548, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "clean", "ms": 122.7, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 1-file edit", "ms": 160.947, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 1-file edit", "ms": 184.535, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 1-file edit", "ms": 208.782, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 1-file edit", "ms": 575.449, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 1-file edit", "ms": 243.781, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 10-file edit", "ms": 578.695, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 10-file edit", "ms": 1149.27, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 10-file edit", "ms": 811.011, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 10-file edit", "ms": 314.566, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder) + fsmonitor", "what": "after 10-file edit", "ms": 294.706, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "clean", "ms": 181.032, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "clean", "ms": 102.058, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "clean", "ms": 138.279, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "clean", "ms": 137.542, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "clean", "ms": 154.031, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 1-file edit", "ms": 181.188, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 1-file edit", "ms": 173.98, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 1-file edit", "ms": 178.381, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 1-file edit", "ms": 201.739, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 1-file edit", "ms": 208.77, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 10-file edit", "ms": 209.645, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 10-file edit", "ms": 213.109, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 10-file edit", "ms": 226.147, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 10-file edit", "ms": 261.958, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (disk) + fsmonitor", "what": "after 10-file edit", "ms": 386.045, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "clean", "ms": 1232.334, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "clean", "ms": 1210.134, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "clean", "ms": 1543.901, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "clean", "ms": 1104.595, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "clean", "ms": 1284.007, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 1-file edit", "ms": 1197.246, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 1-file edit", "ms": 1167.015, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 1-file edit", "ms": 1305.044, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 1-file edit", "ms": 1990.618, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 1-file edit", "ms": 1095.557, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 10-file edit", "ms": 1281.206, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 10-file edit", "ms": 1202.686, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 10-file edit", "ms": 1023.107, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 10-file edit", "ms": 1145.915, "right": true}
+{"section": "git_status", "tool": "AwaiFS mount (folder), no fsmonitor", "what": "after 10-file edit", "ms": 1200.558, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (1358 files)", "ms": 2568.876, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (10 files)", "ms": 1741.579, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (10 files)", "ms": 43.266, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "find (10 files)", "ms": 16.119, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (1358 files)", "ms": 33.325, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (10 files)", "ms": 28.286, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (1358 files)", "ms": 2836.228, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (0 files)", "ms": 28.717, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (1358 files)", "ms": 5315.526, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "Ontology SQL find (10 files)", "ms": 9.342, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (1358 files)", "ms": 5537.853, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (1358 files)", "ms": 30.82, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (10 files)", "ms": 2476.445, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (0 files)", "ms": 5041.905, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (1358 files)", "ms": 1010.162, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (10 files)", "ms": 614.579, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (10 files)", "ms": 4922.676, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (0 files)", "ms": 667.201, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (10 files)", "ms": 4721.174, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "Ontology SQL find (10 files)", "ms": 10.892, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (0 files)", "ms": 2580.729, "right": true}
+{"section": "search", "tool": "APFS", "what": "find (10 files)", "ms": 66.011, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (1358 files)", "ms": 893.874, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "find (10 files)", "ms": 26.544, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (10 files)", "ms": 244.163, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (0 files)", "ms": 2305.657, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (0 files)", "ms": 28.944, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (0 files)", "ms": 5258.468, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "find (10 files)", "ms": 1728.452, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (0 files)", "ms": 198.312, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "find (10 files)", "ms": 1271.533, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "find (10 files)", "ms": 1187.815, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (1358 files)", "ms": 604.34, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "find (10 files)", "ms": 1280.209, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (0 files)", "ms": 53.838, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (10 files)", "ms": 5681.022, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (0 files)", "ms": 2672.61, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (0 files)", "ms": 7087.363, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (1358 files)", "ms": 43.72, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "find (10 files)", "ms": 21.935, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (10 files)", "ms": 4951.875, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (0 files)", "ms": 56.528, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (10 files)", "ms": 5665.339, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (0 files)", "ms": 955.571, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "Ontology SQL find (10 files)", "ms": 9.718, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (10 files)", "ms": 35.994, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (0 files)", "ms": 221.944, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (10 files)", "ms": 277.448, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (0 files)", "ms": 10423.317, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (1358 files)", "ms": 5007.016, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (1358 files)", "ms": 285.524, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (1358 files)", "ms": 8991.809, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (1358 files)", "ms": 6366.12, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (10 files)", "ms": 8000.917, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (10 files)", "ms": 40.431, "right": true}
+{"section": "search", "tool": "APFS", "what": "find (10 files)", "ms": 62.246, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (1358 files)", "ms": 9223.163, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (10 files)", "ms": 6886.199, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "find (10 files)", "ms": 25.024, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (1358 files)", "ms": 50.615, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (0 files)", "ms": 9847.896, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "Ontology SQL find (10 files)", "ms": 11.727, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (1358 files)", "ms": 7169.029, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "Ontology SQL find (10 files)", "ms": 25.145, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (0 files)", "ms": 62.908, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (0 files)", "ms": 12703.998, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "Ontology SQL find (10 files)", "ms": 9.195, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (10 files)", "ms": 2858.477, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (0 files)", "ms": 34.708, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (0 files)", "ms": 4826.015, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (10 files)", "ms": 29.056, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (0 files)", "ms": 2482.377, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (1358 files)", "ms": 3927.01, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (10 files)", "ms": 29.738, "right": true}
+{"section": "search", "tool": "APFS", "what": "find (10 files)", "ms": 328.094, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (1358 files)", "ms": 2603.006, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (0 files)", "ms": 661.835, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "find (10 files)", "ms": 17.425, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (10 files)", "ms": 5160.781, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (10 files)", "ms": 2420.736, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (1358 files)", "ms": 228.508, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (10 files)", "ms": 175.612, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (10 files)", "ms": 723.076, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (0 files)", "ms": 157.995, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "find (10 files)", "ms": 1322.776, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (1358 files)", "ms": 51.111, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (1358 files)", "ms": 3312.621, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (1358 files)", "ms": 34.932, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "find (10 files)", "ms": 15.89, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (0 files)", "ms": 2289.275, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "find (10 files)", "ms": 1005.4, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (10 files)", "ms": 4097.609, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (1358 files)", "ms": 5093.947, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (0 files)", "ms": 2106.104, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (1358 files)", "ms": 6866.201, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (10 files)", "ms": 2391.842, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (1358 files)", "ms": 1041.279, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "Ontology SQL find (10 files)", "ms": 7.613, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (10 files)", "ms": 733.858, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (1358 files)", "ms": 2323.799, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (10 files)", "ms": 36.679, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "find (10 files)", "ms": 1330.313, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (1358 files)", "ms": 33.741, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (10 files)", "ms": 5208.033, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (1358 files)", "ms": 3534.434, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (0 files)", "ms": 29.312, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (10 files)", "ms": 5680.388, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (1358 files)", "ms": 37.136, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (10 files)", "ms": 2469.934, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (1358 files)", "ms": 2146.652, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (10 files)", "ms": 34.52, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "find (10 files)", "ms": 15.114, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (0 files)", "ms": 4800.912, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (0 files)", "ms": 27.273, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (1358 files)", "ms": 4642.487, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (10 files)", "ms": 166.405, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (0 files)", "ms": 603.157, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "find (10 files)", "ms": 1304.689, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "Ontology SQL find (10 files)", "ms": 6.694, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (0 files)", "ms": 4428.532, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (0 files)", "ms": 2217.967, "right": true}
+{"section": "search", "tool": "APFS", "what": "find (10 files)", "ms": 30.92, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "find (10 files)", "ms": 15.738, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (0 files)", "ms": 140.465, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "find (10 files)", "ms": 15.027, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "Ontology SQL find (10 files)", "ms": 5.998, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (0 files)", "ms": 157.462, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (0 files)", "ms": 28.143, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (10 files)", "ms": 26.785, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "grep (1358 files)", "ms": 32.089, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "find (10 files)", "ms": 1355.546, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (10 files)", "ms": 5886.793, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (0 files)", "ms": 29.952, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (1358 files)", "ms": 35.526, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (0 files)", "ms": 3117.499, "right": true}
+{"section": "search", "tool": "APFS", "what": "find (10 files)", "ms": 46.566, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (1358 files)", "ms": 1033.729, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (1358 files)", "ms": 3380.347, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "Ontology SQL find (10 files)", "ms": 10.501, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (10 files)", "ms": 897.091, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (1358 files)", "ms": 602.022, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "rg -lF (10 files)", "ms": 2652.16, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (10 files)", "ms": 6164.828, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (1358 files)", "ms": 8067.918, "right": true}
+{"section": "search", "tool": "APFS", "what": "grep -rlF (0 files)", "ms": 2441.703, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (1358 files)", "ms": 5719.202, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (0 files)", "ms": 2570.979, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (0 files)", "ms": 5605.537, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "rg -lF (10 files)", "ms": 3107.333, "right": true}
+{"section": "search", "tool": "APFS", "what": "rg -lF (10 files)", "ms": 1004.986, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "find (10 files)", "ms": 1252.336, "right": true}
+{"section": "search", "tool": "AwaiFS mount (folder)", "what": "grep -rlF (1358 files)", "ms": 6033.982, "right": true}
+{"section": "search", "tool": "AwaiFS ask (disk)", "what": "grep (10 files)", "ms": 34.001, "right": true}
+{"section": "search", "tool": "AwaiFS ask (folder)", "what": "find (10 files)", "ms": 19.038, "right": true}
+{"section": "search", "tool": "AwaiFS mount (disk)", "what": "grep -rlF (0 files)", "ms": 5812.084, "right": true}

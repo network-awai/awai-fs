@@ -50,6 +50,27 @@ const ACCESS3_DELETE = 0x10;
 const ACCESS3_EXECUTE = 0x20;
 
 const ROOT_INO = 1n;
+// AWAI-4595 M2: 64-bit stable inodes. Upper 8 bits layerId (0=L0 1=L1 2=L2 3=L3 4=L4), lower 56 bits seq.
+// Root keeps legacy 1n. Tier A committed files use layer 3, Tier B scratch files layer 4, synthesized dirs layer 1.
+function encodeIno(layerId: number, seq: bigint): bigint { return (BigInt(layerId) << 56n) | seq; }
+function inoLayer(ino: bigint): number { return ino === 1n ? 0 : Number(ino >> 56n); }
+function inoSeq(ino: bigint): bigint { return ino === 1n ? 1n : ino & ((1n << 56n) - 1n); }
+const DEFAULT_TIER_B_GLOBS = [".git/index", ".git/index.lock", ".git/*.lock", "target/**", "dist/**", ".next/**", ".turbo/**", ".cache/**", "node_modules/.cache/**", "node_modules/.vite/**"];
+function normalizeRel(p: string): string | null {
+  if (p.includes(String.fromCharCode(0))) return null;
+  let x = p.trim(); while (x.startsWith("./")) x = x.slice(2);
+  if (x.startsWith("/")) x = x.replace(/^\/+/, "");
+  if (!x || x.includes("\\")) return null;
+  const parts: string[] = [];
+  for (const seg of x.split("/")) { if (seg === "" || seg === ".") continue; if (seg === "..") return null; parts.push(seg); }
+  return parts.length ? parts.join("/") : null;
+}
+function globMatch(path: string, glob: string): boolean {
+  if (glob.endsWith("/**")) { const b = glob.slice(0, -3); return path === b || path.startsWith(b + "/"); }
+  if (glob.includes("*")) { const re = new RegExp("^" + glob.split("*").map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*") + "$"); return re.test(path); }
+  return path === glob;
+}
+function isProtectedTierA(path: string): boolean { return path === ".git/HEAD" || path === ".git/config" || path === ".git/config.lock" || path === ".git/HEAD.lock" || path.startsWith(".git/refs/") || path.startsWith(".git/objects/"); }
 const UID = typeof process.getuid === "function" ? process.getuid() : 501;
 const GID = typeof process.getgid === "function" ? process.getgid() : 20;
 
@@ -219,6 +240,7 @@ interface SymlinkNode {
   dirty: boolean;
   committed: boolean;
   paths: Set<string>;
+  tierB?: boolean;
 }
 
 interface FileNode {
@@ -234,15 +256,17 @@ interface FileNode {
   paths: Set<string>;
   createVerf?: Buffer;
   writeError?: number;
+  tierB?: boolean;
 }
 
-type FsNode = DirNode | FileNode | SymlinkNode;
+interface WhiteoutNode { kind: "whiteout"; ino: bigint; mode: number; mtimeMs: number; ctimeMs: number; paths: Set<string>; }
+type FsNode = DirNode | FileNode | SymlinkNode | WhiteoutNode;
 
 interface CommittedEntry {
   size: number;
   mtimeMs: number;
   mode: number;
-  kind?: "file" | "symlink";
+  kind?: "file" | "symlink" | "whiteout";
   target?: string;
 }
 
@@ -255,6 +279,8 @@ interface MountOptions {
   serveSocket?: string;
   cacheMib: number;
   stagingDir: string;
+  scratchDir?: string;
+  allTierA?: boolean;
   readyFile?: string;
   doMount: boolean;
   allowOutsideSymlink?: boolean;
@@ -351,7 +377,12 @@ export class AwaiMountServer {
   private readonly fsmonEpoch: string = crypto.randomBytes(4).toString("hex");
 
   private nodes = new Map<bigint, FsNode>();
-  private nextIno = 2n;
+  private nextSeq = 2n;
+  // AWAI-4595 M2 stable inodeMap: path -> ino pinned across edits/copy-up. Never reused for a different path.
+  private inodeMap = new Map<string, bigint>();
+  private usedInos = new Set<bigint>([1n]);
+  private get allTierA(): boolean { return this.opts.allTierA === true || process.env.AWAI_MOUNT_ALL_TIER_A === "1"; }
+  private get scratchDir(): string { return this.opts.scratchDir ?? path.join(this.opts.stagingDir, "scratch"); }
   private committedFiles = new Map<string, CommittedEntry>();
   private committedSeq = 0;
   private hasCommit = false;
@@ -654,7 +685,7 @@ export class AwaiMountServer {
     for (const [relPath] of prev) {
       if (!next.has(relPath)) {
         const existing = this.resolvePath(relPath);
-        if (existing && (existing.kind === "file" || existing.kind === "symlink") && !existing.dirty) {
+        if (existing && ((existing.kind === "file" || existing.kind === "symlink") && !existing.dirty || existing.kind === "whiteout")) {
           this.unlinkPathFromTree(relPath);
           this.recordFsmon(relPath);
         }
@@ -720,6 +751,32 @@ export class AwaiMountServer {
     return true;
   }
 
+  private classifyTier(relPath: string): "tier-a" | "tier-b" {
+    if (this.allTierA) return "tier-a";
+    const n = normalizeRel(relPath); if (!n) return "tier-a";
+    if (isProtectedTierA(n)) return "tier-a";
+    if (n === ".git/index" || n === ".git/index.lock") return "tier-b";
+    return DEFAULT_TIER_B_GLOBS.some((g) => globMatch(n, g)) ? "tier-b" : "tier-a";
+  }
+  private allocIno(layerId: number, relPath?: string): bigint {
+    if (relPath) { const pinned = this.inodeMap.get(relPath); if (pinned !== undefined && !this.nodes.has(pinned)) { this.usedInos.add(pinned); return pinned; } }
+    let ino: bigint; do { ino = encodeIno(layerId, this.nextSeq++); } while (this.usedInos.has(ino));
+    this.usedInos.add(ino); if (relPath) this.inodeMap.set(relPath, ino); return ino;
+  }
+  private pinIno(relPath: string, ino: bigint): void { if (!this.inodeMap.has(relPath)) this.inodeMap.set(relPath, ino); this.usedInos.add(ino); }
+  private scratchPath(relPath: string): string { const n = normalizeRel(relPath) ?? relPath; return path.join(this.scratchDir, n); }
+  private tierBWrite(node: FileNode, relPath: string): void {
+    const dest = this.scratchPath(relPath); fs.mkdirSync(path.dirname(dest), { recursive: true, mode: 0o700 });
+    const tmp = dest + ".tmp-" + process.pid + "-" + Math.floor(Math.random()*1e9);
+    fs.writeFileSync(tmp, node.data ?? Buffer.alloc(0), { mode: 0o600 }); fs.renameSync(tmp, dest);
+    try { const fd = fs.openSync(dest, "r"); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch {}
+  }
+  private tierBRead(relPath: string): Buffer | null { try { return fs.readFileSync(this.scratchPath(relPath)); } catch { return null; } }
+  private tierBInit(): void {
+    fs.mkdirSync(this.scratchDir, { recursive: true, mode: 0o700 });
+    // Hydrate Tier B files that were also committed historically (allTierA past) so .git/index survives tier switch within a mount session scratch.
+    for (const [rel] of this.committedFiles) { if (this.classifyTier(rel) === "tier-b") { /* data loaded lazily via ensureFileData */ } }
+  }
   private ensureParentDir(relPath: string): DirNode {
     const parts = relPath.split("/");
     let cur = this.nodes.get(ROOT_INO) as DirNode;
@@ -733,7 +790,8 @@ export class AwaiMountServer {
           continue;
         }
       }
-      const ino = this.nextIno++;
+      const dirPathSoFar = parts.slice(0, i + 1).join("/");
+      const ino = this.allocIno(1, dirPathSoFar);
       const now = Date.now();
       const dir: DirNode = {
         kind: "dir",
@@ -757,7 +815,7 @@ export class AwaiMountServer {
   private insertCommittedFile(relPath: string, entry: CommittedEntry): FileNode {
     const parent = this.ensureParentDir(relPath);
     const base = relPath.slice(relPath.lastIndexOf("/") + 1);
-    const ino = this.nextIno++;
+    const ino = this.allocIno(this.classifyTier(relPath) === "tier-b" ? 4 : 3, relPath);
     const now = Date.now();
     const file: FileNode = {
       kind: "file",
@@ -779,6 +837,7 @@ export class AwaiMountServer {
   }
 
   private insertCommittedEntry(relPath: string, entry: CommittedEntry): FsNode {
+    if (entry.kind === "whiteout") { const parent = this.ensureParentDir(relPath); const base = relPath.slice(relPath.lastIndexOf("/") + 1); const ino = this.allocIno(3, relPath); const w: WhiteoutNode = { kind: "whiteout", ino, mode: 0, mtimeMs: entry.mtimeMs, ctimeMs: entry.mtimeMs, paths: new Set([relPath]) }; this.nodes.set(ino, w); parent.children.set(base, ino); return w; }
     if (entry.kind === "symlink") return this.insertCommittedSymlink(relPath, entry);
     return this.insertCommittedFile(relPath, entry);
   }
@@ -786,7 +845,7 @@ export class AwaiMountServer {
   private insertCommittedSymlink(relPath: string, entry: CommittedEntry): SymlinkNode {
     const parent = this.ensureParentDir(relPath);
     const base = relPath.slice(relPath.lastIndexOf("/") + 1);
-    const ino = this.nextIno++;
+    const ino = this.allocIno(3, relPath);
     const node: SymlinkNode = {
       kind: "symlink", ino, mode: entry.mode || 0o777, mtimeMs: entry.mtimeMs, ctimeMs: entry.mtimeMs,
       target: entry.target ?? "", dirty: false, committed: true, paths: new Set([relPath]),
@@ -841,13 +900,14 @@ export class AwaiMountServer {
     parent.mtimeMs = now;
     parent.ctimeMs = now;
     const node = this.nodes.get(childIno);
-    if (node && (node.kind === "file" || node.kind === "symlink")) {
+    if (node && (node.kind === "file" || node.kind === "symlink" || node.kind === "whiteout")) {
       node.paths.delete(relPath);
       if (node.paths.size === 0) this.nodes.delete(childIno);
     }
   }
 
   private collectSubtreeFiles(node: FsNode, prefix: string, out: Array<{ path: string; node: FileNode | SymlinkNode }>): void {
+    if (node.kind === "whiteout") return;
     if (node.kind === "file" || node.kind === "symlink") {
       out.push({ path: prefix, node });
       return;
@@ -957,6 +1017,7 @@ export class AwaiMountServer {
     if (this.driveCorrupted) throw new Error("drive-corrupted");
     const relPath = node.paths.values().next().value;
     if (!relPath) throw new Error("missing-path");
+    if (!this.allTierA && this.classifyTier(relPath) === "tier-b") { const b = this.tierBRead(relPath); if (b !== null) { node.data = b; node.size = b.length; return b; } if (!this.committedFiles.has(relPath)) { node.data = Buffer.alloc(0); node.size = 0; return node.data; } }
 
     if (!this.forceDirectCat && this.readSession) {
       try {
@@ -984,12 +1045,31 @@ export class AwaiMountServer {
 
   // ---- Durable commit to encrypted AwaiFS drive ----
 
-  private flushPaths(pathsToFlush: string[]): Promise<number> {
+  private flushPaths(pathsToFlush: string[], opts?: { renameFrom?: Set<string>; forceTierA?: boolean }): Promise<number> {
     const task = async (): Promise<number> => {
       this.checkDriveHealth(false);
       if (this.driveCorrupted) return NFS3ERR_IO;
 
       const uniquePaths = [...new Set(pathsToFlush)];
+      if (uniquePaths.length === 0) return NFS3_OK;
+      // AWAI-4595 M2: Tier B paths go to local scratch (L4) without awaifs save. Tier A continues below.
+      const tierAPaths: string[] = [];
+      for (const relPath of uniquePaths) {
+        if (!opts?.forceTierA && this.classifyTier(relPath) === "tier-b") {
+          const node = this.resolvePath(relPath);
+          if (node && node.kind === "file") {
+            if (node.data === null) { try { await this.ensureFileData(node); } catch { return NFS3ERR_IO; } }
+            try { this.tierBWrite(node, relPath); } catch { return NFS3ERR_IO; }
+            node.dirty = false; node.tierB = true; // committed stays as-is (false if never Tier A)
+            // If this path was previously committed to Tier A, removing it from the drive is NOT done here;
+            // the scratch copy shadows it in-memory. On clean shutdown flushPaths is not called for tierB.
+          } else if (!node && this.committedFiles.has(relPath)) {
+            try { fs.rmSync(this.scratchPath(relPath), { force: true }); } catch {}
+          }
+          // whiteout/dir nodes for tier-b paths need no durable action
+        } else tierAPaths.push(relPath);
+      }
+      uniquePaths.length = 0; uniquePaths.push(...tierAPaths);
       if (uniquePaths.length === 0) return NFS3_OK;
 
       // Ensure all existing files in uniquePaths have their bytes loaded before staging.
@@ -1040,6 +1120,17 @@ export class AwaiMountServer {
               const mtimeMs = Math.max(0, Math.floor(node.mtimeMs));
               opsParts.push(Buffer.from("L" + relPath + String.fromCharCode(0) + target + String.fromCharCode(0) + mtimeMs + String.fromCharCode(0), "utf8"));
               committedUpdates.push({ path: relPath, kind: "add", symlinkNode: node, entry: { size: Buffer.byteLength(target, "utf8"), mtimeMs, mode: node.mode & 0o777, kind: "symlink" as const, target } });
+            } else if (node && node.kind === "whiteout") {
+              opsParts.push(Buffer.from(`W${relPath}\0`, "utf8"));
+              committedUpdates.push({ path: relPath, kind: "del", entry: { size: 0, mtimeMs: node.mtimeMs, mode: 0, kind: "whiteout" as const } });
+            } else if (opts?.renameFrom?.has(relPath) && this.committedFiles.has(relPath)) {
+              opsParts.push(Buffer.from(`R${relPath}\0`, "utf8"));
+              committedUpdates.push({ path: relPath, kind: "del" });
+            } else if (this.committedFiles.has(relPath) && this.committedFiles.get(relPath)?.kind !== "whiteout") {
+              // Deleting a Tier A file in a v2 mount records a typed whiteout so older v1 readers fail closed
+              // and the deletion survives remount without a ghost regular entry.
+              opsParts.push(Buffer.from(`W${relPath}\0`, "utf8"));
+              committedUpdates.push({ path: relPath, kind: "del", entry: { size: 0, mtimeMs: Date.now(), mode: 0, kind: "whiteout" as const } });
             } else if (this.committedFiles.has(relPath)) {
               opsParts.push(Buffer.from(`R${relPath}\0`, "utf8"));
               committedUpdates.push({ path: relPath, kind: "del" });
@@ -1092,7 +1183,7 @@ export class AwaiMountServer {
                 u.node.committed = true;
                 u.node.dirty = false;
               } else if (u.kind === "del") {
-                this.committedFiles.delete(u.path);
+                if (u.entry && (u.entry as CommittedEntry).kind === "whiteout") this.committedFiles.set(u.path, u.entry as CommittedEntry); else this.committedFiles.delete(u.path);
               }
             }
             if (missedExternal) {
@@ -1203,8 +1294,8 @@ export class AwaiMountServer {
 
   private writeFattr3(w: XdrWriter, node: FsNode): void {
     const ftype = node.kind === "dir" ? NF3DIR : node.kind === "symlink" ? NF3LNK : NF3REG;
-    const nlink = node.kind === "dir" ? 2 + node.children.size : Math.max(1, node.paths.size);
-    const size = node.kind === "dir" ? 4096 : node.kind === "symlink" ? Buffer.byteLength(node.target, "utf8") : node.size;
+    const nlink = node.kind === "dir" ? 2 + [...node.children.values()].filter((c) => this.nodes.get(c)?.kind !== "whiteout").length : Math.max(1, node.paths.size);
+    const size = node.kind === "dir" ? 4096 : node.kind === "symlink" ? Buffer.byteLength(node.target, "utf8") : node.kind === "whiteout" ? 0 : node.size;
     const mSec = Math.floor(node.mtimeMs / 1000);
     const mNsec = Math.floor((node.mtimeMs % 1000) * 1_000_000);
     const cSec = Math.floor(node.ctimeMs / 1000);
@@ -1424,6 +1515,7 @@ export class AwaiMountServer {
           const cino = node.children.get(name);
           if (cino !== undefined) target = this.nodes.get(cino);
         }
+        if (target && target.kind === "whiteout") target = undefined;
         if (!target) {
           w.u32(NFS3ERR_NOENT);
           this.writePostOpAttr(w, node);
@@ -1632,8 +1724,10 @@ export class AwaiMountServer {
         }
 
         const existingIno = node.children.get(name);
-        if (existingIno !== undefined) {
-          const existing = this.nodes.get(existingIno);
+        if (existingIno !== undefined && this.nodes.get(existingIno)?.kind === "whiteout") { node.children.delete(name); this.nodes.delete(existingIno); }
+        const existingIno2 = node.children.get(name);
+        if (existingIno2 !== undefined) {
+          const existing = this.nodes.get(existingIno2);
           if (how === CREATE_GUARDED) {
             w.u32(NFS3ERR_EXIST);
             this.writeWcc(w, node);
@@ -1699,7 +1793,7 @@ export class AwaiMountServer {
         }
 
         const now = Date.now();
-        const cino = this.nextIno++;
+        const cino = this.allocIno(this.classifyTier(relPath) === "tier-b" ? 4 : 3, relPath);
         const file: FileNode = {
           kind: "file",
           ino: cino,
@@ -1724,7 +1818,7 @@ export class AwaiMountServer {
         // For UNCHECKED / GUARDED creates (e.g. `touch empty.txt`), commit the empty file durably immediately.
         // For EXCLUSIVE creates (`O_CREAT|O_EXCL`, e.g. lockfiles like `.git/index.lock`), defer commit until
         // WRITE / COMMIT / RENAME / clean unmount so ephemeral lockfiles don't force unnecessary commits.
-        if (how !== CREATE_EXCLUSIVE) {
+        if (how !== CREATE_EXCLUSIVE || this.classifyTier(relPath) === "tier-a") {
           const createStatus = await this.flushPaths([relPath]);
           if (createStatus !== NFS3_OK) {
             node.children.delete(name);
@@ -1757,13 +1851,14 @@ export class AwaiMountServer {
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
         }
+        { const wi = node.children.get(name); if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { node.children.delete(name); this.nodes.delete(wi); } }
         if (node.children.has(name)) {
           w.u32(NFS3ERR_EXIST);
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
         }
         const now = Date.now();
-        const cino = this.nextIno++;
+        const cino = this.allocIno(1, this.childPath(node, name));
         const dir: DirNode = {
           kind: "dir",
           ino: cino,
@@ -1806,6 +1901,7 @@ export class AwaiMountServer {
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
         }
+        { const wi = node.children.get(symName); if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { node.children.delete(symName); this.nodes.delete(wi); } }
         if (node.children.has(symName)) {
           w.u32(NFS3ERR_EXIST);
           this.writeWcc(w, node);
@@ -1824,7 +1920,7 @@ export class AwaiMountServer {
           return rpcReply(xid, w.finish());
         }
         const now = Date.now();
-        const sino = this.nextIno++;
+        const sino = this.allocIno(3, this.childPath(node, symName));
         const link: SymlinkNode = { kind: "symlink", ino: sino, mode: 0o777, mtimeMs: now, ctimeMs: now, target: symTarget, dirty: true, committed: false, paths: new Set([symRelPath]) };
         this.nodes.set(sino, link);
         node.children.set(symName, sino);
@@ -1872,10 +1968,20 @@ export class AwaiMountServer {
           return rpcReply(xid, w.finish());
         }
         const relPath = this.childPath(node, name);
-        const wasCommitted = this.committedFiles.has(relPath);
-        node.children.delete(name);
-        child.paths.delete(relPath);
-        if (child.paths.size === 0) this.nodes.delete(cino);
+        const wasCommitted = this.committedFiles.has(relPath) && this.committedFiles.get(relPath)?.kind !== "whiteout";
+        if (wasCommitted && child.paths.size > 1) {
+          // Hardlink unlink: other names remain visible; drop only this name durably (R for this path, no whiteout leaf over the shared inode paths handled by flush add for remaining path).
+          node.children.delete(name); child.paths.delete(relPath);
+        } else if (wasCommitted && this.classifyTier(relPath) === "tier-a") {
+          // Typed whiteout: replace visible node with hidden whiteout (kind whiteout), durable W on flush.
+          node.children.delete(name); child.paths.delete(relPath); if (child.paths.size === 0) this.nodes.delete(cino);
+          const wino = this.allocIno(3, relPath); const wnode: WhiteoutNode = { kind: "whiteout", ino: wino, mode: 0, mtimeMs: Date.now(), ctimeMs: Date.now(), paths: new Set([relPath]) };
+          this.nodes.set(wino, wnode); node.children.set(name, wino);
+        } else {
+          node.children.delete(name);
+          child.paths.delete(relPath);
+          if (child.paths.size === 0) this.nodes.delete(cino);
+        }
         const now = Date.now();
         node.mtimeMs = now;
         node.ctimeMs = now;
@@ -1885,6 +1991,7 @@ export class AwaiMountServer {
           const status = await this.flushPaths([relPath]);
           if (status !== NFS3_OK) {
             // Roll back in-memory removal on durable commit failure!
+            { const wi = node.children.get(name); if (wi !== undefined && this.nodes.get(wi)?.kind === "whiteout") { node.children.delete(name); this.nodes.delete(wi); } }
             node.children.set(name, cino);
             child.paths.add(relPath);
             this.nodes.set(cino, child);
@@ -1923,7 +2030,7 @@ export class AwaiMountServer {
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
         }
-        if (child.children.size > 0) {
+        if ([...child.children.values()].some((v) => this.nodes.get(v)?.kind !== "whiteout")) {
           w.u32(NFS3ERR_NOTEMPTY);
           this.writeWcc(w, node);
           return rpcReply(xid, w.finish());
@@ -1988,7 +2095,7 @@ export class AwaiMountServer {
             this.writeWcc(w, toDir);
             return rpcReply(xid, w.finish());
           }
-          if (dst.kind === "dir" && dst.children.size > 0) {
+          if (dst.kind === "dir" && [...dst.children.values()].some((v) => this.nodes.get(v)?.kind !== "whiteout")) {
             w.u32(NFS3ERR_NOTEMPTY);
             this.writeWcc(w, fromDir);
             this.writeWcc(w, toDir);
@@ -2059,7 +2166,7 @@ export class AwaiMountServer {
             this.nodes.delete(dst.ino);
           }
         }
-        toDir.children.set(toName, src.ino);
+        toDir.children.set(toName, src.ino); this.pinIno(toPath, src.ino);
         const now = Date.now();
         if (src.kind === "dir") {
           src.parentIno = toDir.ino;
@@ -2088,7 +2195,7 @@ export class AwaiMountServer {
           pathsToFlush.push(mf.newPath);
         }
         if (pathsToFlush.length > 0) {
-          const status = await this.flushPaths(pathsToFlush);
+          const status = await this.flushPaths(pathsToFlush, { renameFrom: new Set(movedFiles.map((m) => m.oldPath)) });
           if (status !== NFS3_OK) {
             // Roll back in-memory rename on durable commit failure!
             toDir.children.delete(toName);
@@ -2199,7 +2306,7 @@ export class AwaiMountServer {
           { name: ".", ino: node.ino },
           { name: "..", ino: node.parentIno },
         ];
-        const sortedNames = [...node.children.keys()].sort();
+        const sortedNames = [...node.children.keys()].sort().filter((n) => this.nodes.get(node.children.get(n)!)?.kind !== "whiteout");
         for (const n of sortedNames) {
           entries.push({ name: n, ino: node.children.get(n)! });
         }
@@ -2239,7 +2346,7 @@ export class AwaiMountServer {
           { name: ".", node },
           { name: "..", node: this.nodes.get(node.parentIno) ?? node },
         ];
-        const sortedNames = [...node.children.keys()].sort();
+        const sortedNames = [...node.children.keys()].sort().filter((n) => this.nodes.get(node.children.get(n)!)?.kind !== "whiteout");
         for (const n of sortedNames) {
           const child = this.nodes.get(node.children.get(n)!);
           if (child) entries.push({ name: n, node: child });
@@ -2380,6 +2487,7 @@ export class AwaiMountServer {
       }
     }
 
+    this.tierBInit();
     this.driveFp = this.snapshotDriveFp();
     this.refreshWatchers();
     if (this.hasCommit && this.manageServeSocket) {
@@ -2535,6 +2643,9 @@ export class AwaiMountServer {
       fsmonitorSocket: this.opts.fsmonitorSocket ?? null,
       serveSocket: this.manageServeSocket ? this.internalServeSocket : null,
       hasCommit: this.hasCommit,
+      allTierA: this.allTierA,
+      scratchDir: this.scratchDir,
+      committedSeq: this.committedSeq,
     };
     const readyJson = JSON.stringify(readyInfo);
     if (this.opts.readyFile) {
@@ -2567,7 +2678,7 @@ export class AwaiMountServer {
       }
       if (remaining.length > 0) {
         try {
-          await this.flushPaths(remaining);
+          await this.flushPaths(remaining, { forceTierA: true });
         } catch {}
       }
     }
@@ -2609,6 +2720,8 @@ function parseArgs(argv: string[]): MountOptions {
   let serveSocket: string | undefined;
   let cacheMib = 512;
   let stagingDir: string | undefined;
+  let scratchDir: string | undefined;
+  let allTierA = false;
   let readyFile: string | undefined;
   let doMount = true;
 
@@ -2622,6 +2735,10 @@ function parseArgs(argv: string[]): MountOptions {
       cacheMib = Number(argv[++i]);
     } else if (a === "--staging-dir") {
       stagingDir = argv[++i];
+    } else if (a === "--scratch-dir") {
+      scratchDir = argv[++i];
+    } else if (a === "--all-tier-a") {
+      allTierA = true;
     } else if (a === "--ready-file") {
       readyFile = argv[++i];
     } else if (a === "--no-mount") {
@@ -2634,7 +2751,7 @@ function parseArgs(argv: string[]): MountOptions {
   }
   if (pos.length < 4) {
     throw new Error(
-      "usage: node native/mount.mts AWAIFS DRIVE KEY MOUNTPOINT [--fsmonitor-socket SOCK] [--serve-socket SOCK] [--cache-mib N] [--staging-dir DIR] [--ready-file PATH]",
+      "usage: node native/mount.mts AWAIFS DRIVE KEY MOUNTPOINT [--fsmonitor-socket SOCK] [--serve-socket SOCK] [--cache-mib N] [--staging-dir DIR] [--scratch-dir DIR] [--all-tier-a] [--ready-file PATH]",
     );
   }
   const actualStaging =
@@ -2648,6 +2765,8 @@ function parseArgs(argv: string[]): MountOptions {
     serveSocket: serveSocket ? path.resolve(serveSocket) : undefined,
     cacheMib: Number.isFinite(cacheMib) && cacheMib >= 0 ? cacheMib : 512,
     stagingDir: path.resolve(actualStaging),
+    scratchDir: scratchDir ? path.resolve(scratchDir) : path.join(path.resolve(actualStaging), "scratch"),
+    allTierA: allTierA || process.env.AWAI_MOUNT_ALL_TIER_A === "1",
     readyFile: readyFile ? path.resolve(readyFile) : undefined,
     doMount,
   };

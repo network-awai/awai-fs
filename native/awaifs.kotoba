@@ -2082,7 +2082,8 @@
         ref (if leaf? 0 (dec-ref h)) size (if leaf? (dec-head h 0) 0) mtime (if leaf? (dec-head h 0) 0) mode (if leaf? (dec-head h 0) 0)]
     (do (when leaf?
           (let [kind (shr (lb h (g h V-CPOS)) 5)]
-            (cond (= kind 2) (let [m (dec-head h 2)] (do (need h (= m size) "invalid-entry") (dec-skip h m) 0))
+            (cond (= kind 6) (do (need h (= 4 (dec-head h 6)) "invalid-entry") (need h (= 0 size) "invalid-entry") (need h (= 0 (dec-head h 2)) "invalid-entry") 0)
+                  (= kind 2) (let [m (dec-head h 2)] (do (need h (= m size) "invalid-entry") (dec-skip h m) 0))
                   (= kind 3) (let [m (dec-head h 3)] (do (need h (and (= m size) (and (> m 0) (<= m 1024))) "invalid-entry") (dec-skip h m) 0))
                   :else (do (need h (and (= 2 (dec-head h 4)) (> size 0)) "invalid-entry")
                             (let [k (dec-head h 0)]
@@ -2572,9 +2573,10 @@
         _ (if (<= n 8) 0
             (loop [i 0] (if (>= i n) 0
                           (do (vput h lists (put-object h K-LIST (+ refs (* i 64)) (* 64 (least 4000 (- n i))))) (recur (+ i 4000))))))]
-    (do (enc-reset h) (enc-head h 4 (if (= 1 (ld h (+ c 96))) 6 5)) (enc-text h (ld h c) (ld h (+ c 8))) (enc-head h 0 size)
+    (do (enc-reset h) (enc-head h 4 (if (= 0 (ld h (+ c 96))) 5 6)) (enc-text h (ld h c) (ld h (+ c 8))) (enc-head h 0 size)
         (enc-head h 0 (ld h (+ c 56))) (enc-head h 0 (ld h (+ c 64)))
-        (cond (= 1 (ld h (+ c 96))) (do (enc-head h 3 size) (enc-bytes h (ld h (+ (ld h (+ c 40)) 40)) size))
+        (cond (= 2 (ld h (+ c 96))) (do (enc-head h 6 4) (enc-head h 2 0))
+              (= 1 (ld h (+ c 96))) (do (enc-head h 3 size) (enc-bytes h (ld h (+ (ld h (+ c 40)) 40)) size))
               (= n 0) (do (enc-head h 2 size) (when (not (read-source? h (ld h (+ c 40)) 0 size (g h V-PLAIN))) (lose h (ld h (+ c 40)))) (enc-bytes h (g h V-PLAIN) size))
               (<= n 8) (do (enc-head h 4 2) (enc-head h 0 0) (enc-head h 4 n)
                            (loop [i 0] (if (= i n) 0 (do (enc-ref h (+ refs (* i 64))) (recur (+ i 1))))))
@@ -2644,9 +2646,11 @@
   (let [out (alloc h (* 2 n)) digit (cstr h "0123456789abcdef")]
     (do (loop [i 0] (if (= i n) 0 (let [b (lb h (+ p i))] (do (sb h (+ out i i) (lb h (+ digit (shr b 4)))) (sb h (+ out i i 1) (lb h (+ digit (bit-and b 15)))) (recur (+ i 1))))))
         (print h out (* 2 n)))))
+(defn- entry-kind [h :i64 entry :i64] :i64 ; 0 file (chunk/list/inline), 1 symlink (text content)
+  (let [_ (dec-start h (ld h (+ entry 16)) (ld h (+ entry 24))) _ (dec-head h 4) _ (dec-skip h (dec-head h 3)) _ (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0) t (shr (lb h (g h V-CPOS)) 5)] (cond (= t 6) 2 (= t 3) 1 :else 0)))
 (defn- commit-version [h :i64 base :i64 saved :i64] :i64
   (if (and (not= base 0) (= 2 (ld h (+ base 56)))) 2
-    (loop [i 0] (cond (>= i (vlen h saved)) 1 (= 1 (ld h (+ (vat h saved i) 96))) 2 :else (recur (+ i 1))))))
+    (loop [i 0] (cond (>= i (vlen h saved)) 1 (not= 0 (ld h (+ (vat h saved i) 96))) 2 :else (recur (+ i 1))))))
 (defn- commit [h :i64 base :i64 changes :i64 tag-ops :i64 time :i64 threads :i64] :i64
   (let [root (if (= base 0) 0 (ld h (+ base 24))) sequence (+ 1 (if (= base 0) 0 (ld h (+ base 8)))) log (if (= base 0) 0 (ld h (+ base 48)))
         ops (vnew h)
@@ -2661,7 +2665,7 @@
         _ (loop [i 1] (if (>= i n) 0 (do (need h (< (before h (vat h changes (- i 1)) (vat h changes i)) 0) "invalid-changes") (recur (+ i 1)))))
         _ (loop [i 0]
                    (if (= i n) 0
-                     (let [c (vat h changes i) found (if (= 0 (find-item h root c)) 0 1)]
+                     (let [c (vat h changes i) fe (find-item h root c) found (if (or (= 0 fe) (= 2 (entry-kind h fe))) 0 1)]
                        (do (st h (+ c 88) found) (need h (or (adds? h c) (= found 1)) "missing-path") (recur (+ i 1))))))
         _ (auto-compact-before-save h base changes)
         _ (store-contents h root changes threads)
@@ -2669,14 +2673,14 @@
         _ (need h (or (= n 0) (> (vlen h saved) 0)) "nothing could be saved")
         m (vlen h saved)
         existing (loop [i 0 e 0] (if (= i m) e (recur (+ i 1) (+ e (ld h (+ (vat h saved i) 88))))))
-        added (loop [i 0 a 0] (if (= i m) a (recur (+ i 1) (if (adds? h (vat h saved i)) (+ a 1) a))))
+        added (loop [i 0 a 0] (if (= i m) a (recur (+ i 1) (if (and (adds? h (vat h saved i)) (not= 2 (ld h (+ (vat h saved i) 96)))) (+ a 1) a))))
         new-root (if (= m 0) root (edit-tree h root saved))
         files (+ (if (= base 0) 0 (ld h (+ base 40))) (- added existing))
         _ (loop [i 0]
             (if (= i (vlen h tag-ops)) 0
               (let [x (vat h tag-ops i)] (do (need h (not= 0 (find-item h new-root x)) "missing-path") (vput h ops x) (recur (+ i 1))))))
         new-log (append-tags h log ops)
-        _ (do (enc-reset h) (enc-head h 4 7) (enc-head h 0 (commit-version h base saved)) (enc-head h 0 sequence) (enc-head h 0 time) (enc-ref h new-root)
+        _ (do (enc-reset h) (enc-head h 4 7) (enc-head h 0 (commit-version h base saved)) (enc-head h 0 sequence) (enc-head h 0 time) (enc-ref h (if (= 0 files) 0 new-root))
               (enc-ref h (if (= base 0) 0 (ld h base))) (enc-head h 0 files) (enc-ref h new-log))
         ref (put-object h K-COMMIT (g h V-ENCBUF) (g h V-SIGN))]
     (do (commit-batch h)
@@ -2685,14 +2689,13 @@
 
 ;; ---- reading --------------------------------------------------------------------------------------------------
 ;; The chunks of an entry, as units. Returns the address of its bytes when they are in the entry itself, or 0.
-(defn- entry-kind [h :i64 entry :i64] :i64 ; 0 file (chunk/list/inline), 1 symlink (text content)
-  (let [_ (dec-start h (ld h (+ entry 16)) (ld h (+ entry 24))) _ (dec-head h 4) _ (dec-skip h (dec-head h 3)) _ (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0) t (shr (lb h (g h V-CPOS)) 5)] (if (= t 3) 1 0)))
 (defn- entry-target [h :i64 entry :i64] :i64 ; inline bytes of a symlink entry (its target), or 0
   (let [_ (dec-start h (ld h (+ entry 16)) (ld h (+ entry 24))) _ (dec-head h 4) _ (dec-skip h (dec-head h 3)) _ (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0) t (shr (lb h (g h V-CPOS)) 5)] (if (= t 3) (dec-skip h (dec-head h 3)) 0)))
 (defn- entry-units [h :i64 entry :i64 units :i64] :i64
   (let [_ (dec-start h (ld h (+ entry 16)) (ld h (+ entry 24))) _ (dec-head h 4) _ (dec-skip h (dec-head h 3))
         size (dec-head h 0) _ (dec-head h 0) _ (dec-head h 0)]
-    (if (= 3 (shr (lb h (g h V-CPOS)) 5)) (dec-skip h (dec-head h 3))
+    (if (= 6 (shr (lb h (g h V-CPOS)) 5)) (do (dec-head h 6) (dec-head h 2) 0)
+      (if (= 3 (shr (lb h (g h V-CPOS)) 5)) (dec-skip h (dec-head h 3))
       (if (= 2 (shr (lb h (g h V-CPOS)) 5)) (dec-skip h (dec-head h 2))
       (let [before (ld h (+ units 8)) _ (dec-head h 4) kind (dec-head h 0) n (dec-head h 4) k (chunks-in size)
             _ (loop [i 0 at 0]
@@ -2705,7 +2708,7 @@
                         (do (need h (and (= m (* 64 c)) (and (>= c 1) (<= c 4000))) "invalid-list")
                             (loop [j 0] (if (= j c) 0 (do (add-read-unit h units entry (+ p (* j 64)) (+ at j) k size) (recur (+ j 1)))))
                             (recur (+ i 1) (+ at c)))))))))]
-        0)))))
+        0))))))
 (defn- add-read-unit [h :i64 units :i64 entry :i64 ref :i64 i :i64 k :i64 size :i64] :i64
   (do (need h (< i k) "file-size")
       (new-unit h units entry (if (= (+ i 1) k) 1 0) (least CHUNK (- size (* i CHUNK))) ref)))
@@ -2758,12 +2761,13 @@
   (do (when (and (= 1 (ld h (+ f 88))) (= (ld h (+ f 64)) (ld h (+ f 32)))) (g! h V-CACHED (- (g h V-CACHED) (ld h (+ f 32)))))
       (drop-text h f) (when (not= 0 (ld h (+ f 48))) (c1 h F-FREE (ld h (+ f 48)))) (c1 h F-FREE f)))
 (defn- put-file-row [h :i64 stmt :i64 e :i64] :i64
+  (if (= 2 (entry-kind h e)) 0
   (let [_ (dec-start h (ld h (+ e 16)) (ld h (+ e 24))) _ (dec-head h 4) _ (dec-skip h (dec-head h 3))
         size (dec-head h 0) mtime (dec-head h 0) mode (dec-head h 0)]
     (do (bind-text h stmt 1 (ld h e) (ld h (+ e 8)))
         (c3 h F-SQ-INT stmt 2 size) (c3 h F-SQ-INT stmt 3 mtime) (c3 h F-SQ-INT stmt 4 mode)
         (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search")
-        (c1 h F-SQ-RESET stmt))))
+        (c1 h F-SQ-RESET stmt)))))
 (defn- del-file-row [h :i64 stmt :i64 f :i64] :i64
   (do (bind-text h stmt 1 (ld h f) (ld h (+ f 8)))
       (need h (= 101 (s32 (c1 h F-SQ-STEP stmt))) "invalid-search")
@@ -3263,6 +3267,7 @@
                           (vput h changes (new-change h path n (source-of h x) (number h mt) (number h md)))
                           (recur (+ md 1 (c1 h F-STRLEN md)))))
                     (= op 76) (let [tn (c1 h F-STRLEN x) mt (+ x 1 tn 1) src (alloc h 48)] (do (need h (and (> tn 0) (<= tn 1024)) "invalid-symlink-target") (do (c3 h F-MEMSET src 0 48) (st h src 1) (st h (+ src 8) tn)) (let [c (new-change h path n src (number h mt) 511)] (do (st h (+ src 40) x) (st h (+ c 96) 1) (vput h changes c))) (recur (+ mt 1 (c1 h F-STRLEN mt)))))
+                    (= op 87) (let [src (alloc h 48)] (do (c3 h F-MEMSET src 0 48) (let [c (new-change h path n src 0 0)] (do (st h (+ c 96) 2) (vput h changes c))) (recur x)))
                     (= op 82) (do (vput h changes (new-change h path n 0 0 0)) (recur x))
                     (or (= op 84) (= op 85))
                     (let [tn (c1 h F-STRLEN x) tag (admit-tag h x tn) y (alloc h 40)]
@@ -3426,14 +3431,14 @@
               (let [all (files-of h root)]
                 (loop [i 0] (if (= i (vlen h all)) 0
                               (let [e (vat h all i)]
-                                (do (say-number h (entry-field h e 0)) (say-number h (entry-field h e 1)) (say-number h (entry-field h e 2))
+                                (do (when (not= 2 (entry-kind h e)) (do (say-number h (entry-field h e 0)) (say-number h (entry-field h e 1)) (say-number h (entry-field h e 2))
                                     (if (= 1 (entry-kind h e))
                                       (do (say h (cstr h "L ") 2) (say h (ld h e) (ld h (+ e 8))) (say h (text-byte h 32) 1) (say-line h (entry-target h e) (entry-field h e 0)))
-                                      (say-line h (ld h e) (ld h (+ e 8))))
+                                      (say-line h (ld h e) (ld h (+ e 8))))))
                                     (recur (+ i 1)))))))
               (or (is? h command "cat") (is? h command "hash"))
               (let [key (alloc h 40) path (arg h 4) n (c1 h F-STRLEN path) _ (admit-path h path n) _ (st h key path) _ (st h (+ key 8) n) e (find-item h root key)]
-                (do (need h (not= e 0) "missing-path")
+                (do (need h (not= e 0) "missing-path") (need h (not= 2 (entry-kind h e)) "missing-path")
                     (if (is? h command "cat") (read-entry h e 1 w)
                       (let [sum (alloc h 32)]
                         (do (c1 h F-SHA-INIT (g h V-SHA)) (read-entry h e 2 w) (c2 h F-SHA-FINAL sum (g h V-SHA)) (print-hex h sum 32) (print-text h "\n"))))))
@@ -3446,7 +3451,7 @@
               (let [all (files-of h root) text (arg h 4) n (c1 h F-STRLEN text) _ (need h (> n 0) "invalid-search")]
                 (loop [i 0] (if (= i (vlen h all)) 0
                               (let [e (vat h all i)]
-                                (do (when (not= 0 (c5 h F-MEMMEM (ld h e) (ld h (+ e 8)) text n 0)) (say-line h (ld h e) (ld h (+ e 8))))
+                                (do (when (and (not= 2 (entry-kind h e)) (not= 0 (c5 h F-MEMMEM (ld h e) (ld h (+ e 8)) text n 0))) (say-line h (ld h e) (ld h (+ e 8))))
                                     (recur (+ i 1)))))))
               (is? h command "links") (links h (if (= head 0) 0 (ld h (+ head 48))))
               (is? h command "grep") (grep h root w)

@@ -292,3 +292,22 @@
         (is (= :invalid-copy (code #(drive/copy-live! d fresh 1))))
         (is (= :invalid-copy (code #(drive/copy-live! d d 1))))
         (is (= :invalid-copy (code #(drive/copy-live! d (open (path/join dir "c")) 0))))))))
+
+(deftest whiteout-lifecycle-and-v1-compat
+  (with-dir
+    (fn [dir]
+      (let [d (open dir)
+            h1 (drive/commit! d nil {"a.txt" (text "one") "dir/b.txt" (text "two")} 0)]
+        (is (= 1 (:version h1)))
+        (let [h2 (drive/commit! d h1 {"a.txt" {:whiteout true}} 0)]
+          (is (= 2 (:version h2)))
+          (is (= ["dir/b.txt"] (paths d h2)))
+          (is (nil? (drive/stat d h2 "a.txt")))
+          (is (= :whiteout-entry (code #(read-bytes d h2 "a.txt"))))
+          (let [h3 (drive/commit! d h2 {"a.txt" (text "three")} 0)]
+            (is (= ["a.txt" "dir/b.txt"] (paths d h3)))
+            (is (= "three" (read-text d h3 "a.txt")))
+            (is (= 2 (:files h3)))
+            (let [h4 (drive/commit! d h3 {"dir/b.txt" {:whiteout true}} 0)]
+              (is (= 1 (:files h4)))
+              (is (= ["a.txt"] (paths d h4))))))))))
