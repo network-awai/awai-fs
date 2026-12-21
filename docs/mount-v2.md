@@ -191,3 +191,13 @@ RID 主キー形式は `ri.ontology.awaifs.<type>.<locator>`（最大 128 文字
 | **M5** | 実測公開（`awai.network/research/storage/` 更新、生 JSON + SHA-256 + 敗北条件） | `handan-deploy-policy.mts`（deploy-gate + live HTTP probe） | 前版 Worker へ即時ロールバック |
 
 **オーナーゲートに残る項目（`requiresOwner: true`）:** macOS File Provider / FSKit の Apple 署名・entitlement、実ディスク（`/dev/disk*`）へのフォーマット、独立第三者セキュリティ監査、有償外部クラウドの追加契約。
+
+## M2 実装追記（AWAI-4595）
+
+- **Split Durability Tier**: `osdk/mount-policy.mts` の `classifyMountPathTier` が対象パスを `tier-a` / `tier-b` に決定論分類する。既定では `.git/index`, `.git/index.lock`, `.git/*.lock`, `target/**`, `dist/**`, `.next/**`, `.turbo/**`, `.cache/**`, `node_modules/.cache/**`, `node_modules/.vite/**` のみ Tier B。ソースファイル、tracked symlink、` .git/refs/**`, `.git/objects/**`, `.git/HEAD`, `.git/config` を Tier B にするカスタムポリシーは検証で拒否し、分類でも Tier A に固定（fail-closed）。`..`、NUL、空パスも Tier A。
+- **Mount router**: `native/mount.mts --scratch-dir <dir>`（既定は `--staging-dir/scratch`）に Tier B を置き、`awaifs save` を介さずローカル書込みと atomic rename で扱う。`.git/index.lock` から `.git/index` への rename も scratch 内で完結する。`--all-tier-a` と `AWAI_MOUNT_ALL_TIER_A=1` は全書込みを Tier A に戻すロールバック切替。ready file JSON に `allTierA`, `scratchDir`, `committedSeq` を出す。
+- **安定 64-bit inode**: 上位 8 bit が `layerId`（0=L0,1=L1,2=L2,3=L3,4=L4）、下位 56 bit が単調 seq。root は従来通り `1`。`inodeMap` がパスごとに初回 inode を固定し、編集・rename・tier copy-up でも同じ inode を返す。`0` は使わない。
+- **Typed whiteout**: `awai-graph-v2` leaf `kind = 2`。symlink も whiteout も無いコミットは version `1` のままバイト同一であり、`olderProgramsRead: yes` を保つ。whiteout を含む version `2` は v1-only validator が `invalid-commit` で拒否する。whiteout は `readdir` / `lookup` / `list` / `cat` / `find` / `grep` / restore のいずれにも現れない。
+- **L4 喪失時**: scratch を消して再マウントすると Tier A のファイルは全て残り（0 bytes lost）、`.git/index` は `git reset --mixed` と `git status` で再導出できる。
+
+M2 の dirty `git status` A/B 実測は `bench/RESULTS-20261221-m2.md` に記録した。M2 folder は 1-file 編集後中央値 124.7 ms、disk は 67.6 ms で、同一窓の APFS+fsmonitor 27.6 ms を上回ったため、AWAI-18 反証条件は未達である。Tier-A baseline との比較と生 JSONL の SHA-256 は同ファイルに記載した。

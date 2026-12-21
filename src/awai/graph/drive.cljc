@@ -204,14 +204,16 @@
        (let [root (:root base) sequence (inc (or (:sequence base) 0))
              ;; Cheap early refusal; publishing the head is what actually decides.
              _ (when (fs/existsSync (path/join dir (head-name sequence))) (m/reject :head-conflict))
-             existing (if root (into #{} (filter #(t/lookup ctx root %)) (keys changes)) #{})
+             existing (if root (into #{} (filter (fn [pp] (let [e (t/lookup ctx root pp)] (and e (not (t/whiteout-entry? e))))) (keys changes))) #{})
              _ (doseq [[path source] changes] (when-not (or source (contains? existing path)) (m/reject :missing-path)))
              _ (refuse-conflicts! ctx root changes)
              added (vec (filter second changes))
              symlink-added (filter (fn [[_ source]] (:symlink source)) added)
+             whiteout-added (filter (fn [[_ source]] (:whiteout source)) added)
              _ (doseq [[_ source] symlink-added] (t/admit-symlink-target (:symlink source)))
-             file-added (remove (fn [[_ source]] (:symlink source)) added)
+             file-added (remove (fn [[_ source]] (or (:symlink source) (:whiteout source))) added)
              has-symlink-change? (boolean (seq symlink-added))
+             has-whiteout-change? (boolean (seq whiteout-added))
              edits (into (into (sorted-map) (remove second) changes)
                          (concat
                           (map (fn [[path source] content]
@@ -220,17 +222,19 @@
                           (map (fn [[path source]]
                                  (let [target (:symlink source)]
                                    [path #js [path (js/Buffer.byteLength target "utf8") (or (:mtime source) 0) (or (:mode source) 511) target 1]]))
-                               symlink-added)))
+                               symlink-added)
+                          (map (fn [[path _]] [path (t/whiteout-entry path)]) whiteout-added)))
              root (if (seq edits) (t/edit ctx root edits) root)
-             files (+ (or (:files base) 0) (- (count (filter second changes)) (count existing)))
+             files (+ (or (:files base) 0) (- (count (filter (fn [[_ src]] (and src (not (:whiteout src)))) changes)) (count existing)))
+             root (when (pos? files) root)
              cleared (when (:tags base) (for [[path source] changes :when (nil? source)] [path nil false]))
              tagged (mapv (fn [[path tag add?]]
-                            (when-not (if (contains? changes path) (get changes path) (t/lookup ctx root (t/admit-path path)))
+                            (when-not (if (contains? changes path) (let [v (get changes path)] (and v (not (:whiteout v)))) (let [e (t/lookup ctx root (t/admit-path path))] (and e (not (t/whiteout-entry? e)))))
                               (m/reject :missing-path))
                             [path (tags/admit-tag tag) (boolean add?)])
                           tag-changes)
              log (tags/append! ctx (:tags base) (concat cleared tagged))
-             version (if (or (= 2 (:version base)) has-symlink-change?) 2 1)
+             version (if (or (= 2 (:version base)) has-symlink-change? has-whiteout-change?) 2 1)
              ref (o/put! ctx "commit" (o/encode #js [version sequence time root (or (:ref base) nil) files (or log nil)]))]
          (when-let [commit (:commit (:store ctx))] (commit))
          (let [saved {:ref ref :version version :sequence sequence :time time :root root :parent (:ref base) :files files :tags log}]
@@ -242,26 +246,28 @@
      (defn- entry-map [entry]
        (let [kind (t/entry-kind entry)]
          (cond-> {:path (aget entry 0) :size (aget entry 1) :mtime (aget entry 2) :mode (aget entry 3)}
-           (= 1 kind) (assoc :kind kind :symlink true :target (aget entry 4)))))
+           (= 1 kind) (assoc :kind kind :symlink true :target (aget entry 4))
+           (= 2 kind) (assoc :kind kind :whiteout true))))
      (defn stat [{:keys [ctx]} head path]
-       (some-> (t/lookup ctx (:root head) (t/admit-path path)) entry-map))
+       (let [e (t/lookup ctx (:root head) (t/admit-path path))] (when (and e (not (t/whiteout-entry? e))) (entry-map e))))
      (defn each-file
        "Calls (f path size mtime mode) for every file, in order. Faster than `files` for a whole drive."
        [{:keys [ctx]} head f]
        (t/walk-nodes ctx (:root head) (constantly true)
-                     (fn [entry] (f (aget entry 0) (aget entry 1) (aget entry 2) (aget entry 3)))))
+                     (fn [entry] (when-not (t/whiteout-entry? entry) (f (aget entry 0) (aget entry 1) (aget entry 2) (aget entry 3))))))
      (defn files
        "Lazy ordered files; with `dir`, only those below it."
-       ([drive head] (map entry-map (t/entries (:ctx drive) (:root head) "")))
+       ([drive head] (map entry-map (filter #(not (t/whiteout-entry? %)) (t/entries (:ctx drive) (:root head) ""))))
        ([drive head dir]
         (let [under (str (t/admit-path dir) "/")]
-          (map entry-map (take-while #(str/starts-with? (aget % 0) under) (t/entries (:ctx drive) (:root head) under))))))
+          (map entry-map (filter #(not (t/whiteout-entry? %)) (take-while #(str/starts-with? (aget % 0) under) (t/entries (:ctx drive) (:root head) under)))))))
      (defn read-file
        "Calls `consume` with each part as it verifies. A caller publishing a whole file must wait until this returns."
        [{:keys [ctx]} head path consume]
        (let [entry (or (t/lookup ctx (:root head) (t/admit-path path)) (m/reject :missing-path))
              size (aget entry 1) content (aget entry 4)]
          (when (t/symlink-entry? entry) (m/reject :invalid-symlink-target))
+         (when (t/whiteout-entry? entry) (m/reject :whiteout-entry))
          (if (m/u8? content)
            (when (pos? size) (consume content))
            (let [refs (vec (chunk-refs ctx content)) pool (pool-for ctx (count refs)) total (volatile! 0)
@@ -286,7 +292,7 @@
        (str (subs path (inc (.lastIndexOf path "/"))) (if dir? "0" "\u0000")))
      (defn- below [ctx root dir]
        (let [under (if (= dir "") "" (str dir "/"))]
-         (fn [from] (first (filter #(str/starts-with? (aget % 0) under) (take 1 (t/entries ctx root (str under from))))))))
+         (fn [from] (first (filter #(and (not (t/whiteout-entry? %)) (str/starts-with? (aget % 0) under)) (t/entries ctx root (str under from)))))))
      (defn children
        "Lazy contents of a directory (\"\" is the top): files as {:path :size :mtime :mode :version}, directories as
   {:path :dir? true}. Whatever is inside a directory is skipped, not read. The order is that of the stored paths, where a
@@ -307,7 +313,7 @@
        [{:keys [ctx]} head path]
        (when (:root head)
          (t/admit-path path)
-         (if-let [entry (t/lookup ctx (:root head) path)]
+         (if-let [entry (when-not (t/whiteout-entry? (t/lookup ctx (:root head) path)) (t/lookup ctx (:root head) path))]
            (file-item entry)
            (when ((below ctx (:root head) path) "") {:path path :dir? true}))))
      (defn changes

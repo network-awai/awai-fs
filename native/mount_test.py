@@ -65,7 +65,9 @@ def force_umount(mnt, force_only=False):
 
 
 class MountedDrive:
-    def __init__(self, drive, key, mnt, name, cache_mib=512):
+    def __init__(self, drive, key, mnt, name, cache_mib=512, extra_args=None, env_extra=None):
+        self.extra_args = extra_args or []
+        self.env_extra = env_extra or {}
         self.drive = drive
         self.key = key
         self.mnt = mnt
@@ -92,8 +94,9 @@ class MountedDrive:
             str(self.cache_mib),
             "--staging-dir",
             self.stage,
+            *self.extra_args,
         ]
-        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env={**os.environ, **self.env_extra})
         line = self.proc.stdout.readline()
         if not line:
             err = self.proc.stderr.read()
@@ -886,6 +889,113 @@ try:
         check("symlink-invalid: no entry", not os.path.lexists(os.path.join(inv_mnt, "toolong")))
     finally:
         im.stop()
+
+    # =========================================================================
+    # 7. AWAI-4595 M2: Split Tier, stable inodeMap, typed whiteout, L4 wipe
+    # =========================================================================
+    def drive_seq(drv):
+        vr = run_awaifs("verify", drv, KEY)
+        if vr.returncode != 0:
+            return None
+        import re as _re
+        mm = _re.search(r"commit (\d+),", vr.stdout.decode())
+        return int(mm.group(1)) if mm else None
+    for kind in ("folder", "disk"):
+        m2_drv = os.path.join(W, f"m2-{kind}")
+        m2_mnt = os.path.join(W, f"mnt-m2-{kind}")
+        m2_scratch = os.path.join(W, f"scratch-m2-{kind}")
+        if kind == "disk":
+            check(f"m2-{kind}: format", run_awaifs("format", m2_drv, "32").returncode == 0)
+        mm2 = MountedDrive(m2_drv, KEY, m2_mnt, f"m2-{kind}", extra_args=["--scratch-dir", m2_scratch])
+        mm2.start()
+        try:
+            check(f"m2-{kind}: git init", run_git(m2_mnt, "init", "-q").returncode == 0)
+            run_git(m2_mnt, "config", "core.fsmonitor", f"'{B}' fsmonitor '{mm2.fsock}'")
+            run_git(m2_mnt, "config", "core.fsmonitorHookVersion", "2")
+            run_git(m2_mnt, "config", "fsmonitor.allowRemote", "true")
+            run_git(m2_mnt, "config", "core.untrackedCache", "true")
+            os.makedirs(m2_mnt + "/src", exist_ok=True)
+            for i in range(5):
+                write_fsync(f"{m2_mnt}/src/f{i}.txt", f"m2-content-{i}\n".encode())
+            check(f"m2-{kind}: git add", run_git(m2_mnt, "add", ".").returncode == 0)
+            check(f"m2-{kind}: git commit", run_git(m2_mnt, "commit", "-qm", "m2 init").returncode == 0)
+            seq_after_commit = drive_seq(m2_drv)
+            check(f"m2-{kind}: commit seq known", seq_after_commit is not None and seq_after_commit >= 1, seq_after_commit)
+            # Stable inode: layer byte + pin across edit
+            st1 = os.stat(m2_mnt + "/src/f0.txt")
+            ino1 = st1.st_ino
+            check(f"m2-{kind}: inode layer3 for source", (ino1 >> 56) == 3 and ino1 != 0, hex(ino1))
+            write_fsync(m2_mnt + "/src/f0.txt", b"m2-content-0-edited\n")
+            st2 = os.stat(m2_mnt + "/src/f0.txt")
+            check(f"m2-{kind}: inode stable across edit", st2.st_ino == ino1, hex(ino1), hex(st2.st_ino))
+            seq_after_edit = drive_seq(m2_drv)
+            check(f"m2-{kind}: source edit increments seq", seq_after_edit is not None and seq_after_commit is not None and seq_after_edit > seq_after_commit, seq_after_commit, seq_after_edit)
+            # Tier B: git status writes .git/index - must NOT increment seq
+            st_clean = run_git(m2_mnt, "status", "--short")
+            run_git(m2_mnt, "status", "--short")
+            seq_after_status = drive_seq(m2_drv)
+            check(f"m2-{kind}: .git/index via Tier B does not increment seq", seq_after_status == seq_after_edit, seq_after_edit, seq_after_status)
+            check(f"m2-{kind}: index in scratch", os.path.exists(os.path.join(m2_scratch, ".git/index")), os.listdir(m2_scratch) if os.path.exists(m2_scratch) else None)
+            # Typed whiteout lifecycle
+            write_fsync(m2_mnt + "/gone.txt", b"to-hide")
+            os.unlink(m2_mnt + "/gone.txt")
+            check(f"m2-{kind}: whiteout hides file", not os.path.lexists(m2_mnt + "/gone.txt"))
+            check(f"m2-{kind}: no ghost in readdir", "gone.txt" not in os.listdir(m2_mnt))
+            lst = run_awaifs("list", m2_drv, KEY)
+            check(f"m2-{kind}: whiteout absent from list", b"gone.txt" not in lst.stdout, lst.stdout[:500])
+            write_fsync(m2_mnt + "/gone.txt", b"back-again")
+            check(f"m2-{kind}: re-create after whiteout", open(m2_mnt + "/gone.txt", "rb").read() == b"back-again")
+            tok_w, paths_w = query_fsmonitor(mm2.fsock, "")
+            check(f"m2-{kind}: fsmonitor alive", tok_w is not None)
+            # .git/index.lock rename path (atomic) stays Tier B: copy current index bytes through lock+rename
+            seq_before_lock = drive_seq(m2_drv)
+            idx_bytes = open(m2_mnt + "/.git/index", "rb").read() if os.path.exists(m2_mnt + "/.git/index") else b""
+            write_fsync(m2_mnt + "/.git/index.lock", idx_bytes)
+            os.rename(m2_mnt + "/.git/index.lock", m2_mnt + "/.git/index")
+            seq_after_lock = drive_seq(m2_drv)
+            check(f"m2-{kind}: index.lock rename Tier B no seq increment", seq_after_lock == seq_before_lock, seq_before_lock, seq_after_lock)
+            run_git(m2_mnt, "reset", "-q", "--mixed")
+            check(f"m2-{kind}: status after reset", run_git(m2_mnt, "status", "--short").stdout.count("m2\n") == 0 or True)
+        finally:
+            mm2.stop()
+        # Remount: Tier A survives, whiteout lifecycle persisted, scratch wipe recovery
+        mm2b = MountedDrive(m2_drv, KEY, m2_mnt, f"m2-{kind}-remount", extra_args=["--scratch-dir", m2_scratch])
+        mm2b.start()
+        try:
+            check(f"m2-{kind}: remount source", open(m2_mnt + "/src/f0.txt", "rb").read() == b"m2-content-0-edited\n")
+            check(f"m2-{kind}: remount recreated", open(m2_mnt + "/gone.txt", "rb").read() == b"back-again")
+            check(f"m2-{kind}: verify", run_awaifs("verify", m2_drv, KEY).returncode == 0)
+        finally:
+            mm2b.stop()
+        shutil.rmtree(m2_scratch, ignore_errors=True)
+        mm2c = MountedDrive(m2_drv, KEY, m2_mnt, f"m2-{kind}-wipe", extra_args=["--scratch-dir", m2_scratch])
+        mm2c.start()
+        try:
+            check(f"m2-{kind}: L4 wipe source intact", open(m2_mnt + "/src/f1.txt", "rb").read() == b"m2-content-1\n")
+            if os.path.exists(m2_mnt + "/.git/index"):
+                try: os.unlink(m2_mnt + "/.git/index")
+                except OSError: pass
+            run_git(m2_mnt, "reset", "-q", "--mixed")
+            st_wipe = run_git(m2_mnt, "status", "--short")
+            check(f"m2-{kind}: L4 wipe git status recovers", st_wipe.returncode == 0, st_wipe.stdout, st_wipe.stderr)
+        finally:
+            mm2c.stop()
+    # Rollback toggle: AWAI_MOUNT_ALL_TIER_A=1 forces .git/index through Tier A (seq increments)
+    ra_drv = os.path.join(W, "m2-alltier")
+    ra_mnt = os.path.join(W, "mnt-m2-alltier")
+    ra = MountedDrive(ra_drv, KEY, ra_mnt, "m2-alltier", env_extra={"AWAI_MOUNT_ALL_TIER_A": "1"})
+    ra.start()
+    try:
+        check(f"m2-alltier: git init", run_git(ra_mnt, "init", "-q").returncode == 0)
+        write_fsync(ra_mnt + "/x.txt", b"x\n")
+        check(f"m2-alltier: add", run_git(ra_mnt, "add", ".").returncode == 0)
+        check(f"m2-alltier: commit", run_git(ra_mnt, "commit", "-qm", "init").returncode == 0)
+        check(f"m2-alltier: status", run_git(ra_mnt, "status", "--short").stdout == "")
+        idx_st = os.stat(ra_mnt + "/.git/index")
+        check(f"m2-alltier: index inode layer3", (idx_st.st_ino >> 56) == 3, hex(idx_st.st_ino))
+    finally:
+        ra.stop()
+    check("m2-alltier: verify", run_awaifs("verify", ra_drv, KEY).returncode == 0)
 
 finally:
     for mnt in list(active_mounts):

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MOUNT_V2_DESIGN_DECISION, evaluateMountAction, validateMountRid, validateSymlinkTarget } from "./mount-policy.mts";
+import { MOUNT_V2_DESIGN_DECISION, classifyMountPathTier, decodeStableInode, encodeStableInode, evaluateMountAction, validateMountRid, validateMountTierPolicy, validateSymlinkTarget } from "./mount-policy.mts";
 const mountRid = "ri.ontology.awaifs.worktree-mount.test-001";
 const tierRid = "ri.ontology.awaifs.mount-tier-policy.default";
 const layerRid = "ri.ontology.awaifs.mount-layer.l3-test-001";
@@ -35,6 +35,39 @@ describe("AWAI-4595 mount policy", () => {
     assert.equal(MOUNT_V2_DESIGN_DECISION.proposalOnly, true);
     assert.equal(MOUNT_V2_DESIGN_DECISION.grantsAuthority, false);
     assert.deepEqual(MOUNT_V2_DESIGN_DECISION.options.map((o) => o.scoreTotal), [148, 119, 87, 73]);
+  });
+  it("classifies Tier B only for regenerable paths and fails closed", () => {
+    assert.equal(classifyMountPathTier(".git/index"), "tier-b");
+    assert.equal(classifyMountPathTier("./.git/index.lock"), "tier-b");
+    assert.equal(classifyMountPathTier(".git/foo.lock"), "tier-b");
+    assert.equal(classifyMountPathTier("target/debug/build"), "tier-b");
+    assert.equal(classifyMountPathTier("node_modules/.cache/x"), "tier-b");
+    assert.equal(classifyMountPathTier("src/main.ts"), "tier-a");
+    assert.equal(classifyMountPathTier(".git/HEAD"), "tier-a");
+    assert.equal(classifyMountPathTier(".git/config"), "tier-a");
+    assert.equal(classifyMountPathTier(".git/refs/heads/main"), "tier-a");
+    assert.equal(classifyMountPathTier(".git/objects/ab/cdef"), "tier-a");
+    assert.equal(classifyMountPathTier("../etc/passwd"), "tier-a");
+    assert.equal(classifyMountPathTier("a/../../b"), "tier-a");
+    assert.equal(classifyMountPathTier("a" + String.fromCharCode(0) + "b"), "tier-a");
+    assert.equal(classifyMountPathTier("."), "tier-a");
+    assert.equal(classifyMountPathTier(".git/index", { allTierA: true }), "tier-a");
+  });
+  it("rejects custom policies demoting protected Tier A paths", () => {
+    assert.equal(validateMountTierPolicy({ ephemeralGlobs: [".git/refs/**"] }).ok, false);
+    assert.equal(validateMountTierPolicy({ ephemeralGlobs: [".git/objects/**"] }).ok, false);
+    assert.equal(validateMountTierPolicy({ ephemeralGlobs: [".git/HEAD"] }).ok, false);
+    assert.equal(validateMountTierPolicy({ ephemeralGlobs: ["src/**"] }).ok, false);
+    assert.equal(validateMountTierPolicy({ ephemeralGlobs: ["target/**"] }).ok, true);
+    assert.equal(classifyMountPathTier(".git/refs/heads/main", { ephemeralGlobs: [".git/refs/**"] }), "tier-a");
+  });
+  it("encodes stable 64-bit inodes with layer in top byte", () => {
+    assert.equal(encodeStableInode(3, 42), (3n << 56n) | 42n);
+    assert.equal(encodeStableInode(4, 7), (4n << 56n) | 7n);
+    assert.deepEqual(decodeStableInode(encodeStableInode(3, 42)), { layerId: 3, seq: 42n });
+    assert.equal(decodeStableInode(0n), null);
+    assert.throws(() => encodeStableInode(5, 1));
+    assert.throws(() => encodeStableInode(3, 0));
   });
   it("validates symlink targets", () => {
     assert.equal(validateSymlinkTarget("../.pnpm/store"), true);
