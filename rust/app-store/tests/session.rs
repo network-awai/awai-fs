@@ -157,9 +157,9 @@ fn a_backup_opens_on_another_device_with_the_key() {
     let (file, written) = (app.backup().unwrap(), app.key_text().unwrap().unwrap().to_string());
     let right = RecoveryKey::parse(&written).unwrap();
     let mut other = b.app();
-    assert_eq!(code(other.restore(true, right.clone(), &file, false)), "not-empty");
-    assert_eq!(code(other.restore(false, key(9), &file, false)), "wrong-key");
+    assert_eq!(code(other.restore(key(9), &file, false)), "wrong-key");
     assert!(b.0.borrow().key.is_none() && !other.storage_has_content().unwrap());
-    assert_eq!(other.restore(false, right, &file, false).unwrap(), b"from a");
+    assert_eq!(other.restore(right, &file, false).unwrap(), b"from a");
     assert_eq!(b.app().open(false).unwrap(), Opened::Storage(b"from a".into(), Trust::Continues));
+    assert_eq!(code(b.app().restore(RecoveryKey::parse(&written).unwrap(), &file, false)), "not-empty");
 }

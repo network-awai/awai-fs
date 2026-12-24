@@ -127,15 +127,12 @@ impl<L: Link, K: KeyBox> Session<L, K> {
     }
     /// Restores a backup into a storage that has nothing of this app. `accept_older` is the person's
     /// answer after `backup-older`: this device has seen something newer, and that is gone.
-    pub fn restore(&mut self, own: bool, key: RecoveryKey, file: &[u8], accept_older: bool) -> Result<Vec<u8>> {
-        if own {
-            return err("not-empty", "the app has a file of its own");
-        }
+    /// An app that has a file of its own must bring what is only there into the restored content.
+    pub fn restore(&mut self, key: RecoveryKey, file: &[u8], accept_older: bool) -> Result<Vec<u8>> {
         self.installed()?;
         let (store, data) = Store::restore(&mut Remote(&mut self.link), &self.app, &self.path, key.clone(), &self.seen, file, accept_older)?;
         self.keys.keep(&key)?;
-        let trust = Trust::FirstUse;
-        self.open = Some((store, data.clone(), trust));
+        self.open = Some((store, data.clone(), Trust::FirstUse));
         Ok(data)
     }
     /// The key as the person writes it down.
