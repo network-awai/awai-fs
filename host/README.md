@@ -37,9 +37,26 @@ node host/cli.mts status   --credential FILE --runtime R
 | Recovery, rollback and lost-device cases | AWAI-4134 to 4137 | `host.test.mts` |
 | Space is reserved before bytes are taken | AWAI-4138 | `host.test.mts` |
 | Volume and control record are excluded from OS backup | AWAI-4139 | `host.test.mts` |
+| A commit on an old base is not sent; an older or split history stops sync | AWAI-4130 | `commit-chain.test.mts` |
 
-`pnpm run host:check` runs the type check and both test files. It needs
+`pnpm run host:check` runs the type check and the test files. It needs
 `pnpm --dir osdk install --frozen-lockfile` for TypeScript.
+
+## Syncing with the gateway
+
+`commit-chain.mts` is the client side of the gateway's volume commits. It
+remembers the newest commit this device has seen and refuses a server that
+shows an older history or another one. The memory is one file on the device:
+
+- A new device, or one whose file was deleted, has nothing to compare with. It
+  accepts what the server shows and reports `trust: "first-use"`. Do not tell
+  the person that a rollback was checked in that case.
+- If the whole device is put back to an older state, the memory goes back too,
+  and nothing here notices.
+- Two devices do not compare what they have seen with each other.
+
+`refusalText` gives the sentence to show for each refusal. No app shows it yet,
+and the gateway route is off.
 
 ## What is missing
 
