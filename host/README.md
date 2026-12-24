@@ -43,6 +43,7 @@ example `rust/app-store/examples/parity.rs`.
 | Space is reserved before bytes are taken | AWAI-4138 | `host.test.mts` |
 | Volume and control record are excluded from OS backup | AWAI-4139 | `host.test.mts` |
 | A commit on an old base is not sent; an older or split history stops sync | AWAI-4130 | `commit-chain.test.mts` |
+| A portable keyslot with a weak derivation, another format or a changed header is refused; an older writer only reads | AWAI-4124, 4137 | `portable-slot.test.mts` |
 
 `pnpm run host:check` runs the type check and the test files. It needs
 `pnpm --dir osdk install --frozen-lockfile` for TypeScript.
@@ -73,4 +74,10 @@ shows an older history or another one. The memory is one file on the device:
   the OS reports.
 - The control record is protected by file mode and a MAC, not encrypted.
 - `SIGKILL` tests a process death. A power cut on a real device is not tested.
-- The Portable container does not exist, so its format is refused.
+- The Portable container does not exist, so its format is refused. `portable-slot.mts` has only the
+  part that needs no key: the bytes a keyslot authenticates, with a golden corpus in
+  `fixtures/portable-slot.v3-draft.json`, what a reader refuses, and the check of the signed list of
+  blocks. Encryption, key derivation and the MAC of the lease are not written. The format name and the
+  floor for Argon2id (64 MiB, 3 passes, 4 lanes; `docs/decisions/awai-4124-portable-kdf.mts`) are drafts until
+  someone from outside has reviewed the cryptography. How a passkey opens a slot is not decided, so
+  such a slot is refused.
