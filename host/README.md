@@ -43,7 +43,7 @@ node host/cli.mts status   --credential FILE --runtime R
 
 ## What is missing
 
-- Windows and Android have not been run. The Windows exclusions are tested only
+- Only macOS has been run. Linux, Windows and Android have not. The Windows exclusions are tested only
   against a recorded command runner.
 - Node cannot read the peer's OS credentials from a socket, so identity rests
   on the registered secret and the host's key, not on the signing identity that
