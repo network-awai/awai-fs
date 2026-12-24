@@ -60,8 +60,10 @@ and the gateway route is off.
 
 ## What is missing
 
-- Only macOS has been run. Linux, Windows and Android have not. The Windows exclusions are tested only
-  against a recorded command runner.
+- The full set has run on macOS only. CI runs Linux in a container whose only disk is tmpfs. The host
+  refuses to write there, so three process tests are skipped, among them the one for `SIGKILL`. Set
+  `AWAI_HOST_TEST_DIR` to a directory on ext4 to run them. Windows and Android have not been run; the
+  Windows exclusions are tested only against a recorded command runner.
 - Node cannot read the peer's OS credentials from a socket, so identity rests
   on the registered secret and the host's key, not on the signing identity that
   the OS reports.

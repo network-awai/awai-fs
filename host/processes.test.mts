@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { promisify } from "node:util";
 import { cidOf, cidSetDigest, HostError, transcript, type Cid, type ErrorCode, type Json } from "./canon.mts";
 import { DriveHostClient, RequestIds, type Credential } from "./client.mts";
+import { probe } from "./fs-probe.mts";
 import { endpointPath } from "./server.mts";
 import { closureSigningBytes } from "./service.mts";
 import { block, publicHex, rid } from "./testkit.mts";
@@ -18,7 +19,12 @@ import { control, FrameReader } from "./wire.mts";
 const cli = path.join(import.meta.dirname, "cli.mts");
 const node = (...args: string[]) => ["--no-warnings", cli, ...args];
 const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath, node(...args), { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })) as Record<string, unknown>;
-const root = fs.mkdtempSync(path.join(fs.realpathSync(process.platform === "win32" ? os.tmpdir() : "/tmp"), "adp-"));
+const root = fs.mkdtempSync(path.join(fs.realpathSync(process.env.AWAI_HOST_TEST_DIR ?? (process.platform === "win32" ? os.tmpdir() : "/tmp")), "adp-"));
+// The host takes no write on a disk that is not journaled, and there is no switch to change that. On
+// such a disk (tmpfs in a CI container) the tests that write are skipped and the refusal is tested.
+const disk = probe(root, { deviceId: "test", role: "meta", profile: "local-meta" });
+const healthy = disk.grade === "A" ? "ok" : "read-only";
+const writes = disk.grade === "A" ? {} : { skip: `needs a journaled disk (AWAI_HOST_TEST_DIR); this is ${disk.fsType}` };
 const owner = generateKeyPairSync("ed25519");
 const pids = new Set<number>();
 after(() => { for (const pid of pids) try { process.kill(pid, "SIGKILL"); } catch { /* gone */ } fs.rmSync(root, { recursive: true, force: true }); });
@@ -54,14 +60,21 @@ test("4119: a second start for the same volume becomes a client; another volume 
   const [second, other] = await Promise.all([serve(a), serve(b)]);
   assert.equal(second.said.role, "client"); await gone(second.child); assert.equal(second.child.exitCode, 0);
   assert.equal(other.said.role, "host");
-  for (const r of [a, b]) { const c = await DriveHostClient.connect(r.endpoint, r.credential); assert.equal((await c.volumeStatus()).state, "ok"); c.close(); }
+  for (const r of [a, b]) { const c = await DriveHostClient.connect(r.endpoint, r.credential); assert.equal((await c.volumeStatus()).state, healthy); c.close(); }
   other.child.kill("SIGTERM"); await gone(other.child);
+});
+test("4134: a real host on a disk that is not journaled takes no write", { skip: healthy === "ok" && "this disk is journaled" }, async () => {
+  const c = await DriveHostClient.connect(a.endpoint, a.credential); const id = rid(); const bytes = block("refused");
+  assert.equal((await c.volumeStatus()).state, "read-only");
+  const answer = await c.put(id, "x", bytes).then(() => "stored", (e: HostError) => e.code);
+  assert.equal(answer, "read-only");
+  await assert.rejects(c.get(cidOf(bytes))); c.close();
 });
 test("4119: a process that skips the election still cannot open the volume", async () => {
   const elsewhere = [...a.dirs.slice(0, -1), path.join(root, "r2")]; // another runtime directory, so it wins that election
   await assert.rejects(serve({ ...a, dirs: elsewhere }), /busy: another process has this volume open/);
 });
-test("4120 / 4122: bytes cross as data frames, survive SIGKILL, and a lost answer is found again", async () => {
+test("4120 / 4122: bytes cross as data frames, survive SIGKILL, and a lost answer is found again", writes, async () => {
   const ids = new RequestIds(path.join(root, "ids")); const bytes = block("photo", 200_000); const id = ids.next();
   // Send a complete put and vanish before the answer.
   const c = await DriveHostClient.connect(a.endpoint, a.credential);
@@ -80,7 +93,7 @@ test("4120 / 4122: bytes cross as data frames, survive SIGKILL, and a lost answe
   assert.deepEqual(await d.get(cidOf(bytes)), bytes);
   d.close();
 });
-test("4120: unknown versions, oversize control messages, inline bytes and short streams are refused", async () => {
+test("4120: unknown versions, oversize control messages, inline bytes and short streams are refused", writes, async () => {
   const c = await DriveHostClient.connect(a.endpoint, a.credential);
   await rejects(c.call("get-volume-status", {}, { schemaVersion: 2 }), "version-unsupported");
   await rejects(c.call("get-volume-status", {}, { schemaVersion: 0 }), "version-unsupported");
@@ -95,7 +108,7 @@ test("4120: unknown versions, oversize control messages, inline bytes and short 
   await rejects(e.call("put", { ...put, bytes: good.toString("base64") }, { requestId: rid() }), "unauthorized"); e.close();
   const f = await DriveHostClient.connect(a.endpoint, a.credential); await rejects(f.get(cid), "unauthorized"); f.close();
 });
-test("4120: a closure over the control limit goes in chunks, and a damaged chunk changes nothing", async () => {
+test("4120: a closure over the control limit goes in chunks, and a damaged chunk changes nothing", writes, async () => {
   const c = await DriveHostClient.connect(a.endpoint, a.credential);
   const nodes = [block("n1", 50), block("n2", 50)]; for (const n of nodes) await c.put(rid(), "n", n);
   const cids = nodes.map((n) => cidOf(n)).sort(); const fake = Array.from({ length: 20_000 }, (_, i) => cidOf(Buffer.from(`f${i}`))).sort();
@@ -142,7 +155,7 @@ test("4119: the host outlives the program that started it", async () => {
   pids.add(pid);
   let c: DriveHostClient | undefined;
   for (let i = 0; i < 100 && !c; i++) { c = await DriveHostClient.connect(b.endpoint, b.credential).catch(() => undefined); if (!c) await new Promise((r) => setTimeout(r, 100)); }
-  assert.equal((await c!.volumeStatus()).state, "ok"); c!.close();
+  assert.equal((await c!.volumeStatus()).state, healthy); c!.close();
 });
 test("4123: no module a client or an OS adapter loads can reach the volume", () => {
   const reached = new Set<string>();
