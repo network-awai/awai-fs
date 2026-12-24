@@ -1,6 +1,6 @@
 {
   "schema": "awai-repo-ci.v1",
-  "image": "awai-ci-node24:20261216",
+  "image": "awai-ci-android:20261224",
   "jobs": [
     {
       "id": "host",
@@ -29,6 +29,30 @@
         {
           "id": "host-test",
           "run": "pnpm run host:test"
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "tier": "pr",
+      "install": [
+        "pnpm install --frozen-lockfile",
+        "cargo fetch --locked --manifest-path rust/Cargo.toml"
+      ],
+      "steps": [
+        {
+          "id": "rust-test",
+          "run": "cargo test --locked --offline --manifest-path rust/Cargo.toml",
+          "timeoutSec": 900
+        },
+        {
+          "id": "rust-parity-bin",
+          "run": "cargo build --locked --offline --manifest-path rust/Cargo.toml --example parity",
+          "timeoutSec": 300
+        },
+        {
+          "id": "rust-parity",
+          "run": "AWAI_PARITY_BIN=rust/target/debug/examples/parity node --no-warnings --test host/rust-parity.test.mts"
         }
       ]
     }

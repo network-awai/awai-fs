@@ -1,3 +1,4 @@
 /node_modules/
 /.shadow-cljs/
 /bench/wnfs/target/
+/rust/target/

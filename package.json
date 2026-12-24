@@ -16,6 +16,7 @@
     "osdk:test": "pnpm --dir osdk run test",
     "host:test": "node --no-warnings --test host/host.test.mts host/processes.test.mts host/commit-chain.test.mts",
     "host:check:types": "osdk/node_modules/.bin/tsc -p host",
+    "rust:parity": "node --no-warnings --test host/rust-parity.test.mts",
     "host:check": "pnpm run host:check:types && pnpm run host:test",
     "check": "pnpm run hygiene && pnpm run test:scripts && pnpm run osdk:check && pnpm run host:check"
   },

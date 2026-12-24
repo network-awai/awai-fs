@@ -23,6 +23,11 @@ node host/cli.mts status   --credential FILE --runtime R
 
 `C` must be outside the volume. `FILE` holds the client's secret (mode 0600).
 
+`rust/disk-host` is the same host for Awai OS, where the Drive app runs it in a
+bound service (`docs/android-app-storage.md`). `pnpm run rust:parity` checks
+that both read and write one volume; it needs `AWAI_PARITY_BIN`, the built
+example `rust/app-store/examples/parity.rs`.
+
 ## Rules and the tests that hold them
 
 | Rule | Issue | Tests |
@@ -55,14 +60,13 @@ shows an older history or another one. The memory is one file on the device:
   and nothing here notices.
 - Two devices do not compare what they have seen with each other.
 
-`refusalText` gives the sentence to show for each refusal. No app shows it yet,
-and the gateway route is off.
+`refusalText` gives the sentence to show for each refusal. The gateway route is off.
 
 ## What is missing
 
 - The full set has run on macOS only. CI runs Linux in a container whose only disk is tmpfs. The host
   refuses to write there, so three process tests are skipped, among them the one for `SIGKILL`. Set
-  `AWAI_HOST_TEST_DIR` to a directory on ext4 to run them. Windows and Android have not been run; the
+  `AWAI_HOST_TEST_DIR` to a directory on ext4 to run them. Windows has not been run; the
   Windows exclusions are tested only against a recorded command runner.
 - Node cannot read the peer's OS credentials from a socket, so identity rests
   on the registered secret and the host's key, not on the signing identity that
