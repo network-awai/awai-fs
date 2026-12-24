@@ -7,6 +7,7 @@ use zeroize::Zeroizing;
 
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CHECK: usize = 3;
+const KIND: &str = "awai-recovery-key/v1";
 
 /// One key can serve every app of a person: each app gets its own secrets from it.
 #[derive(Clone)]
@@ -28,50 +29,12 @@ impl RecoveryKey {
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
-    fn check(key: &[u8]) -> [u8; CHECK] {
-        let d = Sha256::new().chain_update(b"awai-recovery-key/v1").chain_update(key).finalize();
-        [d[0], d[1], d[2]]
-    }
     /// 14 groups of 4 characters without I, L, O and U. The last characters detect typing mistakes.
     pub fn to_text(&self) -> Zeroizing<String> {
-        let mut bytes = Zeroizing::new(self.0.to_vec());
-        bytes.extend(Self::check(&self.0[..]));
-        let mut out = Zeroizing::new(String::with_capacity(70));
-        for (i, group) in bytes.chunks(5).flat_map(five_to_eight).enumerate() {
-            if i > 0 && i % 4 == 0 {
-                out.push('-');
-            }
-            out.push(ALPHABET[group as usize] as char);
-        }
-        out
+        write_key(KIND, &self.0)
     }
     pub fn parse(text: &str) -> Result<Self> {
-        let mut digits = Zeroizing::new(vec![]);
-        for c in text.chars().filter(|c| !c.is_whitespace() && !matches!(c, '-' | '‐' | 'ー' | '−')) {
-            // Full-width letters come from a Japanese keyboard.
-            let c = if ('！'..='～').contains(&c) { char::from_u32(c as u32 - 0xfee0).unwrap_or(c) } else { c };
-            let c = match c.to_ascii_uppercase() {
-                '-' => continue,
-                'I' | 'L' => '1',
-                'O' => '0',
-                c => c,
-            };
-            match ALPHABET.iter().position(|a| *a as char == c) {
-                Some(i) => digits.push(i as u8),
-                None => return err("key-mistyped", "a character that no key has"),
-            }
-        }
-        if digits.len() != 56 {
-            return err("key-mistyped", "wrong length");
-        }
-        let bytes = Zeroizing::new(digits.chunks(8).flat_map(|c| {
-            let n = c.iter().fold(0u64, |n, d| n << 5 | *d as u64);
-            n.to_be_bytes()[3..].to_vec()
-        }).collect::<Vec<u8>>());
-        if bytes[32..] != Self::check(&bytes[..32]) {
-            return err("key-mistyped", "the check characters do not match");
-        }
-        Self::from_bytes(&bytes[..32])
+        read_key(KIND, text).map(Self)
     }
     fn derive(&self, purpose: &str, app: &str) -> Zeroizing<[u8; 32]> {
         let mut out = Zeroizing::new([0u8; 32]);
@@ -87,6 +50,52 @@ impl RecoveryKey {
     pub(crate) fn signer(&self, app: &str) -> SigningKey {
         SigningKey::from_bytes(&self.derive("sign", app))
     }
+}
+fn check(kind: &str, key: &[u8]) -> [u8; CHECK] {
+    let d = Sha256::new().chain_update(kind.as_bytes()).chain_update(key).finalize();
+    [d[0], d[1], d[2]]
+}
+/// A 32-byte key as a person writes it down. `kind` goes into the check characters, so a key of
+/// another kind in the wrong field is noticed like a typing mistake.
+pub fn write_key(kind: &str, key: &[u8; 32]) -> Zeroizing<String> {
+    let mut bytes = Zeroizing::new(key.to_vec());
+    bytes.extend(check(kind, key));
+    let mut out = Zeroizing::new(String::with_capacity(70));
+    for (i, group) in bytes.chunks(5).flat_map(five_to_eight).enumerate() {
+        if i > 0 && i % 4 == 0 {
+            out.push('-');
+        }
+        out.push(ALPHABET[group as usize] as char);
+    }
+    out
+}
+pub fn read_key(kind: &str, text: &str) -> Result<Zeroizing<[u8; 32]>> {
+    let mut digits = Zeroizing::new(vec![]);
+    for c in text.chars().filter(|c| !c.is_whitespace() && !matches!(c, '-' | '‐' | 'ー' | '−')) {
+        // Full-width letters come from a Japanese keyboard.
+        let c = if ('！'..='～').contains(&c) { char::from_u32(c as u32 - 0xfee0).unwrap_or(c) } else { c };
+        let c = match c.to_ascii_uppercase() {
+            '-' => continue,
+            'I' | 'L' => '1',
+            'O' => '0',
+            c => c,
+        };
+        match ALPHABET.iter().position(|a| *a as char == c) {
+            Some(i) => digits.push(i as u8),
+            None => return err("key-mistyped", "a character that no key has"),
+        }
+    }
+    if digits.len() != 56 {
+        return err("key-mistyped", "wrong length");
+    }
+    let bytes = Zeroizing::new(digits.chunks(8).flat_map(|c| {
+        let n = c.iter().fold(0u64, |n, d| n << 5 | *d as u64);
+        n.to_be_bytes()[3..].to_vec()
+    }).collect::<Vec<u8>>());
+    if bytes[32..] != check(kind, &bytes[..32]) {
+        return err("key-mistyped", "the check characters do not match");
+    }
+    Ok(Zeroizing::new(std::array::from_fn(|i| bytes[i])))
 }
 fn five_to_eight(chunk: &[u8]) -> [u8; 8] {
     let n = chunk.iter().fold(0u64, |n, b| n << 8 | *b as u64);

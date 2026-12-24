@@ -80,6 +80,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "awai-volume-sync"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "awai-app-store",
+ "awai-disk-host",
+ "ed25519-dalek",
+ "getrandom 0.2.17",
+ "hkdf",
+ "serde",
+ "serde_json",
+ "sha2",
+ "zeroize",
+]
+
+[[package]]
 name = "base64ct"
 version = "1.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

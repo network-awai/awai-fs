@@ -9,7 +9,7 @@ mod session;
 mod store;
 mod wire;
 
-pub use key::RecoveryKey;
+pub use key::{read_key, write_key, RecoveryKey};
 pub use session::{KeyBox, Link, Opened, Place, Session};
 pub use store::{Closure, Content, Head, Host, HostError, Store, Trust};
 pub use wire::{Remote, Transport};

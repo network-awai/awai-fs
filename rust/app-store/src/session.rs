@@ -118,6 +118,15 @@ impl<L: Link, K: KeyBox> Session<L, K> {
         self.open = Some((store, data.clone(), trust));
         Ok(data)
     }
+    /// After `rolled-back` or `history-split`: go on with what the storage holds now. The person has
+    /// been told that this device's own version is not there any more.
+    pub fn accept_stored(&mut self) -> Result<Vec<u8>> {
+        self.installed()?;
+        let Some(key) = self.keys.load()? else { return err("needs-key", "no recovery key on this device") };
+        let (store, data) = Store::open_replaced(&mut Remote(&mut self.link), &self.app, &self.path, key, &self.seen)?;
+        self.open = Some((store, data.clone(), Trust::FirstUse));
+        Ok(data)
+    }
     /// The encrypted backup file of what is saved now.
     pub fn backup(&mut self) -> Result<Vec<u8>> {
         match &self.open {

@@ -9,6 +9,7 @@ device. The code is in `rust/`. Memo is the first app (AWAI-4117).
 | --- | --- | --- |
 | `awai-disk-host` | `rust/disk-host` | the Drive app, in one bound service process |
 | `awai-app-store` | `rust/app-store` | the app that owns the data |
+| `awai-volume-sync` | `rust/sync` | the Drive app, outside the service process |
 
 The host stores blocks and one signed closure (epoch, root, content list) per
 app. It sees ciphertext only. The app seals its file with `awai-graph-v1`
@@ -60,7 +61,8 @@ Japanese and one English sentence (`Error::text`).
 - The recovery key is the only way back. Without it a backup cannot be opened.
 - The client identity has no install ID, unlike `drive-host-ipc.md` §6.1, so a
   reinstalled app can open its old data with the recovery key.
-- There is no sync between devices yet. A backup is a file the person moves.
+- A backup is a file the person moves. The copy on a server is a separate part:
+  [account-sync.md](account-sync.md).
 
 ## Decisions
 

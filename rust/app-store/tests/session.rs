@@ -163,3 +163,28 @@ fn a_backup_opens_on_another_device_with_the_key() {
     assert_eq!(b.app().open(false).unwrap(), Opened::Storage(b"from a".into(), Trust::Continues));
     assert_eq!(code(b.app().restore(RecoveryKey::parse(&written).unwrap(), &file, false)), "not-empty");
 }
+
+#[test]
+fn another_devices_version_opens_only_after_a_person_accepts_it() {
+    for (saves, refused) in [(1, "history-split"), (2, "rolled-back")] {
+        // Two devices of one person, and the storage of the first one now holds what the second has saved.
+        let (a, b) = (Device::new(true), Device::new(true));
+        a.app().save(false, b"a1", 1, any).unwrap();
+        if saves == 2 { a.app().save(false, b"a2", 2, any).unwrap(); }
+        b.0.borrow_mut().key = a.0.borrow().key;
+        b.app().save(false, b"b1", 3, any).unwrap();
+        a.0.borrow_mut().host = b.0.borrow_mut().host.take();
+        let mut app = a.app();
+        assert_eq!(code(app.open(false)), refused);
+        assert_eq!(code(app.save(false, b"a3", 4, any)), refused, "no save before the choice");
+        // With another key nothing opens, and what this device has seen stays as it was.
+        let right = a.0.borrow().key;
+        a.0.borrow_mut().key = Some([9; 32]);
+        assert_eq!(code(a.app().accept_stored()), "wrong-key");
+        a.0.borrow_mut().key = right;
+        assert_eq!(code(a.app().open(false)), refused);
+        assert_eq!(app.accept_stored().unwrap(), b"b1");
+        app.save(false, b"b2", 5, any).unwrap();
+        assert_eq!(a.app().open(false).unwrap(), Opened::Storage(b"b2".into(), Trust::Continues));
+    }
+}

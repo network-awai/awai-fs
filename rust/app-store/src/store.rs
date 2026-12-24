@@ -193,6 +193,22 @@ impl Store {
         store.raise(head.epoch, &head.root)?;
         Ok((store, Some(opened.data), if pin.is_some() { Trust::Continues } else { Trust::FirstUse }))
     }
+    /// Opens what the storage holds although this device has seen something else: the person has loaded
+    /// another device's version in Drive, and says here that this app should go on with it.
+    pub fn open_replaced(host: &mut dyn Host, app: &str, path: &str, key: RecoveryKey, seen: &Path) -> Result<(Self, Vec<u8>)> {
+        let mut store = Self::new(app, path, key, seen);
+        let Some(head) = again(|| host.head())? else { return err("nothing-saved", "") };
+        let mut read = BTreeSet::new();
+        // Only after it has opened with this key does it become what this device has seen.
+        let opened = store.graph.open(&head.root, head.epoch, path, &mut |cid| {
+            read.insert(cid.to_owned());
+            again(|| host.get(cid))
+        })?;
+        store.live = read.difference(&head.closure).cloned().collect();
+        store.base = Some(Base { epoch: head.epoch, commit: opened.commit });
+        store.raise(head.epoch, &head.root)?;
+        Ok((store, opened.data))
+    }
     fn raise(&self, epoch: u64, root: &str) -> Result<()> {
         // Without this record an older copy could not be noticed later, so it is part of the save.
         self.seen.raise(epoch, root).or_else(|e| err(if e.raw_os_error() == Some(28) { "no-space" } else { "unavailable" }, e.to_string()))
