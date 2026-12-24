@@ -1,0 +1,6 @@
+{
+  "extends": "../osdk/tsconfig.json",
+  "compilerOptions": { "typeRoots": ["../osdk/node_modules/@types"], "noUncheckedIndexedAccess": true, "exactOptionalPropertyTypes": true },
+  "include": ["./*.mts"],
+  "exclude": []
+}
