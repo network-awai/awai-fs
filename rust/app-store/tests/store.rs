@@ -153,6 +153,39 @@ fn an_older_copy_of_the_storage_is_refused() {
     assert_eq!(open(&mut Direct::open(&t.0), &t).err().unwrap().code, "seen-unreadable");
 }
 
+/// Written by a newer program: the digests are right, only the name of the format is unknown.
+#[test]
+fn a_storage_of_an_unknown_format_is_not_touched() {
+    use sha2::{Digest, Sha256};
+    let t = Temp::new();
+    let mut host = Direct::open(&t.0);
+    let (mut store, ..) = open(&mut host, &t).unwrap();
+    store.save(&mut host, b"one", 1).unwrap();
+    drop(host);
+    let read = |f: &std::path::Path| -> serde_json::Value {
+        let slot: serde_json::Value = serde_json::from_slice(&fs::read(f).unwrap()).unwrap();
+        serde_json::from_str(slot["body"].as_str().unwrap()).unwrap()
+    };
+    let mut slots: Vec<_> = (0..2).map(|n| t.0.join(format!("host/meta/root-{n}"))).filter(|f| f.exists()).collect();
+    slots.sort_by_key(|f| read(f)["generation"].as_u64());
+    let mut prev: Option<String> = None;
+    for f in &slots {
+        let mut root = read(f);
+        root["format"] = "awai.disk.otehon-host.v9".into();
+        if let Some(p) = &prev {
+            root["prev"] = p.as_str().into();
+        }
+        let body = root.to_string();
+        let digest: String = Sha256::digest(body.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+        fs::write(f, serde_json::json!({ "body": body, "digest": digest }).to_string()).unwrap();
+        prev = Some(digest);
+    }
+    let mut host = Direct::open(&t.0);
+    let reason = host.service.status().unwrap().1;
+    assert!(reason.contains("format this program does not know"), "{reason}");
+    assert_eq!(store.save(&mut host, b"two", 2).unwrap_err().code, "storage-stopped");
+}
+
 #[test]
 fn another_history_with_the_same_number_is_refused() {
     let (a, b) = (Temp::new(), Temp::new());

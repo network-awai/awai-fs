@@ -193,6 +193,7 @@ export class Volume {
     // One slot is normal only for a new volume, or when the other one was being replaced (it is damaged then).
     if (slots.valid.length === 1 && newest.root.generation > 2 && !slots.damaged) return this.#halt("recovery", "a root slot is missing");
     const root = newest.root;
+    if (slots.valid.some((s) => s.root.format !== FORMAT)) return this.#halt("recovery", "a root slot has a format this program does not know");
     if (root.lineage !== label.lineage || root.profile !== label.profile || label.format !== FORMAT) return this.#halt("device-set", "label and root disagree");
     this.#packDevice = root.packDevice;
 
