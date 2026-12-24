@@ -1,0 +1,36 @@
+{
+  "schema": "awai-repo-ci.v1",
+  "image": "awai-ci-node24:20261216",
+  "jobs": [
+    {
+      "id": "host",
+      "tier": "pr",
+      "install": [
+        "pnpm install --frozen-lockfile",
+        "pnpm --dir osdk install --frozen-lockfile"
+      ],
+      "steps": [
+        {
+          "id": "hygiene",
+          "run": "pnpm run hygiene"
+        },
+        {
+          "id": "scripts",
+          "run": "pnpm run test:scripts"
+        },
+        {
+          "id": "osdk",
+          "run": "pnpm run osdk:check"
+        },
+        {
+          "id": "host-types",
+          "run": "pnpm run host:check:types"
+        },
+        {
+          "id": "host-test",
+          "run": "pnpm run host:test"
+        }
+      ]
+    }
+  ]
+}
