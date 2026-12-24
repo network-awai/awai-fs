@@ -11,6 +11,9 @@ pub trait Net {
     fn send(&mut self, method: &str, path: &str, auth: Option<&str>, body: &[u8]) -> std::result::Result<(u16, Vec<u8>), String>;
     /// Unix seconds.
     fn now(&mut self) -> u64;
+    fn wait(&mut self, seconds: u64) {
+        std::thread::sleep(std::time::Duration::from_secs(seconds));
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,7 +88,19 @@ pub(crate) struct Remote<'a> {
     pub key: &'a AccountKey,
 }
 impl Remote<'_> {
+    /// The server's zone takes ten requests in ten seconds from one address. A person with several apps
+    /// needs more than that for one restore, so a refusal for this reason is waited out.
     fn ask(&mut self, method: &str, path: &str, signed: Option<&str>, body: &[u8]) -> Result<(u16, Vec<u8>)> {
+        for _ in 0..5 {
+            let answer = self.ask_once(method, path, signed, body)?;
+            if answer.0 != 429 {
+                return Ok(answer);
+            }
+            self.net.wait(11);
+        }
+        err("busy", "429 too many requests")
+    }
+    fn ask_once(&mut self, method: &str, path: &str, signed: Option<&str>, body: &[u8]) -> Result<(u16, Vec<u8>)> {
         if !self.net.allowed() {
             return err("no-consent", "withdrawn");
         }
@@ -109,7 +124,7 @@ impl Remote<'_> {
             (_, "base-mismatch") => err("history-split", detail),
             (_, "stored-object-does-not-hash-to-id" | "stored-commit-unreadable" | "stored-chain-broken") => err("content-changed", detail),
             (_, "object-not-found" | "hinted-commit-missing" | "objects-missing" | "manifest-missing") => err("content-missing", detail),
-            (429 | 503, _) | (_, "commit-in-progress") => err("busy", detail),
+            (503, _) | (_, "commit-in-progress") => err("busy", detail),
             _ => err("unavailable", detail),
         }
     }

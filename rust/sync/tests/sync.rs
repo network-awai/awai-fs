@@ -30,6 +30,9 @@ struct Server {
     log: Vec<(String, String, String, Vec<u8>)>,
     /// The connection breaks at this many more requests: before the server sees it, or after.
     cut: Option<(u32, bool)>,
+    /// So many more requests until it answers 429. A wait starts the count again.
+    rate: Option<(u32, u32)>,
+    waits: u32,
     /// Runs once before the next commit is looked at: somebody else is faster.
     before_commit: Option<Box<dyn FnOnce(&mut Server)>>,
     used: u64,
@@ -103,8 +106,14 @@ struct Wire { server: Shared<Server>, consent: Shared<bool> }
 impl Net for Wire {
     fn allowed(&mut self) -> bool { *self.consent.borrow() }
     fn now(&mut self) -> u64 { 1_800_000_000 }
+    fn wait(&mut self, _: u64) {
+        let mut s = self.server.borrow_mut();
+        s.waits += 1;
+        s.rate = s.rate.map(|(_, most)| (most, most));
+    }
     fn send(&mut self, method: &str, path: &str, auth: Option<&str>, body: &[u8]) -> Result<(u16, Vec<u8>), String> {
         let mut s = self.server.borrow_mut();
+        match &mut s.rate { Some((0, _)) => return Ok((429, b"error code: 1015".to_vec())), Some((n, _)) => *n -= 1, None => {} }
         let cut = match s.cut { Some((0, seen)) => { s.cut = None; Some(seen) } Some((n, seen)) => { s.cut = Some((n - 1, seen)); None } None => None };
         if cut == Some(false) { return Err("no route".into()) }
         s.log.push((method.into(), path.into(), auth.unwrap_or_default().into(), body.into()));
@@ -418,6 +427,26 @@ fn only_new_blocks_travel_and_old_packs_are_left_behind() {
     let b = Device::new(&server);
     b.run();
     assert_eq!(b.read(MEMO), data);
+}
+
+#[test]
+fn a_server_that_takes_few_requests_at_a_time_is_waited_for() {
+    let (server, a) = world();
+    server.borrow_mut().rate = Some((2, 2));
+    a.save(MEMO, b"one");
+    a.save(YOTEI, b"two");
+    assert_eq!(states(&a.run()), [Synced, Synced]);
+    let b = Device::new(&server);
+    let before = server.borrow().waits;
+    assert_eq!(states(&b.run()), [Synced, Synced]);
+    assert!(server.borrow().waits > before);
+    assert_eq!((b.read(MEMO), b.read(YOTEI)), (b"one".to_vec(), b"two".to_vec()));
+    // One that never takes a request again is given up for now. Nothing is lost.
+    server.borrow_mut().rate = Some((0, 0));
+    b.save(MEMO, b"three");
+    assert_eq!(failed(b.sync().run()), "busy");
+    server.borrow_mut().rate = None;
+    assert_eq!(states(&b.run()), [Synced, Synced]);
 }
 
 #[test]

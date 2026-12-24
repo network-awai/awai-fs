@@ -51,6 +51,9 @@ and nothing on this device is replaced without a person choosing it. After a
 load the app itself also asks (`Session::accept_stored`), because it remembers
 that it has seen something else.
 
+The server's zone takes ten requests in ten seconds from one address. When it
+refuses more (429), the run waits and goes on.
+
 `Net::allowed` is asked before every request. Without consent there is none,
 and taking the consent back stops a run that is going on.
 
