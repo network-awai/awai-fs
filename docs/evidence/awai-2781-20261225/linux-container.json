@@ -1,0 +1,175 @@
+{
+ "schema": "awai.qa-bundle.v1",
+ "issue": "AWAI-2781",
+ "at": "2026-12-24T21:36:30.542Z",
+ "command": "node scripts/qa-bundle.mts --kills 20",
+ "source": {
+  "repository": "network-awai/awai-fs",
+  "commit": "5dfee87ea2e1209a4f9d08ff7a518be56e228761",
+  "files": {
+   "host/backup-exclusion.mts": "c691f37405c823142ae120a8c3f38d1d0045388367ed27f1d0900bdb99870fed",
+   "host/canon.mts": "ede529321f14a6404617a9ba335d663e7c73104414fa930d4af5b14ed3cdfd9a",
+   "host/cli.mts": "7021f42bcabac2408d276811432094c79c01bf209df82b1efd16852c9d6935b3",
+   "host/client.mts": "8cf612a2a34add5bbd7b6a485babf0c09568c766b9dfb05d9ee10d31007deae4",
+   "host/commit-chain.mts": "413c9c0777e2f9187a61adc448e954c559e5a72f9a1d8b4fcf052474110ad064",
+   "host/commit-chain.test.mts": "bc537f11e84a1ff9e9bf24489a63f93a1f02f7c0cbe138f2fb59d312de791ee4",
+   "host/control.mts": "111b094bfdc6b0121366da61ba462a69c663092c4539045abeca167c5feaedcb",
+   "host/durable.mts": "490bd20b6b14ca46e36637a4351d884116683dff53a37984c572eb845d43e1d9",
+   "host/fs-probe.mts": "b3d7ea9b1fc2fd7dfaa08f761c931a071764d38df7de929313fb721418c8c0a9",
+   "host/host.test.mts": "abd09a6b1d7aa00c127ebf7890e887cf74f6e8a6f4173e37c4b5a58ef5b7be8f",
+   "host/processes.test.mts": "6dc77848e0b310579cd8c3ab8e95663a99fb383a752dd42f5ac270f95d27126c",
+   "host/retention.mts": "994eeb2e16acfb0c84e4441d0b2265b106541adb27d264de4ae991688ed069ed",
+   "host/rust-parity.test.mts": "65637880d5d43d676d6c7823a475477900a07da8c5d954dc4cf3485e21b88f88",
+   "host/server.mts": "998cb1150e9e4f2d8486ce865282485bba638df711cc8244c922f28016f990db",
+   "host/service.mts": "bf30222933ea8c577efdf903df70989e28aa7ed9d48de095bed43125faa32235",
+   "host/testkit.mts": "c6b2b07100b177b8c376bb81f2d04881ec15cd37b9ecde160bcf315911897722",
+   "host/volume.mts": "4e0a5d1c83fa4619a7ca92649ccd409bfeb2413c8e25b147bf17bc27afa87619",
+   "host/wire.mts": "46cd282830bf648669eef5f8e57c525d0837eeb3fd85b2cb35af4dc613982274",
+   "pnpm-lock.yaml": "a6ccfbc1b23d1818e1d8cf87ba5814beac81bca1de8a1f5c78bfd3e41dcf890e",
+   "scripts/qa-bundle.mts": "32e23fa1f6f22ec9d86eac66631cd2cf74c159fb8f88d139faaf5ddd3bba0307"
+  }
+ },
+ "environment": {
+  "system": "Linux 7.0.0-38-generic",
+  "architecture": "x64",
+  "node": "v24.24.0",
+  "disk": "ext4",
+  "diskGrade": "A"
+ },
+ "corpus": {
+  "note": "synthetic, computed by the program",
+  "root": "01551220ee65e228f55de241ca6af47a082b73c8a9dcd7ad7550b149bfd8b7be96c6536a",
+  "files": [
+   {
+    "name": "note.txt",
+    "size": 900,
+    "sha256": "61226f0ce8c4bef09ed883d9b10aa940466049f2dd1da15208b63a69631780f8"
+   },
+   {
+    "name": "empty",
+    "size": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "name": "one-chunk",
+    "size": 65536,
+    "sha256": "e3dcbbcf9c3ffa600b9db044401a2a3c760d4aecc7b24ab59b0d4c1c9ca76f08"
+   },
+   {
+    "name": "photo",
+    "size": 1000003,
+    "sha256": "4203abffd8172ff47b49a154c0a628084cbd08dc613eecc9689bcc61dc55584c"
+   },
+   {
+    "name": "film",
+    "size": 5242897,
+    "sha256": "43fdf116ca968dfd763cd94a0b2f2bc91e1172a1f6788051ea381bb272ea5e37"
+   }
+  ]
+ },
+ "counts": {
+  "pass": 11,
+  "fail": 0,
+  "notRun": 3
+ },
+ "checks": [
+  {
+   "id": "save",
+   "kind": "correct",
+   "question": "The host confirms every block of five files and of the root",
+   "result": "pass",
+   "seen": "100 blocks, root 01551220ee65e228f55de241ca6af47a082b73c8a9dcd7ad7550b149bfd8b7be96c6536a"
+  },
+  {
+   "id": "restore-after-stop-and-empty-cache",
+   "kind": "correct",
+   "question": "Every process was killed and the cache was deleted. Does the root CID alone give all files back?",
+   "result": "pass",
+   "seen": "bytes, sizes, SHA-256, CIDs and root are the same"
+  },
+  {
+   "id": "range",
+   "kind": "correct",
+   "question": "Are bytes 100000 to 200099 of one file the same, read from the 3 blocks that hold them?",
+   "result": "pass",
+   "seen": "100100 bytes from 3 of 81 blocks"
+  },
+  {
+   "id": "killed-while-writing",
+   "kind": "correct",
+   "question": "The host was killed 20 times while it wrote. Is every confirmed block there, and is an unconfirmed one whole or absent?",
+   "result": "pass",
+   "seen": "31 confirmed blocks kept, 20 without an answer, 0 wrong"
+  },
+  {
+   "id": "root-pointer-damaged",
+   "kind": "refusal",
+   "question": "Both records that point to the root are damaged",
+   "result": "pass",
+   "seen": "host does not start: volume-absent: no readable volume in the metadata directory"
+  },
+  {
+   "id": "root-pointer-missing",
+   "kind": "refusal",
+   "question": "Both records that point to the root are gone",
+   "result": "pass",
+   "seen": "host does not start: volume-absent: no readable volume in the metadata directory"
+  },
+  {
+   "id": "unknown-version",
+   "kind": "refusal",
+   "question": "The records name a format version that this program does not know, with a correct digest",
+   "result": "pass",
+   "seen": "state stopped (recovery: a root slot has a format this program does not know); read: refused: stopped; write: refused: stopped"
+  },
+  {
+   "id": "content-damaged",
+   "kind": "refusal",
+   "question": "One bit of the block that holds the root is changed in the data files",
+   "result": "pass",
+   "seen": "state stopped (recovery: acknowledged block ee65e228f55d is damaged); read: refused: stopped; write: refused: stopped"
+  },
+  {
+   "id": "content-missing",
+   "kind": "refusal",
+   "question": "The data files are gone",
+   "result": "pass",
+   "seen": "state degraded-pack-absent (the pack device is not attached); read: refused: volume-absent; write: refused: volume-absent"
+  },
+  {
+   "id": "invalid-link",
+   "kind": "refusal",
+   "question": "The root names a block that nobody saved",
+   "result": "pass",
+   "seen": "refused: unauthorized"
+  },
+  {
+   "id": "whole-again",
+   "kind": "control",
+   "question": "With the damage undone, is everything readable again? This shows that the damage caused the refusals",
+   "result": "pass",
+   "seen": "state ok"
+  },
+  {
+   "id": "operating-system-restart",
+   "kind": "correct",
+   "question": "Is everything there after the machine restarts and the cache of the system is lost?",
+   "result": "not-run",
+   "seen": "needs a machine that may be restarted"
+  },
+  {
+   "id": "power-cut",
+   "kind": "correct",
+   "question": "Is everything there after the power was cut?",
+   "result": "not-run",
+   "seen": "needs a device with a switched supply; the raw disk format has a simulation in native/disk_test.py"
+  },
+  {
+   "id": "loss-of-a-node",
+   "kind": "correct",
+   "question": "Is everything there after an independent machine is lost?",
+   "result": "not-run",
+   "seen": "one machine only; copies on other nodes are outside this program"
+  }
+ ]
+}
