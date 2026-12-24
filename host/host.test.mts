@@ -519,6 +519,20 @@ bench("volume: damage inside the WAL stops, a torn tail does not, one damaged ro
   assert.equal(b.service.volume.status().state, "ok", b.service.volume.status().reason);
   for (const t of ["a", "b", "d", "e", "f"]) assert.deepEqual(b.service.get(c, cidOf(block(t))), block(t));
 });
+bench("volume: a root of an unknown format stops the volume, also when its digests are right", (b) => {
+  const c = b.start().client(); ok(b.put(c, block("a"))); b.stop();
+  const slots = [0, 1].map((n) => path.join(b.meta, `root-${n}`)).filter((f) => fs.existsSync(f));
+  const read = (f: string) => JSON.parse((JSON.parse(fs.readFileSync(f, "utf8")) as { body: string }).body) as { generation: number };
+  let prev: string | undefined;
+  for (const f of slots.sort((x, y) => read(x).generation - read(y).generation)) {
+    const body = JSON.stringify({ ...read(f), format: "awai.disk.otehon-host.v9", ...(prev && { prev }) }); prev = sha256Hex(body);
+    fs.writeFileSync(f, JSON.stringify({ body, digest: prev }));
+  }
+  const before = tree(b.pack); b.start();
+  assert.match(b.service.volume.status().reason, /format this program does not know/);
+  failed(b.put(c, block("b")), "stopped"); assert.throws(() => b.service.get(c, cidOf(block("a"))), code("stopped"));
+  assert.equal(tree(b.pack), before);
+});
 bench("volume: a newer lease fences the old writer before its next commit", (b) => {
   const c = b.start().client(); ok(b.put(c, block("a")));
   const file = path.join(b.meta, "lease"); const { DatabaseSync } = process.getBuiltinModule("node:sqlite"); void DatabaseSync;
