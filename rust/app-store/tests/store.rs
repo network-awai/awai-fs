@@ -133,6 +133,9 @@ fn an_older_copy_of_the_storage_is_refused() {
     let mut host = Direct::open(&t.0);
     assert!(host.service.status().unwrap().1.starts_with("rollback"));
     assert_eq!(store.save(&mut host, b"three", 3).unwrap_err().code, "storage-stopped");
+    // It does not answer "nothing is saved here", which a reinstalled app would believe.
+    assert_eq!(open(&mut host, &t).err().unwrap().code, "storage-stopped");
+    assert_eq!(Store::has_content(&mut host).unwrap_err().code, "storage-stopped");
     drop(host);
 
     // The whole host is put back, its own record too: the app notices.
