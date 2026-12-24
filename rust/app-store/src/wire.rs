@@ -30,6 +30,14 @@ impl<T: Transport> Remote<T> {
         }
         Ok((answer, out))
     }
+    /// Bytes this app uses and may use.
+    pub fn usage(&mut self) -> HostResult<(u64, u64)> {
+        let s = self.ask(json!({ "op": "status" }), &[])?.0;
+        match (s["used"].as_u64(), s["quota"].as_u64()) {
+            (Some(used), Some(quota)) => Ok((used, quota)),
+            _ => Err(HostError::Lost("the answer is not readable".into())),
+        }
+    }
     fn change(&mut self, request: Value, bytes: &[u8]) -> HostResult<()> {
         match self.ask(request, bytes)?.0["state"].as_str() {
             Some("committed") => Ok(()),

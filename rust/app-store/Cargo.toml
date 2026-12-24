@@ -1,11 +1,11 @@
 [package]
 name = "awai-app-store"
 description = "Keeps one app's file encrypted in the storage host: awai-graph-v1 objects, recovery key and backup file."
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-publish.workspace = true
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
 
 [dependencies]
 aes-gcm = "0.10"

@@ -36,6 +36,20 @@ The caller never states its own name. The transport takes it from the operating
 system and passes it to `ipc::handle`. Every code that reaches a person has one
 Japanese and one English sentence (`Error::text`).
 
+## When the storage comes, goes or was replaced
+
+`Session` (`rust/app-store/src/session.rs`) decides which copy an app uses.
+
+- No storage, or none reached yet: the app keeps its own file, as before.
+- The first save that reaches the storage creates the recovery key and moves the
+  content. The app's own file stays where it is and is not read again.
+- From then on a missing or silent storage is an error. The app does not fall
+  back to the old file, because two diverging copies would lose something.
+- A reinstalled app asks for the recovery key. Without the key the person can go
+  on with a file of the app's own; the storage stays untouched.
+- When the storage was emptied, saving stops until a backup is restored. A
+  backup older than what the device has seen needs an extra confirmation.
+
 ## Limits
 
 - The app's memory of the newest epoch is one file on the device. A new device

@@ -204,7 +204,7 @@ fn a_backup_restores_on_an_empty_device() {
     let written = store.key().to_text().to_string();
 
     let mut other = Direct::open(&b.0);
-    let restore = |host: &mut Direct, k: &awai_app_store::RecoveryKey, app: &str, file: &[u8]| Store::restore(host, app, FILE, k.clone(), &b.seen(), file).map(|r| r.1).map_err(|e| e.code);
+    let restore = |host: &mut Direct, k: &awai_app_store::RecoveryKey, app: &str, file: &[u8]| Store::restore(host, app, FILE, k.clone(), &b.seen(), file, false).map(|r| r.1).map_err(|e| e.code);
     let right = awai_app_store::RecoveryKey::parse(&written).unwrap();
     assert_eq!(restore(&mut other, &key(2), MEMO, &file), Err("wrong-key"));
     assert_eq!(restore(&mut other, &right, "network.awai.yotei", &file), Err("backup-other-app"));
@@ -223,10 +223,18 @@ fn a_backup_restores_on_an_empty_device() {
     let mut other = Direct::open(&b.0);
     let (mut restored, back, trust) = open(&mut other, &b).unwrap();
     assert_eq!((back.unwrap(), trust), (text(600_000), Trust::Continues));
-    assert_eq!(restore(&mut other, &right, MEMO, &older), Err("backup-older"));
+    assert_eq!(restore(&mut other, &right, MEMO, &older), Err("not-empty"));
     assert_eq!(restore(&mut other, &right, MEMO, &file), Err("not-empty"));
     restored.save(&mut other, b"goes on", 3).unwrap();
     assert_eq!(restored.epoch(), 3);
+    // The storage is gone. This device has seen version 3, so an older backup needs the person's answer.
+    drop(other);
+    fs::remove_dir_all(b.0.join("host")).unwrap();
+    let mut other = Direct::open(&b.0);
+    assert_eq!(restore(&mut other, &right, MEMO, &file), Err("backup-older"));
+    assert!(!Store::has_content(&mut other).unwrap());
+    assert_eq!(Store::restore(&mut other, MEMO, FILE, right.clone(), &b.seen(), &older, true).unwrap().1, b"first");
+    assert_eq!(open(&mut other, &b).unwrap().1.unwrap(), b"first");
 }
 
 #[test]

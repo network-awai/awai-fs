@@ -101,8 +101,9 @@ impl Service {
     pub fn grade(&self) -> char {
         self.volume.grade()
     }
+    /// What counts against the quota: content and closure nodes.
     pub fn used(&self, client: &str) -> Result<u64> {
-        self.control.used(client)
+        Ok(self.control.used(client)? + self.volume.closure_bytes(client)?)
     }
     pub fn close(self) -> Result<()> {
         self.volume.close()
@@ -151,7 +152,7 @@ impl Service {
                 return err("closure-conflict", "the CID belongs to a closure or to another client");
             }
             if owner.is_none() {
-                let (need, quota) = (s.control.used(client)? + s.volume.closure_bytes(client)? + bytes.len() as u64, s.control.client(client)?.quota);
+                let (need, quota) = (s.used(client)? + bytes.len() as u64, s.control.client(client)?.quota);
                 if need > quota {
                     return err("quota-exceeded", format!("needs {need} of {quota} bytes"));
                 }

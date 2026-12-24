@@ -1,11 +1,11 @@
 [package]
 name = "awai-disk-host"
 description = "The storage host of the Awai Drive app: one process owns the volume, every app is a client."
-version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-license.workspace = true
-publish.workspace = true
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
 
 [dependencies]
 ed25519-dalek = { version = "2", default-features = false, features = ["std"] }

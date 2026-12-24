@@ -257,17 +257,18 @@ impl Store {
     }
 
     /// Restores a backup into an empty namespace. Everything is checked before anything is written.
-    pub fn restore(host: &mut dyn Host, app: &str, path: &str, key: RecoveryKey, seen: &Path, file: &[u8]) -> Result<(Self, Vec<u8>)> {
+    /// `accept_older` restores a version older than the one this device has seen, when that one is gone.
+    pub fn restore(host: &mut dyn Host, app: &str, path: &str, key: RecoveryKey, seen: &Path, file: &[u8], accept_older: bool) -> Result<(Self, Vec<u8>)> {
         let (closure, blocks) = backup::read(app, &key, file)?;
         let mut store = Self::new(app, path, key, seen);
-        let pin = store.seen.read()?.map_or(0, |(epoch, _)| epoch);
-        let head = again(|| host.head())?;
-        let here = head.as_ref().map_or(0, |h| h.epoch).max(pin);
-        if closure.epoch < here {
-            return err("backup-older", format!("backup {}, this device {here}", closure.epoch));
+        if let Some(head) = again(|| host.head())? {
+            return err("not-empty", format!("the storage has version {}", head.epoch));
         }
-        if here > 0 {
-            return err("not-empty", format!("this device has version {here}"));
+        if !accept_older {
+            let seen = store.seen.read()?.map_or(0, |(epoch, _)| epoch);
+            if closure.epoch < seen {
+                return err("backup-older", format!("backup {}, seen {seen}", closure.epoch));
+            }
         }
         let opened = store.graph.open(&closure.root, closure.epoch, path, &mut |cid| blocks.get(cid).cloned().map_or_else(|| err("backup-changed", "a block is missing"), Ok))
             .map_err(|e| if e.code == "content-changed" { Error { code: "backup-changed", detail: e.detail } } else { e })?;
