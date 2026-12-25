@@ -2,7 +2,7 @@
 //! `worker/src/volume-commits.mts`, or misbehaves.
 use awai_app_store::{RecoveryKey, Remote as AppHost, Store, Transport, Trust};
 use awai_disk_host::{handle, handle_sync, Caller, Options, Service};
-use awai_volume_sync::{AccountKey, ItemState, Net, Report, Sync};
+use awai_volume_sync::{AccountKey, Bounds, Consent, Granted, ItemState, Net, Report, Scope, Sync, ONE_SAVE};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -232,6 +232,42 @@ fn without_consent_there_is_no_request_and_a_withdrawal_stops_a_run() {
     assert_eq!(failed(a.sync().run()), "no-consent");
     assert_eq!(server.borrow().log.len(), sent);
     assert_eq!(a.read(MEMO), b"one");
+}
+
+/// One run of `d` under a new approval, and how many requests reached the server.
+fn run_granted(d: &Device, bounds: Bounds) -> (Result<Report, &'static str>, usize) {
+    let base = format!("/awai-drive/v1/volumes/{}/", account().volume());
+    let scope = Scope { endpoint: "https://yataverse.com".into(), operations: ["GET", "PUT", "POST"].map(|m| (m.into(), base.clone())).into(),
+        category: "sealed files".into(), client: "network.awai.hozon".into(), device: "this".into() };
+    let consent = Consent::at(d.dir.join("consent.log"));
+    let id = consent.grant(scope.clone(), bounds, 1_800_000_000).unwrap();
+    let before = d.server.borrow().log.len();
+    let net = Granted { net: Wire { server: d.server.clone(), consent: d.consent.clone() }, consent, id, scope };
+    let r = Sync::new(&d.dir, Some(account()), AsSync(d.host.clone()), net).run().map_err(|e| e.code);
+    let sent = d.server.borrow().log.len() - before;
+    (r, sent)
+}
+#[test]
+fn one_default_approval_covers_the_largest_save_and_a_smaller_one_stops_before_the_next_request() {
+    let (server, a) = world();
+    // Bytes that do not compress, so that 32 MiB of them travel.
+    let mut n = 1u64;
+    let data: Vec<u8> = (0..32 << 17).flat_map(|_| { n ^= n << 13; n ^= n >> 7; n ^= n << 17; n.to_le_bytes() }).collect();
+    a.save(MEMO, &data);
+    let (r, sent) = run_granted(&a, ONE_SAVE);
+    assert_eq!(states(&r.unwrap()), [ItemState::Synced]);
+    let bytes: usize = server.borrow().log.iter().map(|l| l.3.len()).sum();
+    println!("32 MiB save: {sent} requests, {bytes} bytes");
+    assert!(sent > 8 && sent <= 12 && bytes > 32 << 20 && (bytes as u64) < ONE_SAVE.bytes, "{sent} {bytes}");
+    let commits = server.borrow().commits.len();
+    a.save(MEMO, b"next");
+    let (r, sent) = run_granted(&a, Bounds { requests: 2, ..ONE_SAVE });
+    assert_eq!((r.unwrap_err(), sent), ("grant-used-up", 2));
+    assert_eq!(server.borrow().commits.len(), commits);
+    *a.consent.borrow_mut() = false;
+    assert_eq!(run_granted(&a, ONE_SAVE), (Err("no-consent"), 0));
+    *a.consent.borrow_mut() = true;
+    assert_eq!(states(&run_granted(&a, ONE_SAVE).0.unwrap()), [ItemState::Synced]);
 }
 
 #[test]

@@ -8,6 +8,10 @@ use serde_json::{json, Value};
 pub trait Net {
     /// Asked right before every request. False ends the run: the person has withdrawn the consent.
     fn allowed(&mut self) -> bool;
+    /// Asked with the request itself, before it is sent. `Granted` counts it against an approval here.
+    fn permit(&mut self, _method: &str, _path: &str, _bytes: u64) -> Result<()> {
+        if self.allowed() { Ok(()) } else { err("no-consent", "withdrawn") }
+    }
     fn send(&mut self, method: &str, path: &str, auth: Option<&str>, body: &[u8]) -> std::result::Result<(u16, Vec<u8>), String>;
     /// Unix seconds.
     fn now(&mut self) -> u64;
@@ -101,15 +105,14 @@ impl Remote<'_> {
         err("busy", "429 too many requests")
     }
     fn ask_once(&mut self, method: &str, path: &str, signed: Option<&str>, body: &[u8]) -> Result<(u16, Vec<u8>)> {
-        if !self.net.allowed() {
-            return err("no-consent", "withdrawn");
-        }
         let volume = self.key.volume();
+        let path = format!("/awai-drive/v1/volumes/{volume}/{path}");
+        self.net.permit(method, &path, body.len() as u64)?;
         let auth = signed.map(|what| {
             let at = self.net.now();
             format!("{}.{at}.{}", self.key.public(), self.key.sign(&["awai-volume-request/v1", method, &volume, what, &at.to_string()].join("\n")))
         });
-        match self.net.send(method, &format!("/awai-drive/v1/volumes/{volume}/{path}"), auth.as_deref(), body) {
+        match self.net.send(method, &path, auth.as_deref(), body) {
             Ok(answer) => Ok(answer),
             Err(e) => err("offline", e),
         }
