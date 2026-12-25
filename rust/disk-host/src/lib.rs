@@ -9,10 +9,12 @@ mod control;
 mod durable;
 mod ipc;
 mod service;
+mod signer;
 mod volume;
 
 pub use canon::{cid_of, cid_set_digest, is_cid, matches_cid, sha256_hex, Error, Result, MAX_BLOCK_BYTES};
 pub use control::{Client, Outcome};
 pub use ipc::{handle, handle_sync, Caller, VERSION};
+pub use signer::{check_signer_change, signer_change_text, SignerChange};
 pub use service::{closure_signing_text, ClosureBody, Head, Options, Service, Signed};
 pub use volume::{Commit, State, Volume};

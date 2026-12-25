@@ -1,5 +1,6 @@
 //! Authorisation, one effect per request, quota and the signed closure in front of one volume
 //! (host/service.mts). The caller's identity comes from the transport, never from the request.
+use crate::signer::{check_signer_change, SignerChange};
 use crate::canon::*;
 use crate::control::{Client, Control, Outcome, Plan};
 use crate::durable::{free_bytes, make_dir};
@@ -44,6 +45,9 @@ pub struct ClosureBody {
     pub content: String,
     pub signer: String,
     pub signature: String,
+    /// Only in the first closure under a new key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub change: Option<SignerChange>,
 }
 /// The signature binds the app, so one app's closure is worth nothing in another namespace.
 pub fn closure_signing_text(app: &str, root: &str, epoch: u64, digest: &str, content: &str) -> String {
@@ -222,7 +226,17 @@ impl Service {
             if cids.len() + content.len() > MAX_CLOSURE_CIDS {
                 return err("closure-too-large", "too many closure nodes");
             }
-            let signer = s.control.client(client)?.signer;
+            let known = s.control.client(client)?;
+            let current = s.volume.closure(client).map_or(0, |c| c.epoch);
+            let signer = match &body.change {
+                None => known.signer,
+                Some(c) => {
+                    // `replace` lets an older epoch in, never an older change.
+                    let floor = if replace { 0 } else { current };
+                    check_signer_change(known.signer.as_deref(), known.changes, floor, app, c, &body.signer, &body.root, body.epoch, &body.digest)?;
+                    Some(body.signer.clone())
+                }
+            };
             let signed = closure_signing_text(app, &body.root, body.epoch, &body.digest, &body.content);
             if signer.is_some_and(|k| k != body.signer) || !verify_ed25519(&body.signer, &signed, &body.signature) {
                 return err("closure-bad-signature", "the closure is not signed with this namespace's key");
@@ -230,13 +244,12 @@ impl Service {
             if !cids.iter().chain(content).all(|c| is_cid(c)) || cid_set_digest(cids) != body.digest || cid_set_digest(content) != body.content || !cids.contains(&body.root) || !cids.is_disjoint(content) {
                 return err("closure-digest-mismatch", "the closure list does not match its digest or lacks the root");
             }
-            let current = s.volume.closure(client).map_or(0, |c| c.epoch);
             if body.epoch <= current && !replace {
                 return err("closure-stale", format!("the current epoch is {current}"));
             }
             let old = s.volume.closure_cids(client);
             let signed = Signed { body: body.clone(), cids: cids.clone(), content: content.clone() };
-            let mut plan = Plan { signed: Some(serde_json::to_string(&signed)?), ..Plan::default() };
+            let mut plan = Plan { signed: Some(serde_json::to_string(&signed)?), signer: body.change.as_ref().map(|c| (c.n, body.signer.clone())), ..Plan::default() };
             for cid in cids.difference(&old) {
                 match s.control.owner(cid)? {
                     Some(o) if o == client => plan.remove.push(cid.clone()),

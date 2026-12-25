@@ -1,4 +1,5 @@
 // Authorisation, idempotency, quota, pins and eviction in front of one volume (drive-host-ipc.md §4 to §6).
+import { refuseSignerChange, type SignerChange } from "./signer-change.mts";
 import { canonical, cidSetDigest, HostError, isCid, isRequestId, matchesCid, MAX_BLOCK_BYTES, requestBind, sha256Hex, verifyEd25519, type Cid, type ErrorCode, type Json } from "./canon.mts";
 import { ControlRecord, type Client, type EvictionStage, type StoredResult } from "./control.mts";
 import { assertPolicySatisfied, type SignedPolicy } from "./retention.mts";
@@ -20,8 +21,10 @@ export interface PutBody { readonly path: string; readonly size: number; readonl
 export interface ClosureBody {
   readonly v: 1; readonly namespaceId: string; readonly rootCid: Cid; readonly epoch: number; readonly mode: "inline" | "chunked"; readonly chunkCount: number;
   readonly membershipDigest: string; readonly digest: string; readonly signer: { readonly keyId: string; readonly alg: "Ed25519" }; readonly signature: string;
+  /** Only in the first closure under a new key; `signer` is that key. Its signatures cover the digest, so `closureSigningBytes` does not name it. */
+  readonly change?: SignerChange;
 }
-interface ClosureMove { readonly out: readonly Cid[]; readonly back: readonly (readonly [Cid, number])[] }
+interface ClosureMove { readonly out: readonly Cid[]; readonly back: readonly (readonly [Cid, number])[]; readonly signer?: readonly [number, string] }
 /** Every field that is signed. `mode` and `chunkCount` stop a truncated or swapped chunk list. */
 export const closureSigningBytes = (b: Omit<ClosureBody, "signature" | "signer">): string =>
   canonical({ v: b.v, namespaceId: b.namespaceId, rootCid: b.rootCid, epoch: b.epoch, mode: b.mode, chunkCount: b.chunkCount, membershipDigest: b.membershipDigest, digest: b.digest });
@@ -61,6 +64,7 @@ export class DriveService {
   #moveMembers(client: string, move: ClosureMove): void {
     for (const cid of move.out) this.control.removeMember(cid);
     for (const [cid, bytes] of move.back) this.control.addMember(client, cid, bytes);
+    if (move.signer) this.control.changeSigner(client, ...move.signer);
   }
   #now(): number { return (this.#o.now ?? Date.now)(); }
   membershipDigest(client: string): string { return cidSetDigest(this.control.members(client)); }
@@ -238,9 +242,15 @@ export class DriveService {
       const client = this.#client(clientId);
       if (body.v !== 1 || body.namespaceId !== clientId) throw new HostError("closure-unknown", "the namespace is not this client's");
       if (cids.length > (this.#o.maxClosureCids ?? 1_000_000)) throw new HostError("closure-too-large", "too many closure nodes");
-      if (!client.signer || body.signer?.keyId !== client.signer || !verifyEd25519(client.signer, closureSigningBytes(body), body.signature)) throw new HostError("closure-bad-signature", "the closure signature does not verify");
-      if (cids.some((c, i) => !isCid(c) || (i > 0 && cids[i - 1]! >= c)) || cidSetDigest(cids) !== body.digest || !cids.includes(body.rootCid)) throw new HostError("closure-digest-mismatch", "the closure list does not match its digest or lacks the root");
       const current = this.volume.closures().get(clientId);
+      if (client.signer && body.change) {
+        const { n, from } = body.change;
+        const refused = refuseSignerChange({ signer: client.signer, n: client.changes, epoch: current?.epoch ?? 0 }, { space: clientId, n, from, to: body.signer?.keyId ?? "", root: body.rootCid, epoch: body.epoch, digest: body.digest }, body.change);
+        if (refused) throw new HostError(refused.code, refused.reason);
+      }
+      const signer = client.signer && body.change ? body.signer?.keyId : client.signer;
+      if (!signer || body.signer?.keyId !== signer || !verifyEd25519(signer, closureSigningBytes(body), body.signature)) throw new HostError("closure-bad-signature", "the closure signature does not verify");
+      if (cids.some((c, i) => !isCid(c) || (i > 0 && cids[i - 1]! >= c)) || cidSetDigest(cids) !== body.digest || !cids.includes(body.rootCid)) throw new HostError("closure-digest-mismatch", "the closure list does not match its digest or lacks the root");
       if (body.epoch <= (current?.epoch ?? 0)) throw new HostError("closure-stale", `the current epoch is ${current?.epoch ?? 0}`);
       if (body.membershipDigest !== this.membershipDigest(clientId)) throw new HostError("closure-digest-mismatch", "the membership has changed");
       const old = new Set(this.volume.closureCids(clientId));
@@ -252,7 +262,7 @@ export class DriveService {
         if (this.control.pinOwners(cid).length > 0) throw new HostError("closure-conflict", "unpin the block before it joins the closure");
       }
       const next = new Set(cids);
-      const move: ClosureMove = { out: cids.filter((c) => !old.has(c)), back: [...old].filter((c) => !next.has(c)).map((c) => [c, this.volume.read(c).length] as const) };
+      const move: ClosureMove = { out: cids.filter((c) => !old.has(c)), back: [...old].filter((c) => !next.has(c)).map((c) => [c, this.volume.read(c).length] as const), ...(body.change ? { signer: [body.change.n, signer] as const } : {}) };
       this.control.plan(clientId, requestId, move as unknown as Json);
       const commit = this.volume.setClosure(clientId, body.rootCid, body.epoch, cids, bind);
       return { commit, body: {}, after: () => this.#moveMembers(clientId, move) };

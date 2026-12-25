@@ -81,3 +81,23 @@ shows an older history or another one. The memory is one file on the device:
   floor for Argon2id (64 MiB, 3 passes, 4 lanes; `docs/decisions/awai-4124-portable-kdf.mts`) are drafts until
   someone from outside has reviewed the cryptography. How a passkey opens a slot is not decided, so
   such a slot is refused.
+
+## Changing the key of a namespace (AWAI-4126)
+
+A namespace belongs to the key that signs its closures. Another key takes over
+with the first closure it signs: that closure carries a change which the old and
+the new key have both signed. The rule is in `signer-change.mts`; the Rust host
+(`rust/disk-host/src/signer.rs`) reads the same test vectors.
+
+- One missing signature, another app, another closure, a change that was used
+  before and an epoch that is not newer are refused. Nothing is written then.
+- Closure and key change in one commit. A crash leaves the old key with the old
+  closure, or the new key with the new one.
+- From then on the old key is refused, also after the app is registered again.
+
+Limits: whoever holds the old key can make this change, so it helps against a
+key that was seen only if it is changed first. Old content that somebody copied
+stays readable with the old key. A device that has missed a change takes the new
+content only from the closure that carries it; after later saves it has to start
+from an empty namespace. No app changes its key yet: sealing the content again
+under a new recovery key is the app store's part.

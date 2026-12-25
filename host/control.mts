@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS secret(name TEXT PRIMARY KEY, value BLOB NOT NULL) ST
 CREATE TABLE IF NOT EXISTS high_water(lineage TEXT, instance TEXT, epoch INTEGER NOT NULL, opens INTEGER NOT NULL, PRIMARY KEY(lineage, instance)) STRICT;
 CREATE TABLE IF NOT EXISTS probe(device TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS client(id TEXT PRIMARY KEY, secret BLOB NOT NULL, view TEXT NOT NULL, quota INTEGER NOT NULL, signer TEXT) STRICT;
+CREATE TABLE IF NOT EXISTS signer_change(client TEXT PRIMARY KEY, n INTEGER NOT NULL, signer TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS reservation(id TEXT PRIMARY KEY, client TEXT NOT NULL, bytes INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS member(cid TEXT PRIMARY KEY, client TEXT NOT NULL, bytes INTEGER NOT NULL, local INTEGER NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS member_client ON member(client);
@@ -29,7 +30,9 @@ CREATE TABLE IF NOT EXISTS setting(name TEXT PRIMARY KEY, value TEXT NOT NULL) S
 
 export type EvictionStage = "stage1" | "stage2" | "stage3";
 export interface EvictionGrant { readonly id: string; readonly endpoint: string; readonly ops: readonly EvictionStage[]; readonly maxCount: number; readonly maxBytes: number; readonly expires: number }
-export interface Client { readonly id: string; readonly view: "read-write" | "read-only"; readonly quota: number; readonly signer: string | null }
+export interface Client { readonly id: string; readonly view: "read-write" | "read-only"; readonly quota: number; readonly signer: string | null;
+  /** The number of the last change of the signer; 0 is none. */
+  readonly changes: number }
 export type StoredResult =
   | { readonly state: "committed"; readonly body: Json; readonly commit: Commit }
   | { readonly state: "failed"; readonly code: ErrorCode; readonly reason: string }
@@ -104,7 +107,9 @@ export class ControlRecord implements HighWater {
       id, randomBytes(32), options.view ?? "read-write", options.quota, options.closureSigner ?? null);
     return { id, secret: this.clientSecret(id)! };
   }
-  client(id: string): Client | undefined { return this.#get<Client>("SELECT id, view, quota, signer FROM client WHERE id=?", id); }
+  client(id: string): Client | undefined { return this.#get<Client>("SELECT c.id, c.view, c.quota, coalesce(s.signer, c.signer) signer, coalesce(s.n, 0) changes FROM client c LEFT JOIN signer_change s ON s.client=c.id WHERE c.id=?", id); }
+  /** Stays above what `registerClient` names, so registering again never brings the old key back. */
+  changeSigner(client: string, n: number, signer: string): void { this.#run("INSERT INTO signer_change VALUES(?, ?, ?) ON CONFLICT(client) DO UPDATE SET n=excluded.n, signer=excluded.signer WHERE excluded.n > n", client, n, signer); }
   clientSecret(id: string): Buffer | undefined { const r = this.#get<{ secret: Uint8Array }>("SELECT secret FROM client WHERE id=?", id); return r && Buffer.from(r.secret); }
   used(client: string): number { return this.#get<{ n: number }>("SELECT coalesce(sum(bytes), 0) n FROM member WHERE client=? AND local=1", client)!.n; }
   reserved(client?: string): number {
