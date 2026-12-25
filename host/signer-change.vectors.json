@@ -1,0 +1,446 @@
+{
+ "note": "Test keys only: the seeds are 32 bytes of 01, 02 and 03.",
+ "text": "{\"digest\":\"abababababababababababababababababababababababababababababababab\",\"epoch\":5,\"from\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\",\"kind\":\"awai-signer-change\",\"n\":1,\"root\":\"bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku\",\"space\":\"network.awai.memo\",\"to\":\"8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394\",\"v\":1}",
+ "cases": [
+  {
+   "name": "both keys have signed",
+   "code": null,
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "a namespace that has no key yet",
+   "code": null,
+   "state": {
+    "signer": null,
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "a number that was skipped",
+   "code": null,
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 7,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "d11b973d547745a0b8a8fb2d3df0cb6f1b41a176b20af2a4ceb94b332810237461a130ce355b302c6bb5275f1b2c0748b4f9d22bdafe57d395dd25f7cd39620b",
+    "toSignature": "87da33b7dbc426a4a5af6b3c779e1ff882c445b4c2296d6a25acae8b0980b65bd0779b8927fa7629754872422b7142e67f886eb1cb66da497c617e46ad276108"
+   }
+  },
+  {
+   "name": "only the new key has signed",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "only the old key has signed",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": ""
+   }
+  },
+  {
+   "name": "the new key has signed twice",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "a third key has signed for the old one",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "edd73361645802b71739e3333f85821438c0d666a97d666ec3e2d3d7cd6570254a1d4adc8b36f1201f2e8d8d177ae2c021f7e0d08561ad498b4917ff3bab8004",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "a third key has signed for the new one",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "edd73361645802b71739e3333f85821438c0d666a97d666ec3e2d3d7cd6570254a1d4adc8b36f1201f2e8d8d177ae2c021f7e0d08561ad498b4917ff3bab8004"
+   }
+  },
+  {
+   "name": "the change is from a key that is not the namespace's",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was used before",
+   "code": "closure-stale",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 1,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was used before and the namespace went back to its first key",
+   "code": "closure-stale",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 2,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the epoch is the current one",
+   "code": "closure-stale",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 5
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the epoch is older",
+   "code": "closure-stale",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 9
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was signed for another app",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.yotei",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was signed for another root",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreiadwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was signed for another epoch",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 6,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was signed for another list",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change was signed with another number",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 2,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "600cc2a08944894be5dc577224a2c95508ab7fd4a4b9a72571b0f879d3ccc2afac6602eb18406b71a0f30dbb34bde74fbffc41885c494e749793e35dd55ef609",
+    "toSignature": "fc9f2953db7567a3f24d8d3b6a74915e413f9793d09cbc143a25955ac051654ab81a216cda9b2a5674c57993031472af7b5ff3e35ef5b21f0fbe5b01429fab0f"
+   }
+  },
+  {
+   "name": "the change names one key twice",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 1,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "af8f524b0b2d867c492967b33d8e1731a21a6594349267874f2083841379ae4566f5093c0c6238a5e60f09acea4ec00ac1bb2490c4d8286640aa8f2ef7b8af04",
+    "toSignature": "af8f524b0b2d867c492967b33d8e1731a21a6594349267874f2083841379ae4566f5093c0c6238a5e60f09acea4ec00ac1bb2490c4d8286640aa8f2ef7b8af04"
+   }
+  },
+  {
+   "name": "the number is zero",
+   "code": "closure-bad-signature",
+   "state": {
+    "signer": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "n": 0,
+    "epoch": 4
+   },
+   "change": {
+    "space": "network.awai.memo",
+    "n": 0,
+    "from": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "to": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "root": "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku",
+    "epoch": 5,
+    "digest": "abababababababababababababababababababababababababababababababab"
+   },
+   "signed": {
+    "fromSignature": "6338f03c21a259146eef7296406060a776cc4a7259742554b33b898380378f41d984001b2df15993155af0f1fbbdd8a739a8f1796a49ae294ddd334aacc78d02",
+    "toSignature": "26f373e8c489a049dbaffadbd5112ff7e1a28515af641fa4bf1b9fc6c1b1a5f143809ae038cf7c12096e67e8c0ee96dec84f6f14ae2dd17c3c23050a7b02330b"
+   }
+  }
+ ]
+}

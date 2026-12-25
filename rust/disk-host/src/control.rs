@@ -19,14 +19,17 @@ CREATE TABLE IF NOT EXISTS request(client TEXT, id TEXT, bind TEXT NOT NULL, op 
 CREATE INDEX IF NOT EXISTS request_bind ON request(bind);
 CREATE INDEX IF NOT EXISTS request_received ON request(received);
 CREATE TABLE IF NOT EXISTS signed(client TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS signer_change(client TEXT PRIMARY KEY, n INTEGER NOT NULL, signer TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS expired(bind TEXT PRIMARY KEY) STRICT;";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Client {
     pub id: String,
     pub quota: u64,
-    /// The key that signs this client's closures. The first one it registers stays.
+    /// The key that signs this client's closures. The first one stays until it signs a change itself.
     pub signer: Option<String>,
+    /// The number of the last change of the signer; 0 is none.
+    pub changes: u64,
 }
 /// The stored result of one request. `Unknown` means: ask again, nothing is promised.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +46,9 @@ pub struct Plan {
     /// The closure as its app signed it, for the sync.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signed: Option<String>,
+    /// The number of a change of the signer, and the new key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signer: Option<(u64, String)>,
 }
 
 pub struct Control {
@@ -95,7 +101,8 @@ impl Control {
         Ok(self.db.query_row("SELECT record FROM signed WHERE client=?1", [client], |r| r.get(0)).optional()?)
     }
     pub fn client(&self, id: &str) -> Result<Client> {
-        self.db.query_row("SELECT id, quota, signer FROM client WHERE id=?1", [id], |r| Ok(Client { id: r.get(0)?, quota: r.get::<_, i64>(1)? as u64, signer: r.get(2)? }))
+        self.db.query_row("SELECT c.id, c.quota, coalesce(s.signer, c.signer), coalesce(s.n, 0) FROM client c LEFT JOIN signer_change s ON s.client=c.id WHERE c.id=?1", [id],
+            |r| Ok(Client { id: r.get(0)?, quota: r.get::<_, i64>(1)? as u64, signer: r.get(2)?, changes: r.get::<_, i64>(3)? as u64 }))
             .optional()?.ok_or(Error { code: "unauthorized", reason: "unknown client".into() })
     }
     pub fn client_count(&self) -> Result<u64> {
@@ -126,6 +133,9 @@ impl Control {
         }
         if let Some(record) = &plan.signed {
             self.db.execute("INSERT INTO signed VALUES(?1, ?2) ON CONFLICT(client) DO UPDATE SET record=excluded.record", params![client, record])?;
+        }
+        if let Some((n, signer)) = &plan.signer {
+            self.db.execute("INSERT INTO signer_change VALUES(?1, ?2, ?3) ON CONFLICT(client) DO UPDATE SET n=excluded.n, signer=excluded.signer WHERE excluded.n > n", params![client, *n as i64, signer])?;
         }
         Ok(())
     }
