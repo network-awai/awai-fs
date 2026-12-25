@@ -30,7 +30,7 @@
 
 | 目標 | 測った範囲 | 結果 | 検出器の確かめ方 |
 |---|---|---|---|
-| 運営側に平文、鍵、token が 0 件 | 封をした記録を 6 つの経路で保存。目印を 34 の route の組に、path、query、header、body で送る。保存先が失敗する場合も含む。Worker の log と保存先を探す（[試験](https://github.com/network-awai/app-itonami-yataverse/blob/main/test/operator-canary.test.mts)） | 0 件。最初の実行では、失敗の log に平文と token が出たので直した | 目印を hex、percent、UTF-16、base64 の 3 つのずれで見つける。封をしない block は 1 件見つかる |
+| 運営側に平文、鍵、token が 0 件 | 封をした記録を 6 つの経路で保存。目印を 37 の route に、path、query、header、body で送る。保存先が失敗する場合も含む。Worker の log と保存先を探す（[試験](https://github.com/network-awai/app-itonami-yataverse/blob/main/test/operator-canary.test.mts)） | 0 件。最初の実行では、失敗の log に平文と token が出たので直した | 目印を hex、percent、UTF-16、base64 の 3 つのずれで見つける。封をしない block は 1 件見つかる |
 | 実際の server に届く通信で 0 件 | 仮想端末と yataverse.com、47 回、25.9 kB（[記録](https://github.com/network-awai/awai-os/blob/main/docs/evidence/awai-4117-sync/README.md)） | 0 件 | 同じ記録のとおり |
 | 同意しないとき、外への通信が 0 件 | 上の仮想端末の試験と、`rust/sync/tests/sync.rs`、`rust/sync/tests/grant.rs` | 0 件 | 同意した後は通信がある |
 | 許可のない復号が 0 件 | 違う鍵、別のアプリの鍵、期限切れ、広げようとした許可、取り消した許可（[試験](https://github.com/network-awai/network-awai-apex/blob/main/otehon/owner-store/SHARING-QUALIFICATION.md)、`rust/app-store/tests/`） | 0 件 | 検査を外した 2 つの版で、試験が失敗する |
@@ -45,7 +45,7 @@
 | 対象 | 更新の確認 | 版の固定 | 戻し方 | まだないもの |
 |---|---|---|---|---|
 | Android のアプリ | APK の署名と、署名付きの Store catalog の digest | catalog の revision と SHA-256 | 前の revision を新しい番号で出す | 別の人による再現 build |
-| Web の画面 | 配信元を信じるしかない | release ごとの CID | 前の CID に戻す | 配信元とは別の場所での照合。そのため、Web だけで鍵を扱う画面は「運営側から守られる」と書かない |
+| Web の画面 | 配信元を信じるしかない | store.itonami.app は release ごとの CID | 前の CID に戻す | 配信元とは別の場所での照合。そのため、Web だけで鍵を扱う画面は「運営側から守られる」と書かない |
 | Yataverse の Worker | 内容の hash と、確定の署名を client が確かめる | commit と Worker の版 | 前の版に戻す | — |
 
 **配信元が、自分で配る file の hash も配っているとき、その hash は独立した確認に数えません。** 署名の公開鍵か、別の場所にある記録と比べた場合だけを数えます。
