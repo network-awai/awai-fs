@@ -7,11 +7,13 @@
 //! network-awai/app-itonami-yataverse.
 mod account;
 mod engine;
+mod grant;
 mod remote;
 mod state;
 
 pub use account::AccountKey;
 pub use engine::{Item, ItemState, Local, Report, Sync};
+pub use grant::{Bounds, Consent, Granted, Scope, MOST, ONE_SAVE};
 pub use remote::Net;
 
 /// `code` goes to the program, `text` to the person.
@@ -42,6 +44,10 @@ const TEXTS: &[(&str, &str, &str)] = &[
     ("offline", "つながらないため、まだ送っていません。この端末には保存されています。", "There is no connection, so this was not sent yet. It is saved on this device."),
     ("not-served", "このアカウントでは、まだ同期を使えません。何も送っていません。", "Sync is not available for this account yet. Nothing was sent."),
     ("no-consent", "同期は止まっています。何も送りません。", "Sync is off. Nothing is sent."),
+    ("grant-used-up", "承認した回数か量を使い切ったため、止めました。続けるには、もう一度承認してください。", "The approved number of requests or amount of data is used up, so this stopped. Approve again to continue."),
+    ("grant-expired", "承認の期限が切れたため、止めました。続けるには、もう一度承認してください。", "The approval has expired, so this stopped. Approve again to continue."),
+    ("grant-too-large", "一度に承認できる上限を超えています。何も送っていません。", "This is more than one approval can cover. Nothing was sent."),
+    ("not-in-grant", "承認した内容に含まれない通信なので、送っていません。", "This request is not part of what was approved, so it was not sent."),
     ("not-signed-in", "同期のアカウントがこの端末にありません。", "There is no sync account on this device."),
     ("key-mistyped", "アカウントキーに入力の間違いがあります。もう一度確かめてください。", "The account key has a typing mistake. Check it again."),
     ("other-account", "この端末は別のアカウントで同期しています。今は、別のアカウントに切り替えられません。", "This device syncs with another account. Switching accounts is not possible yet."),
@@ -65,7 +71,7 @@ pub fn text(code: &str, japanese: bool) -> &'static str {
 mod tests {
     #[test]
     fn every_code_has_its_own_sentence() {
-        let source = [include_str!("account.rs"), include_str!("engine.rs"), include_str!("remote.rs"), include_str!("state.rs")].concat();
+        let source = [include_str!("account.rs"), include_str!("engine.rs"), include_str!("grant.rs"), include_str!("remote.rs"), include_str!("state.rs")].concat();
         for part in source.split("err(\"").skip(1) {
             let code = part.split('"').next().unwrap();
             assert!(super::TEXTS.iter().any(|t| t.0 == code), "no sentence for {code}");
