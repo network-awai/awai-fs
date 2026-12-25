@@ -1,0 +1,351 @@
+{
+  "chain": "unbroken",
+  "commits": 17,
+  "rounds": [
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 4349,
+              "sentAt": 1798167053029,
+              "status": 409
+            }
+          ],
+          "device": "B",
+          "loaded": "round 1, written on A",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 1, written on A; then round 1, written on B",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 5189,
+              "sentAt": 1798167053029,
+              "status": 201
+            }
+          ],
+          "device": "A",
+          "loaded": "round 1, written on A; then round 1, written on B",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "A",
+      "millisecondsApart": 0,
+      "round": 1
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3368,
+              "sentAt": 1798167107778,
+              "status": 409
+            }
+          ],
+          "device": "A",
+          "loaded": "round 2, written on B",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 2, written on B; then round 2, written on A",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 4789,
+              "sentAt": 1798167107778,
+              "status": 201
+            }
+          ],
+          "device": "B",
+          "loaded": "round 2, written on B; then round 2, written on A",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "B",
+      "millisecondsApart": 0,
+      "round": 2
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3690,
+              "sentAt": 1798167165682,
+              "status": 409
+            }
+          ],
+          "device": "A",
+          "loaded": "round 3, written on B",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 3, written on B; then round 3, written on A",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 5513,
+              "sentAt": 1798167165682,
+              "status": 201
+            }
+          ],
+          "device": "B",
+          "loaded": "round 3, written on B; then round 3, written on A",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "B",
+      "millisecondsApart": 0,
+      "round": 3
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3683,
+              "sentAt": 1798167219200,
+              "status": 409
+            }
+          ],
+          "device": "B",
+          "loaded": "round 4, written on A",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 4, written on A; then round 4, written on B",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 4811,
+              "sentAt": 1798167219200,
+              "status": 201
+            }
+          ],
+          "device": "A",
+          "loaded": "round 4, written on A; then round 4, written on B",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "A",
+      "millisecondsApart": 0,
+      "round": 4
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3576,
+              "sentAt": 1798167272725,
+              "status": 409
+            }
+          ],
+          "device": "B",
+          "loaded": "round 5, written on A",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 5, written on A; then round 5, written on B",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 4465,
+              "sentAt": 1798167272725,
+              "status": 201
+            }
+          ],
+          "device": "A",
+          "loaded": "round 5, written on A; then round 5, written on B",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "A",
+      "millisecondsApart": 0,
+      "round": 5
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3466,
+              "sentAt": 1798167325981,
+              "status": 409
+            }
+          ],
+          "device": "A",
+          "loaded": "round 6, written on B",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 6, written on B; then round 6, written on A",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 4893,
+              "sentAt": 1798167325981,
+              "status": 201
+            }
+          ],
+          "device": "B",
+          "loaded": "round 6, written on B; then round 6, written on A",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "B",
+      "millisecondsApart": 0,
+      "round": 6
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 3591,
+              "sentAt": 1798167379231,
+              "status": 409
+            }
+          ],
+          "device": "A",
+          "loaded": "round 7, written on B",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 7, written on B; then round 7, written on A",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 4917,
+              "sentAt": 1798167379230,
+              "status": 201
+            }
+          ],
+          "device": "B",
+          "loaded": "round 7, written on B; then round 7, written on A",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "B",
+      "millisecondsApart": 1,
+      "round": 7
+    },
+    {
+      "devices": [
+        {
+          "appAsked": true,
+          "commits": [
+            {
+              "error": "commit-in-progress",
+              "milliseconds": 4244,
+              "sentAt": 1798167433600,
+              "status": 409
+            }
+          ],
+          "device": "A",
+          "loaded": "round 8, written on B",
+          "reasons": [
+            {
+              "code": "busy",
+              "en": "The server is busy. This will be sent again later.",
+              "ja": "サーバが混み合っています。あとでもう一度送ります。"
+            }
+          ],
+          "savedAfterwards": "round 8, written on B; then round 8, written on A",
+          "state": "conflict"
+        },
+        {
+          "commits": [
+            {
+              "error": null,
+              "milliseconds": 5098,
+              "sentAt": 1798167433600,
+              "status": 201
+            }
+          ],
+          "device": "B",
+          "loaded": "round 8, written on B; then round 8, written on A",
+          "reasons": [],
+          "state": "synced"
+        }
+      ],
+      "first": "B",
+      "millisecondsApart": 0,
+      "round": 8
+    }
+  ],
+  "volume": "4fbc448c903b8010dd5b6569f46cf129b5c4bd9eba14e874c6144fc9c0defd4f"
+}

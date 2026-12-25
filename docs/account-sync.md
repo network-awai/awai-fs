@@ -76,3 +76,7 @@ Inputs: `docs/decisions/awai-4117-sync.mts`, evaluated with
 | --- | --- | --- |
 | Key of the account | own account key 126 | derived from a recovery key 88, ATProto token 84, wait for the passkey account 93 |
 | Commit chains | one per account 129 | one per app 99 |
+
+## Two devices at the same moment
+
+[Measured over the live server](evidence/awai-4133-two-devices-20261225/README.md) on 2026-12-25: 8 rounds, one first in each, nothing overwritten.
