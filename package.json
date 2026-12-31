@@ -18,7 +18,12 @@
     "host:check:types": "osdk/node_modules/.bin/tsc -p host",
     "rust:parity": "node --no-warnings --test host/rust-parity.test.mts",
     "host:check": "pnpm run host:check:types && pnpm run host:test",
-    "check": "pnpm run hygiene && pnpm run test:scripts && pnpm run osdk:check && pnpm run host:check"
+    "ratchets:check": "node scripts/static-ratchets.mts --check",
+    "ratchets:update": "node scripts/static-ratchets.mts --update-baseline",
+    "ratchets:test": "node --test scripts/static-ratchets.test.mts",
+    "perf:check": "node --no-warnings scripts/perf-contract-awai-fs.mts --check",
+    "perf:test": "node --no-warnings --test scripts/perf-contract-awai-fs.test.mts",
+    "check": "pnpm run hygiene && pnpm run test:scripts && pnpm run osdk:check && pnpm run host:check && pnpm run ratchets:check && pnpm run ratchets:test && pnpm run perf:check && pnpm run perf:test"
   },
   "dependencies": {
     "@ipld/dag-cbor": "9.2.5",
