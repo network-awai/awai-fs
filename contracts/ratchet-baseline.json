@@ -1,0 +1,132 @@
+{
+  "schema": "awai.ratchet-baseline.v1",
+  "repo": "network-awai/awai-fs",
+  "scope": "codex:AWAI-5019",
+  "authorityInvariants": {
+    "proposalOnly": true,
+    "grantsAuthority": false,
+    "dataEqualsAuthority": false
+  },
+  "baselineDigest": "c442ff669583f1de75ec9691ccfed5a7d8d63f8c3c861f0e5fb11723cd927388",
+  "ratchets": {
+    "ratchet-zero-sh-mjs": {
+      "count": 0,
+      "files": []
+    },
+    "ratchet-no-broad-find-grep-du": {
+      "count": 0,
+      "byFile": {}
+    },
+    "ratchet-adr-0093-secrets-pii": {
+      "secretAllowed": 0,
+      "addedAllowed": 0,
+      "legacyCount": 13,
+      "legacyByRule": {
+        "email-literal": 6,
+        "local-home-path": 7
+      }
+    },
+    "ratchet-sync-io-and-polling": {
+      "count": 184,
+      "byFile": {
+        "host/backup-exclusion.mts": 2,
+        "host/cli.mts": 2,
+        "host/client.mts": 2,
+        "host/control.mts": 2,
+        "host/durable.mts": 1,
+        "host/fs-probe.mts": 5,
+        "host/server.mts": 2,
+        "host/volume.mts": 21,
+        "native/awaifs-cljc-helper.cljs": 2,
+        "native/build.mts": 1,
+        "native/compare.cljs": 37,
+        "native/filter-slab.mts": 2,
+        "native/mount-hub.mts": 16,
+        "native/mount.mts": 50,
+        "native/virtiofs-ctl.mts": 17,
+        "native/worktree-ctl.mts": 14,
+        "osdk/generate-sdk.mts": 1,
+        "osdk/runtime.mts": 3,
+        "src/awai/graph/drive.cljc": 1,
+        "src/awai/graph/saver.cljc": 3
+      }
+    },
+    "ratchet-max-file-lines": {
+      "threshold": 800,
+      "count": 6,
+      "pinnedFiles": {
+        "native/awaifs.kotoba": 3595,
+        "native/mount.mts": 3622,
+        "native/mount_test.py": 1288,
+        "osdk/ontology.mts": 885,
+        "rust/disk-host/src/volume.rs": 861,
+        "src/awai/fs/car.cljc": 1010
+      }
+    },
+    "ratchet-unapproved-runtime-dep": {
+      "forbiddenPatterns": [
+        "hermes"
+      ],
+      "manifestCount": 7,
+      "allowlist": {
+        "bench/wnfs/Cargo.toml": [
+          "anyhow",
+          "bytes",
+          "chrono",
+          "rand",
+          "rand_chacha",
+          "serde_json",
+          "tokio",
+          "wnfs"
+        ],
+        "osdk/package.json": [
+          "@osdk/api",
+          "@osdk/client"
+        ],
+        "package.json": [
+          "@ipld/dag-cbor",
+          "@noble/ciphers",
+          "@noble/curves",
+          "@noble/hashes",
+          "@noble/post-quantum",
+          "multiformats"
+        ],
+        "rust/app-store/Cargo.toml": [
+          "aes-gcm",
+          "ed25519-dalek",
+          "getrandom",
+          "hkdf",
+          "hmac",
+          "serde_json",
+          "sha2",
+          "zeroize"
+        ],
+        "rust/disk-host/Cargo.toml": [
+          "ed25519-dalek",
+          "getrandom",
+          "hmac",
+          "libc",
+          "rusqlite",
+          "serde",
+          "serde_json",
+          "sha2"
+        ],
+        "rust/sync/Cargo.toml": [
+          "aes-gcm",
+          "awai-app-store",
+          "ed25519-dalek",
+          "getrandom",
+          "hkdf",
+          "serde",
+          "serde_json",
+          "sha2",
+          "zeroize"
+        ]
+      }
+    },
+    "ratchet-unmeasured-not-zero": {
+      "count": 0,
+      "byFile": {}
+    }
+  }
+}

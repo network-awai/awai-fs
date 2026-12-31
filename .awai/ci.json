@@ -29,6 +29,14 @@
         {
           "id": "host-test",
           "run": "pnpm run host:test"
+        },
+        {
+          "id": "static-ratchets",
+          "run": "pnpm run ratchets:check && pnpm run ratchets:test"
+        },
+        {
+          "id": "perf-contract",
+          "run": "pnpm run perf:check && pnpm run perf:test"
         }
       ]
     },
